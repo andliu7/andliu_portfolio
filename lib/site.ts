@@ -812,6 +812,7 @@ export const MARK = { top: IDENTITY.first.slice(0, 3), bottom: IDENTITY.last } a
 // one of RESUME, rendered offline (the command is in resume.tsx).
 export const RESUME_PREVIEW = {
   title: 'Résumé', // [P] same word as MICROCOPY.resumeShort
+  crew: ['Andrew', 'Blueberry', 'Minnodi', 'Education One', 'Second Brain', 'UMD', 'KCM'], // [R] the name tags on the cursors that build the page, one per part of the résumé (resume.build.tsx); decoration, hidden from screen readers
   line: 'Everything above on one page: Blueberry, my internship and tutoring, two projects, and UMD.', // [R] (needs sign-off)
   open: 'Open PDF', // [UI] (needs sign-off)
   download: 'Download', // [UI] (needs sign-off)
