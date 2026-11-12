@@ -721,6 +721,13 @@ export function ContactForm() {
         </AnimatePresence>
         {/* One live region for every outcome, outside the swap so it is never unmounted mid-message. */}
         {!expanded && statusLine}
+        {/* How a letter travels (Andrew 2026-11-12: "add the workflow - resend, cloudflare and such
+            as a small diagram at the bottom"). Only when the Worker is the path it takes. */}
+        {ENDPOINT && (
+          <ol className="cf-route" aria-label={CONTACT_FORM.routeName}>
+            {CONTACT_FORM.route.map(([step, what]) => <li key={step}><b>{step}</b><span>{what}</span></li>)}
+          </ol>
+        )}
       </form>
 
       {/* The full version (components/ui/dialog.tsx, Base UI): focus is trapped inside; Esc, an

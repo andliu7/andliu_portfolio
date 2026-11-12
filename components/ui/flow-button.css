@@ -43,3 +43,13 @@ html[data-motion="reduced"] .flow-btn .flow-arr-in { display:none; }
 html[data-motion="reduced"] .flow-btn .flow-arr-out { right:var(--flow-edge); }
 html[data-motion="reduced"] .flow-btn .flow-circle { display:none; }
 html[data-motion="reduced"] .pill.flow-btn:is(:hover,:focus-visible) { background:var(--ink); color:var(--face-on); border-radius:var(--r-pill); }
+
+/* The Where to? button (Andrew 2026-11-12): the shape does not change on hover (the hero's rounds
+   off to 20px), and the incoming arrow does not slide in level: it waits for the old arrow to
+   leave, then comes up on a diagonal from the lower left. Leaving, it goes back down at once. */
+.contents .toc-cta .pill.flow-btn:is(:hover,:focus-visible) { border-radius:var(--r-pill); }
+.contents .toc-cta .flow-arr-in { left:var(--flow-edge); translate:-90px 90px; opacity:0; transition:translate .45s var(--ease-ui),opacity .2s linear; }
+@media (hover:hover) and (pointer:fine) {
+  .contents .toc-cta .flow-btn:hover .flow-arr-in { translate:0 0; opacity:1; transition:translate .7s var(--ease-spring) .35s,opacity .2s linear .35s; }
+}
+.contents .toc-cta .flow-btn:focus-visible .flow-arr-in { translate:0 0; opacity:1; transition:translate .7s var(--ease-spring) .35s,opacity .2s linear .35s; }

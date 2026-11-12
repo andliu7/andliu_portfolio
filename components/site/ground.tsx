@@ -83,12 +83,16 @@ const STOPS: Stop[] = [
   // Moved higher (Andrew 2026-11-11, later still: "move it higher, so that the light text is not in
   // the orange"): the same steps now finish 70% of the way down the empty sky, so the sky is already
   // violet above contact's first line and twilight by the time the light type starts.
-  { at: '#contact', dy: () => skyGap() * 0.04, colour: '#ba849a' },
-  { at: '#contact', dy: () => skyGap() * 0.22, colour: '#a37a9d' },
-  { at: '#contact', dy: () => skyGap() * 0.4, colour: '#8a6c9e' },
-  { at: '#contact', dy: () => skyGap() * 0.56, colour: '#6f5c9b' },
-  { at: '#contact', dy: () => skyGap() * 0.72, colour: '#5d5199' },
-  { at: '#contact .eyebrow|#contact', dy: -24, colour: '#4d4a94' }, // twilight just above the first line (paper 7.4:1)
+  // Shorter sky (Andrew 2026-11-12: the gradient "should not imply that much empty space"): the
+  // same small steps, but only rose to violet happens in the empty sky. It is violet by the first
+  // line (paper on #6f5c9b 5.4:1, so no light type on orange) and goes on to twilight behind the
+  // big headline, reaching it before the invitation's small type.
+  { at: '#contact', dy: () => skyGap() * 0.05, colour: '#ba849a' },
+  { at: '#contact', dy: () => skyGap() * 0.38, colour: '#a37a9d' },
+  { at: '#contact', dy: () => skyGap() * 0.68, colour: '#8a6c9e' },
+  { at: '#contact .eyebrow|#contact', dy: -14, colour: '#6f5c9b' },
+  { at: '#contact .eyebrow|#contact', dy: 110, colour: '#5d5199' },
+  { at: '#contact .eyebrow|#contact', dy: 240, colour: '#4d4a94' }, // twilight (paper 7.4:1)
   { at: '#contact/', dy: -500, colour: 'var(--berry)' },
   { at: '#resume', dy: 360, colour: 'var(--berry-deep)' }, // night
   { at: '#resume/', dy: -100, colour: 'color-mix(in srgb, var(--berry-deep) 45%, var(--ink))' },

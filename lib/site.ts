@@ -697,6 +697,8 @@ export const CONTACT = {
 // All new [UI] wording: NEEDS ANDREW'S SIGN-OFF. Limits match worker/contact.js.
 export const CONTACT_FORM = {
   heading: 'Or write me a letter', // [UI] 2026-11-03, the form is a letter card now; the heading's full reading (needs sign-off)
+  routeName: 'How your letter reaches me', // [UI] the diagram's accessible name (needs sign-off)
+  route: [['This form', 'your browser'], ['Cloudflare Worker', 'checks it'], ['Resend', 'mails it'], ['My inbox', 'I read it']], // [Andrew 2026-11-12] the small workflow diagram under the letter; the captions are [UI] (needs sign-off)
   headingLead: 'Or write me', // [UI] the part that stays (needs sign-off)
   headingFlip: ['a letter', 'an email'], // [Andrew 2026-11-11] "a letter" flips to "an email", like LIU in the hero (needs sign-off)
   expand: 'Open', // [Andrew 2026-11-11] the small card's button that opens the full version (needs sign-off)
@@ -1173,7 +1175,7 @@ export const MICROCOPY = {
   skipInto: 'Skip into Blueberry', // glyph-portal's enterLabel prop
   forkCounts: `${PROJECTS.length} projects and ${JOBS.length} roles.`, // derived from data
   islandBelow: 'It is at the bottom of this page.', // revision-1 plan (needs sign-off)
-  prompt: 'Go to the game?', // app/island-section.tsx
+  prompt: 'Check it out?', // [Andrew 2026-11-12] more inviting; was 'Go to the game?' // app/island-section.tsx
   yes: 'Yes, drive', // app/island-section.tsx
   no: 'Not now', // app/island-section.tsx
   phoneNote: 'It plays best on a computer, but you can try it here.', // app/island-section.tsx:21

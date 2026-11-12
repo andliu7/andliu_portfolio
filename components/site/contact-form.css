@@ -347,3 +347,13 @@ html[data-motion="reduced"] .cf-post-pack { display:none; }
   .cf-post :is(.cf-post-box, .cf-post-flag), .cf-sent :is(.cf-sent-title, .cf-again) { animation:none; }
   .cf-post-pack { display:none; }
 }
+
+/* ---------- The letter's route (2026-11-12) ----------
+   Four small steps in a row with an arrow between each, under a hairline at the foot of the card.
+   On a narrow card they wrap, and each arrow stays with the step it leads to. */
+.cf-route { display:flex; flex-wrap:wrap; align-items:center; gap:8px 0; margin:0; padding:14px 0 0; border-top:1px solid var(--cf-rule); list-style:none; }
+.cf-route li { display:flex; align-items:center; }
+.cf-route li + li::before { content:'\2192'; margin-inline:10px; font:500 15px/1 var(--mono); color:var(--muted,var(--ink-2)); }
+.cf-route b { padding:5px 10px; border:1.5px solid var(--ink); border-radius:var(--r-pill); font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; color:var(--ink); }
+.cf-route span { margin-inline-start:7px; font:500 13px/1 var(--body); color:var(--ink-2); white-space:nowrap; }
+@media (max-width:599px) { .cf-route span { display:none; } }

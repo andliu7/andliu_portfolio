@@ -243,7 +243,7 @@ function DayRail() {
   }, []);
 
   return (
-    <nav className="rv-rail" aria-label="The day, section by section">
+    <nav className="rv-rail" data-night={night ? '' : undefined} aria-label="The day, section by section">
       <div className="rv-rail-track" ref={railRef}>
         <div className="rv-rail-in" ref={innerRef}>
         {ticks.map(t => (
