@@ -2,8 +2,7 @@ import type { CSSProperties } from 'react';
 import { parseTwoVoice } from './type';
 import { FlipReveal } from '@/components/ui/text-block-animation';
 
-// FlipHeading (SITE-PLAN.md 2.2, A3): every section's display header is a link to its own
-// section, and its two voices trade places when you touch it. Built from the mechanics of
+// FlipHeading (SITE-PLAN.md 2.2, A3): every section's display header, and its two voices trade places when you touch it. Built from the mechanics of
 // components/ui/flip-links.tsx (a second row rolls in per letter, staggered) and
 // components/ui/rolling-list.tsx (each cell holds two copies and translates -50% to the second,
 // with rolling-list's cubic-bezier(.76,0,.24,1) over 500ms).
@@ -85,13 +84,12 @@ export function plainText(text: string) {
   return text.split('\n').map(line => parseTwoVoice(line).map(part => part.text).join('')).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-export function FlipHeading({ id, text, as: Tag = 'h2', href, max, fit = true, className = '', reveal = true, revealColor }: {
-  /** The heading's id; the link targets `#id` unless `href` says otherwise. */
+export function FlipHeading({ id, text, as: Tag = 'h2', max, fit = true, className = '', reveal = true, revealColor }: {
+  /** The heading's id (the section's aria-labelledby points at it). */
   id: string;
   /** Two-voice text from lib/site.ts, keywords in *asterisks*, "\n" for a line break. */
   text: string;
   as?: Level;
-  href?: string;
   /** Caps the .fit size in px. */
   max?: number;
   /** Size the longest line to the column (.fit). Off for small headings such as card titles. */
@@ -107,10 +105,12 @@ export function FlipHeading({ id, text, as: Tag = 'h2', href, max, fit = true, c
   const style = fit ? { '--chars': longest, ...(max ? { '--max': `${max}px` } : null) } as CSSProperties : undefined;
   return (
     <Tag id={id} className={`flip-heading ${fit ? 'fit' : ''} ${className}`} style={style}>
-      <a className="flip-head" href={href ?? `#${id}`}>
+      {/* Plain text, not a link (Andrew 2026-11-13: a heading that scrolls to its own section when
+          clicked was a surprise; until then each was a link to #id). */}
+      <span className="flip-head">
         <span className="sr-only">{plain}</span>
         <FlipStage text={text} />
-      </a>
+      </span>
       {reveal && <FlipReveal blockColor={revealColor} />}
     </Tag>
   );

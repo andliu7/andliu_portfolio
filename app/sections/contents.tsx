@@ -34,7 +34,7 @@ export default function Contents() {
       <FlipOnView id="contents-title" />
       <div className="toc-intro">
         <TextBlockAnimation as="span" className="eyebrow">{CONTENTS.eyebrow}</TextBlockAnimation>
-        <FlipHeading id="contents-title" text={CONTENTS.title} href="#contents" fit={false} className="display toc-title" />
+        <FlipHeading id="contents-title" text={CONTENTS.title} fit={false} className="display toc-title" />
         <TextBlockAnimation as="p" className="toc-note" delay={0.2}>{CONTENTS.note}</TextBlockAnimation>
       </div>
       <nav className="toc-nav ink-card" aria-label={CONTENTS.label}>
