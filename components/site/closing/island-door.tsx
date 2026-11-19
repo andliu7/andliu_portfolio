@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ISLAND, MICROCOPY } from '@/lib/site';
+import { Play } from 'lucide-react';
+import { ISLAND } from '@/lib/site';
 import { getLenis } from '@/app/smooth';
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 // The island (the 3D stage, or the poster) as a door (Andrew 2026-10-06), in the island finale (app/sections/island.tsx):
 // clicking it asks before leaving the page. It is a real link to the game (ISLAND.src), so without
@@ -32,11 +33,12 @@ export function IslandDoor({ children, label }: { children: ReactNode; label?: s
       </a>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent className="il-dialog" data-ground="ink">
+          {/* Short (Andrew 2026-11-19): the question, then Stay in quiet grey on the left and Play on
+              the right. The phone note under the question is gone. */}
           <AlertDialogTitle className="il-dialog-q">{ISLAND.confirm.question}</AlertDialogTitle>
-          <AlertDialogDescription className="il-dialog-note">{MICROCOPY.phoneNote}</AlertDialogDescription>
           <div className="il-dialog-actions">
-            <a className="pill pill-berry pill-big" href={ISLAND.src}>{ISLAND.confirm.enter}</a>
-            <button type="button" className="pill pill-light pill-big" onClick={() => setOpen(false)}>{ISLAND.confirm.stay}</button>
+            <button type="button" className="pill il-stay" onClick={() => setOpen(false)}>{ISLAND.confirm.stay}</button>
+            <a className="pill pill-berry il-go" href={ISLAND.src}><Play size={16} fill="currentColor" aria-hidden="true" />{ISLAND.confirm.enter}</a>
           </div>
         </AlertDialogContent>
       </AlertDialog>

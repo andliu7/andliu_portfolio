@@ -1075,18 +1075,22 @@ const OCEAN_FRAG = /* glsl */ `
   ${HORIZON_GLSL}
 
   // One read of the ripple tile: p in world units, the tile's size, its angle and its drift.
+  // Calmer (Andrew 2026-11-16: "make the island water more still so it doesn't cost so much"): the
+  // ripples drift at 40% of their old speed, and (later the same day: "maybe the water can just be
+  // still far away") not at all far out: tK, set per pixel in main, fades the drift with distance.
+  float tK = 1.0;
   vec4 layer(vec2 p, float size, float ang, vec2 drift) {
     float c = cos(ang), s = sin(ang);
-    return texture2D(uNormals, mat2(c, s, -s, c) * p / size + drift * uTime / size);
+    return texture2D(uNormals, mat2(c, s, -s, c) * p / size + drift * 0.4 * uTime * tK / size);
   }
 
   // One long, slow swell as a slope (the gradient of its height), faded out once it would be
   // too fine for the pixels it lands on, so the far water never shimmers with it.
   vec2 swell(vec2 p, vec2 dir, float len, float slope, float dist) {
     float k = 6.2831853 / len;
-    float w = sqrt(9.8 * k) * 0.45;
+    float w = sqrt(9.8 * k) * 0.25; // the swell rolls slower too (was 0.45)
     float fade = 1.0 - smoothstep(len * 5.0, len * 11.0, dist);
-    return dir * slope * cos(k * dot(dir, p) - w * uTime) * fade;
+    return dir * slope * cos(k * dot(dir, p) - w * uTime * tK) * fade;
   }
 
   void main() {
@@ -1094,35 +1098,33 @@ const OCEAN_FRAG = /* glsl */ `
     float dist = length(toCam);
     vec3 V = toCam / dist;
     vec2 p = vWorld.xz;
+    tK = 1.0 - smoothstep(40.0, 140.0, dist);
 
     // The swell: three long, low waves crossing at angles, so the near water shows broad, smooth
     // wave shapes that the moonlight slides along.
-    vec2 sw = swell(p, normalize(vec2(0.97, 0.22)), 34.0, 0.075, dist)
-            + swell(p, normalize(vec2(0.92, 0.38)), 17.0, 0.085, dist)
-            + swell(p, normalize(vec2(0.55, 0.83)), 10.5, 0.07, dist)
-            + swell(p, normalize(vec2(-0.35, 0.94)), 6.8, 0.05, dist);
+    vec2 sw = swell(p, normalize(vec2(0.97, 0.22)), 34.0, 0.05, dist)
+            + swell(p, normalize(vec2(0.92, 0.38)), 17.0, 0.055, dist)
+            + swell(p, normalize(vec2(0.55, 0.83)), 10.5, 0.04, dist);
 
     // The ripples ride on it: reads of the tile at sizes that never line up, each drifting its own
     // way. The small ones carry the near water (a chop of crisp facets right down to the frame's
     // foot, the smallest a close-up layer of its own) and hand over to the big ones with distance,
     // before they would blur flat in their mipmaps.
     vec4 t0 = layer(p, 6.3, 0.0, vec2(0.46, 0.18));
-    vec4 t1 = layer(p, 2.9, 0.55, vec2(-0.18, 0.36));
-    vec4 t2 = layer(p, 1.13, -0.4, vec2(0.25, -0.13));
-    vec4 t3 = layer(p, 19.0, 0.3, vec2(0.6, 0.28));
-    vec4 t4 = layer(p, 0.47, 1.9, vec2(-0.11, 0.17));
-    float nearL = 1.0 - smoothstep(16.0, 46.0, dist);
+    // The two small tiles only where they still show (midL below); far out they are not read at all.
     float midL = 1.0 - smoothstep(70.0, 190.0, dist);
+    vec4 t1 = vec4(0.5), t2 = vec4(0.5);
+    if (midL > 0.0) { t1 = layer(p, 2.9, 0.55, vec2(-0.18, 0.36)); t2 = layer(p, 1.13, -0.4, vec2(0.25, -0.13)); }
+    vec4 t3 = layer(p, 19.0, 0.3, vec2(0.6, 0.28));
+    float nearL = 1.0 - smoothstep(16.0, 46.0, dist);
     vec3 rip = (t3.xyz - 0.5) * mix(1.0, 0.7, nearL) + (t0.xyz - 0.5) * 0.75
-             + ((t1.xyz - 0.5) * 0.6 + (t2.xyz - 0.5) * 0.45) * midL + (t4.xyz - 0.5) * 0.3 * nearL;
-    // Far out the small tiles blur flat in their mipmaps, so two much bigger reads take over there:
-    // they squash into the long level streaks that carry the texture right up to the horizon.
-    float far = smoothstep(120.0, 380.0, dist);
-    if (far > 0.0) rip += ((layer(p, 85.0, 1.1, vec2(0.9, 0.4)).xyz - 0.5) * 1.1 + (layer(p, 240.0, -0.7, vec2(-0.5, 1.2)).xyz - 0.5) * 0.9) * far;
+             + ((t1.xyz - 0.5) * 0.6 + (t2.xyz - 0.5) * 0.45) * midL;
+    // (Until 2026-11-16 two very big reads took over far out, and a sixth, tiny one carried the
+    // nearest chop; both went with the calmer water, three texture reads a pixel fewer.)
     // Wind patches: one very big, slow read of the tile's height sets how choppy each stretch is,
     // so the near water has calm slicks and rougher patches instead of one even grain.
     float gust = layer(p, 58.0, 0.8, vec2(0.21, 0.09)).w;
-    float ripK = 0.36 * mix(0.45, 1.35, smoothstep(0.25, 0.8, gust)) * (1.0 - 0.7 * smoothstep(160.0, 760.0, dist));
+    float ripK = 0.26 * mix(0.45, 1.35, smoothstep(0.25, 0.8, gust)) * (1.0 - 0.7 * smoothstep(160.0, 760.0, dist));
     vec3 N = normalize(vNormalW + vec3(sw.x + rip.x * ripK, 0.0, sw.y + rip.y * ripK));
 
     // Water body: navy offshore, teal over the sand, lighter at the beach. The depth line wobbles
@@ -1181,7 +1183,7 @@ const OCEAN_FRAG = /* glsl */ `
     float glow = exp(-(ta * ta + tb * tb) / 0.004);
     // Close up, the path breaks into scattered sparkles: the crests of the small ripples that tip
     // toward the moon, on a lobe that loosens toward the viewer, with a few strays outside it.
-    float crest = smoothstep(0.7, 0.92, t4.w * 0.6 + t2.w * 0.4);
+    float crest = smoothstep(0.7, 0.92, t2.w * 0.6 + t1.w * 0.4);
     float loose = exp(-(ta * ta + tb * tb) / 0.03);
     float sparkle = crest * loose * (1.0 - nearK) * (column + 0.02);
     vec3 spec = uMoonCol * ((streak * 1.5 + glow * 0.22) * column + sparkle * 1.1);
@@ -1274,6 +1276,13 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uMoonDir, uMoonCol, uHaze;
   varying vec3 vWorld;
   ${HORIZON_GLSL}
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+  }
+  float fbm(vec2 p) { return 0.5 * vnoise(p) + 0.3 * vnoise(p * 2.1 + 5.2) + 0.2 * vnoise(p * 4.3 - 2.7); }
   void main() {
     vec3 dir = normalize(vWorld - cameraPosition);
     float up = max(dir.y, 0.0);
@@ -1283,14 +1292,30 @@ const SKY_FRAG = /* glsl */ `
     float haze = exp(-up / 0.004) * 0.35 + exp(-up / 0.018) * 0.4 + exp(-up / 0.06) * 0.25;
     haze *= 1.0 - smoothstep(0.06, 0.2, up);
     float m = max(dot(dir, uMoonDir), 0.0);
-    float disc = smoothstep(0.99975, 0.99981, m);
-    float halo = pow(m, 5000.0) * 0.45 + pow(m, 400.0) * 0.08;
-    // the moon's face: a few soft darker seas
-    vec2 q = (dir.xy - uMoonDir.xy) * 1300.0;
-    float seas = smoothstep(0.55, 0.0, length(q - vec2(-6.0, 5.0)) / 14.0) * 0.12 + smoothstep(0.55, 0.0, length(q - vec2(7.0, -4.0)) / 10.0) * 0.1;
-    vec3 moon = uMoonCol * (1.0 - seas);
+    // The moon (Andrew 2026-11-16: "more realistic in the background"): a lit sphere about 2.4
+    // degrees across, not a flat dot. Its face in disc units (q, -1 to 1): grey seas from a
+    // low-frequency noise, pocked highlands from a finer one, a few bright crater rays, limb
+    // darkening toward the edge, and a waning gibbous terminator, soft, with a trace of earthshine.
+    vec3 mr = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)));
+    vec3 mu = cross(mr, uMoonDir);
+    vec2 q = vec2(dot(dir, mr), dot(dir, mu)) / 0.021;
+    float r = length(q);
+    float disc = 1.0 - smoothstep(0.97, 1.0, r);
+    float halo = pow(m, 9000.0) * 0.5 + pow(m, 600.0) * 0.1 + pow(m, 60.0) * 0.03;
+    vec3 col0 = vec3(0.0);
+    if (disc > 0.0) {
+      vec3 n = vec3(q, sqrt(max(1.0 - r * r, 0.0)));
+      float seas = smoothstep(0.48, 0.62, fbm(q * 1.6 + vec2(3.1, 1.7)));
+      float pits = fbm(q * 7.0 + 11.0);
+      float rays = smoothstep(0.86, 0.95, fbm(q * 13.0 - 4.0));
+      float albedo = 0.92 - 0.3 * seas - 0.12 * (pits - 0.5) + 0.12 * rays;
+      float limb = 0.55 + 0.45 * pow(n.z, 0.45);
+      vec3 sun = normalize(vec3(-0.62, 0.18, 0.76));
+      float lit = smoothstep(-0.06, 0.18, dot(n, sun));
+      col0 = uMoonCol * albedo * limb * (lit + 0.035 * (1.0 - lit));
+    }
     float a = clamp(haze + disc + halo, 0.0, 1.0);
-    vec3 col = (horizon(dir) * haze * (1.0 - disc) + moon * disc + uMoonCol * halo * (1.0 - disc)) / max(a, 1e-3);
+    vec3 col = (horizon(dir) * haze * (1.0 - disc) + col0 * disc + uMoonCol * halo * (1.0 - disc)) / max(a, 1e-3);
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
   }
@@ -1581,6 +1606,19 @@ function MoonLight() {
   />;
 }
 
+// 30 frames a second instead of the screen's 60 to 120 (Andrew 2026-11-16: the island costs too
+// much). The canvas renders on demand and this asks for a frame every 33 ms while it is on screen
+// and moving. The water is calm enough now that the lower rate does not show.
+function Tick({ on }: { on: boolean }) {
+  const invalidate = useThree(s => s.invalidate);
+  useEffect(() => {
+    if (!on) return;
+    const id = window.setInterval(() => invalidate(), 1000 / 30);
+    return () => window.clearInterval(id);
+  }, [on, invalidate]);
+  return null;
+}
+
 // Tells the stage when the first frame is on screen, so it can fade the canvas in.
 function FirstFrame({ onReady }: { onReady: () => void }) {
   const done = useRef(false);
@@ -1615,13 +1653,14 @@ export default function IslandScene({ still, paused, focus, onReady, marks }: {
       flat
       shadows
       dpr={[1, 1.25]}
-      frameloop={still ? 'demand' : paused ? 'never' : 'always'}
+      frameloop={paused && !still ? 'never' : 'demand'}
       camera={{ manual: true, fov: 40, near: 0.3, far: 1400, position: [0, 4, 18], rotation: [0, 0, 0] }}
       gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
       style={{ position: 'absolute', inset: 0 }}
       aria-hidden="true"
     >
       <Framing focus={focus} still={still} />
+      <Tick on={!still && !paused} />
       <FirstFrame onReady={onReady} />
       {/* Night: the moon lights the island from its own side of the sky and casts the shadows
           (MoonLight); a soft berry sky fills the sides turned away from it; a faint warm light from

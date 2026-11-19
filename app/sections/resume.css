@@ -74,35 +74,3 @@ html[data-motion="reduced"] .resume .rs-card { transition:none; }
 /* Above the fixed site header (z 60), which would otherwise sit over the dialog's top bar. */
 .rs-dialog, [data-slot="dialog-overlay"]:has(+ .rs-dialog) { z-index:70; }
 html[data-motion="reduced"] :is(.rs-dialog, [data-slot="dialog-overlay"]:has(+ .rs-dialog)) { animation:none; }
-
-/* ---------- The build (resume.build.tsx, 2026-11-12) ----------
-   Desktop with motion on: the page is one screen again and holds (sticky over a 60svh runway)
-   while a crew of named cursors builds the résumé. The card is sized to fit the screen's height,
-   so the whole sheet is in view while it is assembled; the PDF is one click away at full size.
-   These rules outrank review.css's "whole résumé on the left" layout, which let the section grow.
-   Anywhere else the crew's layer is not rendered and the section is as it was. */
-.resume .rs-crew { display:none; }
-@media (min-width:761px) {
-  html.js:not([data-motion="reduced"]) section.resume::after { content:''; display:block; height:60svh; }
-  html.js:not([data-motion="reduced"]) .resume .rs-page { position:sticky; top:0; height:100svh; min-height:0; overflow:clip; padding-bottom:clamp(24px,4vw,48px); }
-  html.js:not([data-motion="reduced"]) .resume .rs-wrap { height:100%; }
-  html.js:not([data-motion="reduced"]) .resume .rs-card-cell { place-items:center; padding-block:0; }
-  /* The drop-in landing (review.css) is replaced by the build, so it never hides or moves the card. */
-  html.js:not([data-motion="reduced"]) .resume .rs-card { width:min(640px,100cqw,(100svh - var(--header-h) - 96px) * .7726); translate:none !important; opacity:1 !important; animation:none !important; }
-
-  html.js:not([data-motion="reduced"]) .resume .rs-crew { display:block; position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; }
-  .resume .rs-bands { position:absolute; visibility:hidden; }
-  .resume .rs-bands i { position:absolute; left:0; width:100%; background-repeat:no-repeat; will-change:transform; }
-  .resume .rs-frm { position:absolute; left:0; top:0; width:0; height:0; border:1.5px solid var(--apricot); opacity:0; }
-  .resume .rs-frm b { position:absolute; left:50%; top:calc(100% + 6px); translate:-50% 0; padding:3px 6px; border-radius:3px; background:var(--apricot); color:var(--ink); font:600 11px/1 var(--mono); white-space:nowrap; }
-  .resume .rs-frm b:empty { display:none; }
-  .resume .rs-hand { position:absolute; left:0; top:0; will-change:transform; }
-  .resume .rs-hg { position:absolute; left:0; top:0; transform-origin:0 0; }
-  .resume .rs-gl { position:absolute; display:none; overflow:visible; filter:drop-shadow(0 1px 1.5px rgb(0 0 0 / .35)); }
-  .resume .rs-gl-arrow { left:-1px; top:-1px; }
-  .resume .rs-gl-text { left:-7px; top:-12px; }
-  .resume .rs-gl-cross, .resume .rs-gl-grab { left:-12px; top:-12px; }
-  .resume .rs-hand[data-tool="arrow"] .rs-gl-arrow, .resume .rs-hand[data-tool="text"] .rs-gl-text,
-  .resume .rs-hand[data-tool="cross"] .rs-gl-cross, .resume .rs-hand[data-tool="grab"] .rs-gl-grab { display:block; }
-  .resume .rs-tag { position:absolute; left:13px; top:16px; padding:5px 8px; border:1.5px solid #fff; border-radius:2px 10px 10px 10px; background:var(--c); color:#fff; font:600 12px/1 var(--mono); letter-spacing:.02em; white-space:nowrap; }
-}

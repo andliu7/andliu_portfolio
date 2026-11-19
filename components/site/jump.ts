@@ -5,12 +5,15 @@ import { resyncSection } from './section-state';
 
 // Long jumps (SITE-PLAN.md 1.6). A smooth scroll across ten viewports would mount every heavy
 // component on the way (WebGL contexts included) and flash every ground colour. Instead:
-//   1. set html[data-jumping] and fade an ink veil in over 120ms (instant under reduced motion)
+//   1. set html[data-jumping] and wipe an ink sheet up over the page from below (WIPE_MS)
 //   2. scroll there in one frame, then tell ScrollTrigger
 //   3. two frames later drop data-jumping, resync the section and ground, let NearViewport re-check
-//      what is on screen now, and fade the veil out over 180ms
+//      what is on screen now, and carry the sheet on up and out the top: in one way, out the
+//      opposite (Andrew 2026-11-19; it used to fade in and out). Reduced motion: no sheet at all.
 // Every in-page link to a target more than two viewports away comes through here.
 
+const WIPE_MS = 360;
+const WIPE_EASE = 'cubic-bezier(.76,0,.24,1)';
 let veil: HTMLDivElement | null = null;
 let busy = false;
 
@@ -41,8 +44,14 @@ export function jumpTo(target: string | HTMLElement | number, opts: { offset?: n
   const reduced = root.getAttribute('data-motion') === 'reduced';
   const cover = getVeil();
   root.setAttribute('data-jumping', '');
-  cover.style.transition = reduced ? 'none' : 'opacity 120ms linear';
-  cover.style.opacity = '1';
+  if (!reduced) {
+    // Start below the screen with no transition, then slide up to cover it.
+    cover.style.transition = 'none';
+    cover.style.translate = '0 100%';
+    void cover.offsetHeight; // apply the start before the transition is set
+    cover.style.transition = `translate ${WIPE_MS}ms ${WIPE_EASE}`;
+    cover.style.translate = '0 0';
+  }
 
   const land = () => {
     const offset = opts.offset ?? 0;
@@ -58,14 +67,13 @@ export function jumpTo(target: string | HTMLElement | number, opts: { offset?: n
       root.removeAttribute('data-jumping');
       resyncSection();
       emit(EVENTS.jumpEnd);
-      cover.style.transition = reduced ? 'none' : 'opacity 180ms linear';
-      cover.style.opacity = '0';
+      if (!reduced) cover.style.translate = '0 -100%'; // on out the top
       busy = false;
     }));
   };
 
   if (reduced) land();
-  else window.setTimeout(land, 120);
+  else window.setTimeout(land, WIPE_MS);
 }
 
 /**

@@ -6,6 +6,7 @@ import {
 } from '@/lib/site';
 import { Switch } from '@/components/site/switch';
 import { jumpTo } from '@/components/site/jump';
+import { OPEN_LETTER } from '@/components/site/open-letter';
 import { isReducedMotion } from '@/components/site/use-reduced-motion';
 import { parseSSE, SSE_START, type SSEState } from './sse';
 import { route } from './fallback';
@@ -59,6 +60,10 @@ type Props = {
 
 const jump = (id: SectionId): Link => ({ label: section(id).label ?? id, href: `#${id}` });
 const about: Link = { label: MICROCOPY.nav[3], href: '/about' };
+// Not a place: opens the letter popup that the header's Contact me tab opens (Andrew 2026-11-19:
+// "the ai chatbot should be able to point to it and open it"). onLink handles it.
+const LETTER_HREF = '#letter';
+const letter: Link = { label: MICROCOPY.contactMe, href: LETTER_HREF };
 
 // The card under an answer, by topic. Every label, link and picture is already on the site.
 const EXTRAS: Record<string, Extra> = {
@@ -71,7 +76,9 @@ const EXTRAS: Record<string, Extra> = {
   dental: { images: [], links: [about] },
   skills: { images: [], links: [about] },
   personal: { images: [], links: [jump('island')] },
-  contact: { images: [], links: CONTACT.links },
+  contact: { images: [], links: [letter, ...CONTACT.links] },
+  // The résumé: a jump, not a scroll (jumpTo's wipe), to the preview on this page.
+  resume: { images: [], links: [jump('resume'), letter] },
 };
 
 const HELLO_IMAGES: readonly ImageKey[] = ['bbHome', 'mechanismTrainer', 'focusFamilyGuide'];
@@ -125,6 +132,21 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
     const box = scrollRef.current;
     if (box && messages.length) box.scrollTop = box.scrollHeight;
   }, [messages, open, busy]);
+
+  // Pointing at the tab: once an answer about contact is finished, the header's Contact me tab
+  // bounces and rings for a moment (globals.css .header-contact[data-point]), so the visitor sees
+  // where the letter lives. Once per answer.
+  const pointed = useRef(new Set<number>());
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== 'assistant' || !last.done || last.intent !== 'contact' || pointed.current.has(last.id)) return;
+    pointed.current.add(last.id);
+    const tab = document.querySelector<HTMLElement>('.header-contact');
+    if (!tab) return;
+    tab.setAttribute('data-point', '');
+    const timer = window.setTimeout(() => tab.removeAttribute('data-point'), 2800);
+    return () => { window.clearTimeout(timer); tab.removeAttribute('data-point'); };
+  }, [messages]);
 
   // Pattern: the updater form, setMessages(prev => ...). Words arrive many times a second, and
   // each update must build on the list as it is now, not on the copy this render closed over.
@@ -259,6 +281,11 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
   const onLink = (event: SyntheticEvent, link: Link) => {
     if (link.external || !link.href.startsWith('#')) return;
     event.preventDefault();
+    if (link.href === LETTER_HREF) {
+      if (modal) onClose();
+      window.dispatchEvent(new Event(OPEN_LETTER));
+      return;
+    }
     if (!document.getElementById(link.href.slice(1))) { window.location.assign(`/${link.href}`); return; }
     if (modal) onClose();
     jumpTo(link.href);

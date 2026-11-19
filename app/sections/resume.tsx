@@ -1,7 +1,6 @@
 import { ArrowUpRight, Download } from 'lucide-react';
 import { RESUME, RESUME_PREVIEW, sectionAttrs } from '@/lib/site';
 import { ResumeCard } from './resume.client';
-import { ResumeBuild } from './resume.build';
 import './resume.css';
 
 // The résumé preview, between Contact and the island finale (Andrew 2026-10-07: a light preview
@@ -51,8 +50,6 @@ export default function Resume() {
             </a>
           </div>
         </div>
-        {/* The crew that builds the page when it arrives (resume.build.tsx); desktop, motion on. */}
-        <ResumeBuild />
       </div>
     </section>
   );

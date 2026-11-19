@@ -1,17 +1,17 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Check, Maximize2, Mic, PenLine, Send, X } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { Check, Mic, PenLine, Send, X } from 'lucide-react';
 import { getLenis } from '@/app/smooth';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cleanDictation } from '@/lib/dictation';
-import { CONTACT, CONTACT_FORM } from '@/lib/site';
+import { CONTACT, CONTACT_FORM, GITHUB, LINKEDIN } from '@/lib/site';
+import CopyEmail from '@/app/copy-email';
 import { ThinkingIndicator } from '@/components/ui/thinking-indicator';
 import { PillFaces } from './pill-faces';
 import { OPEN_LETTER } from './open-letter';
 import { SignaturePad } from './signature-pad';
+import { SocialButton } from './social-button';
 import { useDictation } from './use-dictation';
-import { useReducedMotion } from './use-reduced-motion';
 import './contact-form.css';
 
 // The contact form on the contact page. It POSTs { name, contact, about, message, signature, botcheck } to the
@@ -57,8 +57,6 @@ import './contact-form.css';
 
 // Inlined at build time, like the chat's ENDPOINT in components/chat/chat-panel.tsx.
 const ENDPOINT = process.env.NEXT_PUBLIC_CHAT_URL ?? '';
-// Slush's elastic spring for the sent card popping in (motion's spring, not a CSS curve).
-const SPRING = { type: 'spring', stiffness: 420, damping: 22 } as const;
 const STEP_MS = 650; // long enough to read a step; the whole list always shows, however fast the Worker is
 const { steps: STEPS, greeting: GREETING, signoff: SIGNOFF, dictation: SAY } = CONTACT_FORM;
 const LETTER = `${GREETING}\n\n\n\n${SIGNOFF}\n`;
@@ -101,6 +99,8 @@ const OTHER = LOOKING.options[LOOKING.options.length - 1]; // the last answer op
 const lookingLine = (picked: readonly string[], more: string) =>
   picked.length ? `${LOOKING.sentAs} ${picked.map(o => (o === OTHER && more.trim() ? `${o} (${more.trim()})` : o)).join(', ')}` : '';
 const LETTERS = 'ABCDEFGHIJ';
+// The red asterisk on a required question (the field itself carries aria-required).
+const REQ = <span className="cf-req" aria-hidden="true"> *</span>;
 const E = CONTACT_FORM.errors;
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -144,88 +144,18 @@ function ding(audio: AudioContext) {
   window.setTimeout(() => void audio.close(), 900);
 }
 
-// The stamp and the postmark in the letter's top corner (2026-11-03). Drawn here, decoration only:
-// a perforated apricot stamp with a blueberry on it, and a College Park postmark whose wavy
-// cancellation lines run off to the left.
-const PERFS = Array.from({ length: 7 }, (_, i) => i);
-function Stationery() {
-  return (
-    <svg className="cf-stamp" viewBox="0 0 150 96" aria-hidden="true" focusable="false">
-      <defs>
-        <mask id="cf-perf">
-          <rect x="70" y="6" width="68" height="82" fill="#fff" />
-          {PERFS.map(i => <circle key={`t${i}`} cx={74 + i * 10} cy="6" r="3.2" fill="#000" />)}
-          {PERFS.map(i => <circle key={`b${i}`} cx={74 + i * 10} cy="88" r="3.2" fill="#000" />)}
-          {PERFS.slice(0, 7).map(i => <circle key={`l${i}`} cx="70" cy={11 + i * 12} r="3.2" fill="#000" />)}
-          {PERFS.slice(0, 7).map(i => <circle key={`r${i}`} cx="138" cy={11 + i * 12} r="3.2" fill="#000" />)}
-        </mask>
-      </defs>
-      <g className="cf-stamp-paper" mask="url(#cf-perf)">
-        <rect x="70" y="6" width="68" height="82" />
-      </g>
-      <rect className="cf-stamp-frame" x="78" y="14" width="52" height="66" rx="3" />
-      {/* The blueberry: a round fruit with its five-point crown. */}
-      <circle className="cf-stamp-berry" cx="104" cy="50" r="15" />
-      <path className="cf-stamp-crown" d="M98 37.5 l3 3.4 3-4.4 3 4.4 3-3.4" />
-      <circle className="cf-stamp-shine" cx="98.5" cy="45" r="3" />
-      <g className="cf-postmark">
-        <circle cx="60" cy="50" r="34" />
-        {/* level text, not bent round the ring, so it reads horizontally (Andrew 2026-11-04) */}
-        <text x="60" y="44" textAnchor="middle">COLLEGE PARK</text>
-        <text x="60" y="54" textAnchor="middle">MD</text>
-        <text x="60" y="64" textAnchor="middle">ANDLIU.DEV</text>
-        <path d="M2 40 q6 -5 12 0 t12 0 t12 0 M2 50 q6 -5 12 0 t12 0 t12 0 M2 60 q6 -5 12 0 t12 0 t12 0" />
-      </g>
-    </svg>
-  );
-}
-
-// The sent scene (Andrew 2026-11-11): a large envelope comes up from below and closes round the
-// letter, the flap folds shut, a seal stamps it, the whole thing shrinks and flies into a black
-// mailbox, and the red flag goes up. All CSS keyframes on one SVG (contact-form.css, .cf-post),
-// about 3 seconds, played once when the card appears.
-// Decoration only: the words beside it say what happened. Reduced motion: the end state, still.
-function SentScene() {
-  return (
-    <svg className="cf-post" viewBox="0 0 480 280" aria-hidden="true" focusable="false">
-      {/* the ground line, the post and the mailbox: a black body, a dark mouth, a red flag */}
-      <path className="cf-post-ground" d="M12 268 H468" />
-      <rect className="cf-post-pole" x="404" y="158" width="14" height="110" rx="2" />
-      <g className="cf-post-box">
-        <path className="cf-post-body" d="M346 168 V130 a30 30 0 0 1 30 -30 H438 a30 30 0 0 1 30 30 V168 Z" />
-        <path className="cf-post-mouth" d="M346 168 V130 a30 30 0 0 1 60 0 V168 Z" />
-        <g className="cf-post-flag">
-          <rect x="436" y="84" width="6" height="52" rx="2" />
-          <rect x="442" y="84" width="26" height="16" rx="2" />
-        </g>
-      </g>
-      {/* the letter and its envelope: everything in here shrinks and flies as one */}
-      <g className="cf-post-pack">
-        {/* the envelope's back rises from under the card, behind the sheet */}
-        <g className="cf-post-rise">
-          <rect className="cf-post-back" x="60" y="104" width="240" height="150" rx="8" />
-        </g>
-        <g className="cf-post-sheet">
-          <rect x="84" y="56" width="192" height="150" rx="5" />
-          <path d="M104 84 H256 M104 104 H256 M104 124 H256 M104 144 H212" />
-        </g>
-        {/* its front rises with it, in front of the sheet; then the flap folds and the seal lands */}
-        <g className="cf-post-rise">
-          <path className="cf-post-front" d="M60 112 a8 8 0 0 1 3 -6 L180 190 L297 106 a8 8 0 0 1 3 6 V246 a8 8 0 0 1 -8 8 H68 a8 8 0 0 1 -8 -8 Z" />
-          <path className="cf-post-flap" d="M63 106 L180 14 L297 106 Z" />
-          <g className="cf-post-seal">
-            <circle cx="180" cy="186" r="19" />
-            <circle className="cf-post-seal-ring" cx="180" cy="186" r="12" />
-            <path d="M173 186 l5 5 l9 -10" />
-          </g>
-        </g>
-      </g>
-    </svg>
-  );
-}
-
-export function ContactForm() {
-  const reduced = useReducedMotion();
+// Two places (Andrew 2026-11-19: "include everything in the popup on the actual page. vertically"):
+//   inline   the letter on the contact page, one column, top to bottom (contact.tsx)
+//   popup    the same letter in a popup, opened by Contact me in the header (header.tsx) and the
+//            chat; only this one listens for OPEN_LETTER
+// Each keeps its own state; ids come from useId so the two never share one.
+// Google Forms' manners (same day): a red "* Required" in the top right, a red asterisk on each
+// required question, and nothing marked wrong until Send is pressed; from then on each message
+// under a question updates as they fix it. The mailbox animation after a send is gone: a plain line
+// says it went.
+export function ContactForm({ inline = false }: { inline?: boolean }) {
+  const uid = useId();
+  const fid = (name: string) => `${uid}cf-${name}`;
   const [values, setValues] = useState<Values>(EMPTY);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [errors, setErrors] = useState<Errors>({});
@@ -243,22 +173,14 @@ export function ContactForm() {
     // Ticking "Something else" opens its box and puts the caret in it.
     if (option === OTHER && on) requestAnimationFrame(() => moreRef.current?.focus());
   };
-  // The full version, a popup over the page; the small card stands empty while it is open.
+  // The popup is open.
   const [expanded, setExpanded] = useState(false);
   const [signing, setSigning] = useState(false);
-  const [openOn, setOpenOn] = useState<Field>('message');
-  const [awayH, setAwayH] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const miniRef = useRef<HTMLDivElement>(null);
-  const expandRef = useRef<HTMLButtonElement>(null);
   const signRef = useRef<HTMLButtonElement>(null);
-  const flipBack = useRef(0);
   // The drawn signature as a PNG data URL, or null; padKey wipes the pad after a send.
   const [signature, setSignature] = useState<string | null>(null);
   const [padKey, setPadKey] = useState(0);
   const botRef = useRef<HTMLInputElement>(null);
-  // Set by Write another, read once the fields have animated back in, so focus lands on them.
-  const refocus = useRef(false);
   // Pattern: a ref per field, kept in one object, so a failed submit can move focus to the first bad field.
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const refs = { name: useRef<HTMLInputElement>(null), contact: useRef<HTMLInputElement>(null), message: messageBox };
@@ -326,9 +248,6 @@ export function ContactForm() {
     return () => window.clearInterval(timer);
   }, [sending]);
 
-  // Reduced motion: the same swap, with no movement (duration 0 still fires onAnimationComplete).
-  const transition = reduced ? { duration: 0 } : SPRING;
-
   // Pattern: controlled inputs. React state holds each value and the input shows what state says.
   const onChange = (field: Field) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     // Typing takes over from dictation, and what they typed stands.
@@ -340,10 +259,6 @@ export function ContactForm() {
     if (touched[field]) setErrors(prev => ({ ...prev, [field]: check(next)[field] }));
     if (status.kind === 'error' || status.kind === 'handoff') setStatus({ kind: 'idle', text: '' });
   };
-  const onBlur = (field: Field) => () => {
-    setTouched(prev => ({ ...prev, [field]: true }));
-    setErrors(prev => ({ ...prev, [field]: check(values)[field] }));
-  };
   // The first visit to an untouched letter lands between the greeting and the sign-off. It waits a
   // frame because a click places the caret after focus, which would undo this.
   const onLetterFocus = () => {
@@ -354,11 +269,6 @@ export function ContactForm() {
     });
   };
 
-  const openFull = (on: Field) => {
-    setAwayH(miniRef.current?.offsetHeight ?? 0);
-    setOpenOn(on);
-    setExpanded(true);
-  };
   const showFieldErrors = (found: Errors) => {
     setErrors(found);
     setTouched({ name: true, contact: true, message: true });
@@ -367,18 +277,17 @@ export function ContactForm() {
     if (first) refs[first].current?.focus();
   };
 
-  // "Email me" beside the card (open-letter.tsx) opens the full version. After a send, it starts a
-  // new letter first.
+  // Contact me in the header and Email me on the contact page (open-letter.tsx) open the popup.
+  // After a send, it starts a new letter first.
   useEffect(() => {
+    if (inline) return;
     const open = () => {
       setStatus(now => (now.kind === 'sent' ? { kind: 'idle', text: '' } : now));
-      setAwayH(miniRef.current?.offsetHeight ?? 0);
-      setOpenOn('message');
       setExpanded(true);
     };
     window.addEventListener(OPEN_LETTER, open);
     return () => window.removeEventListener(OPEN_LETTER, open);
-  }, []);
+  }, [inline]);
 
   // Hold the smooth scroller still while a popup is up, so the wheel cannot move the page under it.
   useEffect(() => {
@@ -396,15 +305,6 @@ export function ContactForm() {
     unpainted.current = { text: LETTER, caret: LETTER_START };
     setValues(prev => ({ ...prev, message: LETTER }));
   };
-  // The heading's last words flip, a letter to an email, like LIU in the hero: under the pointer,
-  // or for a moment after a tap.
-  const flipTap = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType !== 'touch') return;
-    setFlipped(true);
-    window.clearTimeout(flipBack.current);
-    flipBack.current = window.setTimeout(() => setFlipped(false), 1600);
-  };
-
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); // no page reload: the browser would otherwise navigate to the form's action
     if (locked) return;
@@ -447,7 +347,6 @@ export function ContactForm() {
         setErrors({});
         setLooking([]);
         setMore('');
-        setExpanded(false);
         setSigning(false);
         setSignature(null);
         setPadKey(key => key + 1);
@@ -472,19 +371,18 @@ export function ContactForm() {
   };
 
   const again = () => {
-    refocus.current = true;
     setStatus({ kind: 'idle', text: '' });
+    requestAnimationFrame(() => refs.message.current?.focus());
   };
 
   const common = (id: Field, hinted = false) => ({
-    id: `cf-${id}`,
+    id: fid(id),
     name: id,
     value: values[id],
     onChange: onChange(id),
-    onBlur: onBlur(id),
     disabled: locked,
     'aria-invalid': errors[id] ? true : undefined,
-    'aria-describedby': hinted ? `cf-${id}-hint cf-${id}-error` : `cf-${id}-error`,
+    'aria-describedby': hinted ? `${fid(id)}-hint ${fid(id)}-error` : `${fid(id)}-error`,
   });
 
   // The letter itself. Empty, it shows the greeting, the suggested format and the sign-off as
@@ -493,7 +391,7 @@ export function ContactForm() {
   const words = wordCount(ownWords(values.message));
   const letterBox = (
     <div className="cf-field cf-letter" data-invalid={errors.message ? '' : undefined}>
-      <label className="cf-label" htmlFor="cf-message">{CONTACT_FORM.message}</label>
+      <label className="cf-label" htmlFor={fid('message')}>{CONTACT_FORM.message}{REQ}</label>
       <div className="cf-letter-box">
         <textarea
           {...common('message', blank)} ref={refs.message} rows={5} maxLength={5000} aria-required="true"
@@ -508,13 +406,13 @@ export function ContactForm() {
           </p>
         )}
         {blank && (
-          <p className="cf-tab" id="cf-message-hint">
+          <p className="cf-tab" id={`${fid('message')}-hint`}>
             <span aria-hidden="true"><kbd>Tab</kbd> {CONTACT_FORM.tab}</span>
             <span className="sr-only">{CONTACT_FORM.tabSpoken}</span>
           </p>
         )}
       </div>
-      <p className="cf-error" id="cf-message-error">{errors.message ?? ''}</p>
+      <p className="cf-error" id={`${fid('message')}-error`}>{errors.message ?? ''}</p>
     </div>
   );
 
@@ -524,7 +422,7 @@ export function ContactForm() {
           empty would flag it before a word is said. */}
       <button
         type="button" className="pill pill-light cf-mic" data-on={listening ? '' : undefined} disabled={locked}
-        aria-describedby="cf-dictate-privacy"
+        aria-describedby={fid('dictate-privacy')}
         onMouseDown={event => event.preventDefault()} onClick={dictation.toggle}
       >
         <PillFaces><Mic size={16} aria-hidden="true" />{dictation.state === 'off' ? SAY.start : SAY.stop}</PillFaces>
@@ -541,14 +439,14 @@ export function ContactForm() {
   const micNote = (always: boolean) => dictation.supported && (
     <div className="cf-dictate-notes">
       {live && <p className="cf-dictate-live">{live}</p>}
-      <p className={always || listening ? 'cf-field-hint cf-privacy' : 'sr-only'} id="cf-dictate-privacy">{SAY.privacy}</p>
+      <p className={always || listening ? 'cf-field-hint cf-privacy' : 'sr-only'} id={fid('dictate-privacy')}>{SAY.privacy}</p>
     </div>
   );
   const honeypot = (
     // Off screen and out of the tab order, so only a bot fills it.
     <div className="cf-bot" aria-hidden="true">
-      <label htmlFor="cf-botcheck">{CONTACT_FORM.botcheck}</label>
-      <input ref={botRef} id="cf-botcheck" name="botcheck" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+      <label htmlFor={fid('botcheck')}>{CONTACT_FORM.botcheck}</label>
+      <input ref={botRef} id={fid('botcheck')} name="botcheck" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
     </div>
   );
   // Send carries a paper plane; on a press that passes the checks it flies off (.cf-fly, a copy
@@ -565,7 +463,7 @@ export function ContactForm() {
   const kind = reachKind(values.contact);
   const reach = (
     <div className="cf-field cf-reach" data-invalid={errors.contact ? '' : undefined}>
-      <label className="cf-label" htmlFor="cf-contact">{CONTACT_FORM.contact}</label>
+      <label className="cf-label" htmlFor={fid('contact')}>{CONTACT_FORM.contact}{REQ}</label>
       <div className="cf-reach-box">
         <input {...common('contact')} ref={refs.contact} type="text" inputMode="email" autoComplete="email" maxLength={200} aria-required="true" placeholder={CONTACT_FORM.contactPlaceholder} />
         {values.contact.trim() !== '' && (
@@ -575,7 +473,7 @@ export function ContactForm() {
           </output>
         )}
       </div>
-      <p className="cf-error" id="cf-contact-error">{errors.contact ?? ''}</p>
+      <p className="cf-error" id={`${fid('contact')}-error`}>{errors.contact ?? ''}</p>
     </div>
   );
   const progress = sending && <ThinkingIndicator className="cf-progress" words={[STEPS[step]]} />;
@@ -584,22 +482,6 @@ export function ContactForm() {
       {status.kind === 'sent' && <Check size={18} aria-hidden="true" />}
       {status.text}
     </p>
-  );
-
-  // The small card: the box, Dictate, Open and Send, and nothing else (Andrew 2026-11-11).
-  const mini = (
-    <div className="cf-mini" ref={miniRef}>
-      {letterBox}
-      {reach}
-      {honeypot}
-      <div className="cf-foot">
-        {mic}
-        {progress}
-        {send}
-      </div>
-      {micNote(false)}
-      {!ENDPOINT && <p className="cf-hint">{CONTACT_FORM.viaMail}</p>}
-    </div>
   );
 
   // The full version: who they are and how to reach them, the one question, the letter, the
@@ -657,96 +539,70 @@ export function ContactForm() {
     </>
   );
 
-  const title = (
+  const required = <p className="cf-required" aria-hidden="true"><span>*</span> {CONTACT_FORM.required}</p>;
+  const chip = (
+    // The live region stays mounted so a screen reader hears the chip when it appears.
+    <output>
+      {suspended && <span className="cf-chip"><span className="cf-chip-dot" aria-hidden="true" />{CONTACT_FORM.suspended}</span>}
+    </output>
+  );
+  const body = (
     <>
-      {/* Read as one plain sentence; the flipping words are for the eye. */}
-      <span className="sr-only">{CONTACT_FORM.heading}</span>
-      <span aria-hidden="true">
-        {CONTACT_FORM.headingLead}{' '}
-        <span className="cf-flip" data-on={flipped ? '' : undefined} onPointerDown={flipTap}>
-          <span className="cf-flip-track">
-            {CONTACT_FORM.headingFlip[0]}
-            <span className="cf-flip-b">{CONTACT_FORM.headingFlip[1]}</span>
-          </span>
-        </span>
-      </span>
+      {status.kind === 'sent' ? (
+        <div className="cf-sent">
+          {/* Focus moves here when it mounts, so a keyboard user is not left on Send, which is gone. */}
+          <p className="display cf-sent-title" tabIndex={-1} ref={el => el?.focus()}>{CONTACT_FORM.sentTitle}</p>
+          {statusLine}
+          <button type="button" className="pill pill-light cf-again" onClick={again}><PillFaces>{CONTACT_FORM.again}</PillFaces></button>
+        </div>
+      ) : full}
+      {/* How a letter travels (Andrew 2026-11-12). Only when the Worker is the path it takes. */}
+      {ENDPOINT && (
+        <ol className="cf-route" aria-label={CONTACT_FORM.routeName}>
+          {CONTACT_FORM.route.map(([step, what]) => <li key={step}><b>{step}</b><span>{what}</span></li>)}
+        </ol>
+      )}
     </>
   );
 
   return (
     <>
-      {/* The form is the letter itself: the site's one card (.ink-card in app/globals.css), in paper. */}
-      <form className="cf ink-card" data-fill="paper" onSubmit={onSubmit} noValidate aria-labelledby="cf-title" aria-busy={sending} data-suspended={suspended ? '' : undefined}>
-        <Stationery />
-        <div className="cf-head">
-          <h3 className="cf-title" id="cf-title">{title}</h3>
-          {/* Open, in the card's top right corner (Andrew 2026-11-11); the stamp sits beside it. */}
-          {status.kind !== 'sent' && !expanded && (
-            <button ref={expandRef} type="button" className="cf-open" aria-label={CONTACT_FORM.expandName} aria-haspopup="dialog" disabled={locked} onClick={() => openFull('message')}>
-              {CONTACT_FORM.expand} <Maximize2 size={14} aria-hidden="true" />
-            </button>
-          )}
-          {/* The live region stays mounted so a screen reader hears the chip when it appears. */}
-          <output>
-            {suspended && <span className="cf-chip"><span className="cf-chip-dot" aria-hidden="true" />{CONTACT_FORM.suspended}</span>}
-          </output>
-        </div>
-        {/* Pattern: AnimatePresence lets the leaving block animate out before React removes it;
-            mode="wait" holds the next one back until it has, so the two never stack. */}
-        <AnimatePresence mode="wait" initial={false}>
-          {status.kind === 'sent' ? (
-            <motion.div
-              key="sent" className="cf-sent"
-              initial={{ opacity: 0, scale: .7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .9 }}
-              transition={transition}
-            >
-              {/* The letter goes into its envelope and the envelope into the mailbox. */}
-              <SentScene />
-              {/* Focus moves here when it mounts (the callback ref), so a keyboard user is not left
-                  on a button that no longer exists. */}
-              <p className="display cf-sent-title" tabIndex={-1} ref={el => el?.focus()}>{CONTACT_FORM.sentTitle}</p>
-              <button type="button" className="pill pill-light cf-again" onClick={again}><PillFaces>{CONTACT_FORM.again}</PillFaces></button>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="fields" className="cf-fields"
-              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }}
-              transition={transition}
-              onAnimationComplete={() => { if (refocus.current) { refocus.current = false; refs.message.current?.focus(); } }}
-            >
-              {/* While the full version is open the fields live there; the card keeps its height. */}
-              {expanded ? <div className="cf-away" style={{ minBlockSize: awayH }} aria-hidden="true" /> : mini}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        {/* One live region for every outcome, outside the swap so it is never unmounted mid-message. */}
-        {!expanded && statusLine}
-        {/* How a letter travels (Andrew 2026-11-12: "add the workflow - resend, cloudflare and such
-            as a small diagram at the bottom"). Only when the Worker is the path it takes. */}
-        {ENDPOINT && (
-          <ol className="cf-route" aria-label={CONTACT_FORM.routeName}>
-            {CONTACT_FORM.route.map(([step, what]) => <li key={step}><b>{step}</b><span>{what}</span></li>)}
-          </ol>
-        )}
-      </form>
-
-      {/* The full version (components/ui/dialog.tsx, Base UI): focus is trapped inside; Esc, an
-          outside press and the close button close it and keep what was typed; focus goes back to Open. */}
-      <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent className="cf-dialog" showCloseButton={false} initialFocus={refs[openOn]} finalFocus={expandRef}>
-          <form className="cf cf-full" onSubmit={onSubmit} noValidate aria-busy={sending} data-suspended={suspended ? '' : undefined}>
-            <div className="cf-head">
-              <DialogTitle className="cf-title">{CONTACT_FORM.heading.replace(/^Or w/, 'W')}</DialogTitle>
-              <DialogDescription className="sr-only">{CONTACT_FORM.fullNote}</DialogDescription>
-              <output>
-                {suspended && <span className="cf-chip"><span className="cf-chip-dot" aria-hidden="true" />{CONTACT_FORM.suspended}</span>}
-              </output>
-            </div>
-            {full}
-            <DialogClose className="cf-x" aria-label={CONTACT_FORM.collapse}><X size={20} aria-hidden="true" /></DialogClose>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {inline ? (
+        // On the page: the site's one card (.ink-card in app/globals.css), in paper, one column.
+        <form className="cf cf-full cf-page ink-card" data-fill="paper" onSubmit={onSubmit} noValidate aria-labelledby={fid('title')} aria-busy={sending} data-suspended={suspended ? '' : undefined}>
+          <div className="cf-head">
+            <h3 className="cf-title" id={fid('title')}>{CONTACT_FORM.heading.replace(/^Or w/, 'W')}</h3>
+            {chip}
+            {required}
+          </div>
+          {body}
+        </form>
+      ) : (
+        // The popup: components/ui/dialog.tsx, Base UI. Focus is trapped inside; Esc, an outside
+        // press and the close button close it and keep what was typed; focus goes back to whatever
+        // opened it. After a send it stays open on the sent line.
+        <Dialog open={expanded} onOpenChange={setExpanded}>
+          <DialogContent className="cf-dialog" showCloseButton={false} initialFocus={refs.message}>
+            <form className="cf cf-full" onSubmit={onSubmit} noValidate aria-busy={sending} data-suspended={suspended ? '' : undefined}>
+              <div className="cf-head">
+                <DialogTitle className="cf-title">{CONTACT_FORM.heading.replace(/^Or w/, 'W')}</DialogTitle>
+                <DialogDescription className="sr-only">{CONTACT_FORM.fullNote}</DialogDescription>
+                {chip}
+                {required}
+              </div>
+              {/* The quick ways, as the footer and the menu show them: GitHub and LinkedIn open out
+                  on hover, and the address copies. */}
+              <div className="cf-elsewhere">
+                <SocialButton className="pill pill-light" href={GITHUB} label="GitHub" kind="github" extra={CONTACT.handles.github} />
+                <SocialButton className="pill pill-light" href={LINKEDIN} label="LinkedIn" kind="linkedin" />
+                <CopyEmail email={CONTACT.email} />
+              </div>
+              {body}
+              <DialogClose className="cf-x" aria-label={CONTACT_FORM.collapse}><X size={20} aria-hidden="true" /></DialogClose>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* The signature pad, a popup over the full version. Each stroke is kept as it ends; Done closes. */}
       <Dialog open={signing} onOpenChange={setSigning}>

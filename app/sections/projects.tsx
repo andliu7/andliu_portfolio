@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import { CommitSkyline } from '@/components/site/work/commit-skyline';
+import { FlipHeading } from '@/components/site/flip-heading';
 import { APPROVALS, IMAGES, MICROCOPY, PHONES, PROJECTS, WORK_CARD, WORK_HEAD, WORK_STATS, sectionAttrs, type ImageKey } from '@/lib/site';
 import impact from '@/lib/impact.json';
 import { ProjectFan, type FanItem } from '@/components/ui/project-fan';
@@ -289,9 +290,9 @@ export default function Projects() {
     <section {...sectionAttrs('work')} className="work" aria-labelledby="work-title">
       <div className="wk-head">
         <span className="eyebrow split" data-reveal><Letters text={WORK_HEAD.eyebrow} /></span>
-        {/* The display title was removed (Andrew, 2026-10-06); the heading stays for screen
-            readers, so the section landmark keeps its name (aria-labelledby). */}
-        <h2 id="work-title" className="sr-only">{WORK_HEAD.label}</h2>
+        {/* A visible title again (Andrew 2026-11-19: "selected work should have a title"; it was
+            removed 2026-10-06 and kept only for screen readers). */}
+        <FlipHeading id="work-title" text={WORK_HEAD.label} fit={false} className="display wk-title" />
         {/* The one measured number that belongs to no single project (it was Impact's last panel). */}
         {ALL_TOTAL > 0 && (
           <p className="wk-all" data-reveal>
@@ -299,8 +300,9 @@ export default function Projects() {
             {ALL_STREAK !== null && <> <span><b>{ALL_STREAK}</b> {WORK_HEAD.allRepos.streak}.</span></>}
           </p>
         )}
-        {/* The commits-per-day strip, a small card in the head's top right corner beside the two
-            numbers it draws, with a button that opens it larger (Andrew 2026-11-11). */}
+        {/* The commits-per-day strip, a small card centred under the title and its two numbers
+            (Andrew 2026-11-19: centred; it sat in the head's top right corner), with a button that
+            opens it larger. */}
         {ALL_DAYS.length > 0 && (
           <CommitSkyline
             points={ALL_DAYS.map(d => ({ x: String(d.x), y: d.y }))}

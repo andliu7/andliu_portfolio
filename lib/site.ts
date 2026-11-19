@@ -704,6 +704,7 @@ export const CONTACT_FORM = {
   expand: 'Open', // [Andrew 2026-11-11] the small card's button that opens the full version (needs sign-off)
   expandName: 'Open the full letter', // [UI] its accessible name (needs sign-off)
   collapse: 'Close the full letter', // [UI] the popup's close button name; what was typed stays (needs sign-off)
+  required: 'Required', // [UI] Google Forms' red note in the form's top right (Andrew 2026-11-19)
   fullNote: 'Everything you type here stays if you close it.', // [UI] the popup's description, read by screen readers (needs sign-off)
   yourName: '[Your name]', // [Andrew 2026-11-11] the last line of the placeholder letter; what they write there is the name on the email (needs sign-off)
   words: (n: number) => `${n} ${n === 1 ? 'word' : 'words'}`, // [UI] the count in the box's corner, for screen readers (needs sign-off)
@@ -764,7 +765,7 @@ export const CONTACT_FORM = {
   sent: 'Sent. It is in my inbox now.', // [UI] (needs sign-off)
   // The Worker needs a name for the subject line; a blank one is sent as this.
   anonName: 'A visitor to andliu.dev', // [Andrew 2026-10-20] (needs sign-off)
-  sentTitle: 'Message received.', // [Andrew 2026-11-11] under the mailbox, once the envelope is in; was 'Got it.' (needs sign-off)
+  sentTitle: 'Message received.', // [Andrew 2026-11-11] was 'Got it.'; the mailbox scene above it went 2026-11-19 (needs sign-off)
   again: 'Send another', // [Andrew 2026-11-11] was 'Write another' (needs sign-off)
   viaMail: 'Send opens your mail app with this filled in.', // [Andrew 2026-10-20] the hint when no Worker is set (needs sign-off)
   handoff: 'Your mail app should open with this message. Press send there.', // [Andrew 2026-10-20] (needs sign-off)
@@ -812,7 +813,6 @@ export const MARK = { top: IDENTITY.first.slice(0, 3), bottom: IDENTITY.last } a
 // one of RESUME, rendered offline (the command is in resume.tsx).
 export const RESUME_PREVIEW = {
   title: 'Résumé', // [P] same word as MICROCOPY.resumeShort
-  crew: ['Andrew', 'Blueberry', 'Minnodi', 'Education One', 'Second Brain', 'UMD', 'KCM'], // [R] the name tags on the cursors that build the page, one per part of the résumé (resume.build.tsx); decoration, hidden from screen readers
   line: 'Everything above on one page: Blueberry, my internship and tutoring, two projects, and UMD.', // [R] (needs sign-off)
   open: 'Open PDF', // [UI] (needs sign-off)
   download: 'Download', // [UI] (needs sign-off)
@@ -848,11 +848,9 @@ export const ISLAND = {
   gameTitle: "Andrew Liu's island, a small driving game", // [P] app/island-section.tsx iframe title
   src: '/island/index.html', // [plan 4.10]
   poster: 'islandS3', // IMAGES key
-  play: 'Play', // [Andrew 2026-11-12] the button in the middle of the island's place; the 3D island loads only when it is pressed (needs sign-off)
-  playName: 'Show the 3D island', // [UI] its accessible name (needs sign-off)
-  loading: 'Building the island...', // [UI] while the scene loads after Play (needs sign-off)
   door: 'The résumé island: open the game', // [UI] the 3D island's link name, since the canvas has no text (needs sign-off)
-  confirm: { question: 'Head to the island?', enter: 'Enter the island', stay: 'Stay here' }, // [UI] the poster's confirm popup, Andrew 2026-10-06 (needs sign-off)
+  confirm: { question: 'Check it out?', enter: 'Play', stay: 'Stay' }, // [UI] the island's confirm popup; Andrew 2026-11-19: shorter (was 'Head to the island?', 'Enter the island', 'Stay here')
+  loading: 'Loading', // [UI] the pill over the island until its first frame (Andrew 2026-11-19); the dots after it are drawn, not typed
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -935,8 +933,10 @@ export const CHAT_FALLBACK = {
       answer: 'Off the clock: cooking, lifting, faith, and a growing interest in landscape design. He loves the UMD garden, and someday wants a garden of his own with spices on hand. Faith is why the guides he writes for his campus community matter to him.' }, // [P][Z yard] written under plan A12; since [Andrew 2026-10-06] gardening goes with cooking (still true as worded)
     { intent: 'island', keywords: ['island', 'game', 'play'],
       answer: 'The island at the bottom of the page is his résumé as a little world: every building is one line of it. It is opt-in, and it opens full screen when you choose to play.' }, // [research 3.5]
-    { intent: 'contact', keywords: ['contact', 'email', 'hire', 'reach', 'linkedin', 'github', 'resume'],
-      answer: 'Email zeus.andrewliu@gmail.com (fastest). GitHub: github.com/andliu7. The résumé PDF is in the footer.' }, // [research 3.5]
+    { intent: 'resume', keywords: ['resume', 'résumé', 'cv'],
+      answer: 'His résumé is one page: Blueberry, his internship and tutoring, two projects, and UMD. The button below takes you straight to it, and the PDF opens from there.' }, // [UI] Andrew 2026-11-19: the chat takes you to the résumé (needs sign-off)
+    { intent: 'contact', keywords: ['contact', 'email', 'hire', 'reach', 'linkedin', 'github', 'message'],
+      answer: 'The quickest way is the Contact me tab at the top right: it opens a short letter that goes straight to his inbox. Or email zeus.andrewliu@gmail.com. GitHub: github.com/andliu7.' }, // [research 3.5]; Andrew 2026-11-19: points to the Contact me tab (needs sign-off)
   ],
   default: "I can tell you about Andrew's projects, experience, school, skills or life off the clock. For anything else, email zeus.andrewliu@gmail.com.", // [research 3.5]
 } as const;
@@ -1209,6 +1209,7 @@ export const MICROCOPY = {
   resume: 'Résumé (PDF)', // [P]
   copyEmail: 'Copy email', // the footer's expanding copy button (Andrew 2026-10-12, needs sign-off)
   copied: 'Copied', // the same button for two seconds after a copy (needs sign-off)
+  contactMe: 'Contact me', // [UI] the header tab that opens the letter popup (Andrew 2026-11-16)
   resumeShort: 'Résumé', // [P] the header pill and the big résumé buttons, which glide to the résumé preview (#resume)
   backHome: 'Back to andliu.dev', // About footer tab (same words as `back`)
   domain: 'andliu.dev', // [P] public/CNAME; shown in caps beside the header's centre berry on hover (needs sign-off)

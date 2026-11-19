@@ -51,7 +51,7 @@ function skyGap() {
   const section = document.querySelector<HTMLElement>('#contact');
   const first = section?.querySelector<HTMLElement>('.eyebrow');
   if (!section || !first) return 300;
-  return Math.max(120, first.getBoundingClientRect().top - section.getBoundingClientRect().top);
+  return Math.max(40, first.getBoundingClientRect().top - section.getBoundingClientRect().top);
 }
 const SKY = '#87ceeb'; // Cloudscape's own sky (components/ui/cloudscape.tsx), under the hero's fade
 const STOPS: Stop[] = [

@@ -137,7 +137,7 @@
    Overlapping the pill's edge, turned a little, with a white cut border, a hairline and a soft lift.
    It flips in once, after the page's first rise (the banner is in by about 1s). Under reduced motion
    it is simply there. */
-.hp .hp-degree .umd-badge { position:absolute; z-index:5; top:-30px; right:-30px; width:52px; height:52px; box-sizing:content-box;
+.hp .hp-degree .umd-badge { position:absolute; z-index:5; top:-35px; right:-44px; width:52px; height:52px; box-sizing:content-box;
   border:3px solid #fff; border-radius:50%; background:#fff; rotate:14deg; pointer-events:none;
   box-shadow:0 0 0 1px rgb(0 0 0 / .4), 0 3px 6px rgb(0 0 0 / .3); animation:umd-flip .9s var(--ease-spring) 1.3s both; }
 @keyframes umd-flip { from { opacity:0; transform:perspective(500px) rotateY(-180deg) scale(.5); } 40% { opacity:1; } to { opacity:1; transform:none; } }

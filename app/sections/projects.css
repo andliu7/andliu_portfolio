@@ -71,7 +71,7 @@ html.js:not([data-motion="reduced"]):not(.reveal-off) .work :is(.split:not(.is-i
    rising from below and a hovered card lifting must stay inside it. The frame takes no pointer
    (it overlaps the head above); the cards do. JavaScript writes each card's transform. */
 .work .wk-fan { --card-w: clamp(260px, 22cqi, 330px); --card-h: calc(var(--card-w) * 1.35); --room: 25vh; display: grid; gap: clamp(18px, 2.6cqi, 30px); justify-items: center; }
-@container (max-width: 699px) { .work .wk-fan { --card-w: min(68cqi, 280px); --card-h: calc(var(--card-w) * 1.45); } }
+@container (max-width: 699px) { .work .wk-fan { --card-w: min(56cqi, 230px); --card-h: calc(var(--card-w) * 1.45); } } /* smaller on a phone too (Andrew 2026-11-16); was min(68cqi, 280px) */
 .work .wk-fan-frame {
   position: relative; z-index: 1; justify-self: stretch;
   margin: calc(-1 * var(--room)) calc(-1 * var(--gutter)); padding: var(--room) 0;
@@ -291,3 +291,12 @@ html[data-motion="reduced"] .work .wk-cap * { animation: none !important; }
 .work .wk-fan[data-mode="row"] .wk-fan-frame { margin: 0 calc(-1 * var(--gutter)); padding: 12px calc(50% + var(--gutter) - var(--card-w) / 2) 28px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; pointer-events: auto; }
 .work .wk-fan[data-mode="row"] .wk-fan-track { display: flex; gap: 20px; width: max-content; height: auto; }
 .work .wk-fan[data-mode="row"] .wk-fan-card { position: relative; left: auto; top: auto; flex: 0 0 var(--card-w); margin: 0; scroll-snap-align: center; cursor: auto; touch-action: auto; will-change: auto; }
+
+/* ---------- The head, centred (Andrew 2026-11-19) ----------
+   The title, then the two numbers on one line, then the commit card, all on the centre line. No
+   corner text: the card and the numbers used to sit in the head's top right corner. */
+.work .wk-head, .work .wk-head:has(.skc) { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; text-align:center; gap:12px; }
+.work .wk-title { margin:0; font-size:clamp(56px,8.4vw,136px); line-height:.9; color:var(--on); }
+.work .wk-head .wk-all, .work .wk-head:has(.skc) .wk-all { align-self:auto; max-inline-size:none; padding:0; text-align:center; }
+.work .wk-head:has(.skc) .wk-all > span { display:inline-block; }
+.work .wk-head .skc { justify-self:center; }

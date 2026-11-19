@@ -357,3 +357,31 @@ html[data-motion="reduced"] .cf-post-pack { display:none; }
 .cf-route b { padding:5px 10px; border:1.5px solid var(--ink); border-radius:var(--r-pill); font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; color:var(--ink); }
 .cf-route span { margin-inline-start:7px; font:500 13px/1 var(--body); color:var(--ink-2); white-space:nowrap; }
 @media (max-width:599px) { .cf-route span { display:none; } }
+
+/* ---------- 2026-11-16: the letter is a popup only (Contact me in the header, Email me on the
+   contact page). GitHub, LinkedIn and Copy email in a row under the title, the menu's pills;
+   tighter so the whole letter fits one laptop screen without scrolling. ---------- */
+.cf-elsewhere { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.cf-elsewhere > * { flex:none; }
+.cf-dialog { width:min(980px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); }
+.cf-full { gap:10px; }
+.cf-full .cf-sent { display:grid; justify-items:center; gap:12px; padding-block:8px; }
+.cf-full .cf-route { margin-block-start:2px; }
+@media (max-height:820px) {
+  .cf-full .cf-route span { display:none; }
+  .cf-col-letter textarea { min-block-size:120px; }
+}
+
+/* ---------- 2026-11-19: on the page again, one column, Google Forms' manners ----------
+   .cf-page is the letter on the contact page: every question stacked, top to bottom. "* Required"
+   in red sits in the head's top right corner (in the popup, left of the close button), and each
+   required question's label ends in a red asterisk. Errors show only after Send (contact-form.tsx). */
+.cf-page { display:grid; gap:14px; padding:clamp(18px,2.4vw,28px); }
+.cf-page .cf-head { padding-inline-end:0; min-block-size:0; }
+.cf-page .cf-cols { grid-template-columns:minmax(0,1fr); }
+.cf-page .cf-col-letter textarea { min-block-size:calc(1.5em * 7 + 28px); }
+.cf-page .cf-answers { grid-auto-flow:row; grid-template-rows:none; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
+.cf-required { margin:0 0 0 auto; font:600 13px/1 var(--body); color:#c5221f; white-space:nowrap; } /* Google Forms red, 5.6:1 on the paper */
+.cf-required span, .cf-req { color:#c5221f; font-weight:700; }
+.cf-full .cf-sent { justify-items:start; min-block-size:0; }
+.cf-full .cf-sent-title { font-size:clamp(32px,5cqi,48px); }

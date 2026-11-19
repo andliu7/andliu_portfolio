@@ -5,11 +5,11 @@
    jump) and clips sideways so nothing in it can widen the page. */
 section.contact { padding-top:24px; overflow-x:clip; }
 /* The stars (contact.tsx) fill the home section; the frame comes after them, so it paints on top. */
-section#contact { position:relative; padding-top:clamp(110px, 17vh, 190px); } /* less empty sky (Andrew 2026-11-12: "should not imply that much empty space ... bring the next sections up"); it was clamp(300px, 48vh, 520px), and the sunset now runs on behind the headline (ground.tsx) */ /* room for the dusk to fade into twilight before the first line (ground.tsx) */
+section#contact { position:relative; padding-top:clamp(24px, 5vh, 56px); } /* 2026-11-19: tighter again, Andrew: the space after Along the way "is too long"; it was clamp(110px, 17vh, 190px) */ /* less empty sky (Andrew 2026-11-12: "should not imply that much empty space ... bring the next sections up"); it was clamp(300px, 48vh, 520px), and the sunset now runs on behind the headline (ground.tsx) */ /* room for the dusk to fade into twilight before the first line (ground.tsx) */
 /* ---------- The contact page (Andrew 2026-10-20: "the let's compare notes can be expanded to a
    page"). On the home page it is at least one screen tall, its content centred in it, so
    scrolling to it lands on a whole page whose job is to get an email to him. ---------- */
-section#contact .ct-card { display:flex; flex-direction:column; justify-content:center; min-height:calc(100svh - 48px); }
+/* Not forced to a whole screen (2026-11-16): the letter sets the height now. */
 
 /* Rethink 2026-11-03: twilight. No box: the page's type stands on the section's sky (berry at
    home, ink on About), so it reads the ground's tokens. Paper on berry 7.2:1, berry-soft on berry
@@ -27,9 +27,6 @@ section#contact .ct-card { display:flex; flex-direction:column; justify-content:
 /* The quick way and the letter. Stacked on a phone (the quick way first, it is the fastest);
    side by side from a wide page up, the letter taking the larger share. */
 .contact .ct-split { display:grid; gap:40px; align-items:start; }
-@container (min-width:960px) {
-  .contact .ct-split { grid-template-columns:minmax(280px,.8fr) minmax(0,1.5fr); gap:clamp(40px,5cqi,80px); }
-}
 
 /* The quick way, on the sky: the invitation, Email me and Copy email, the address and its note,
    then GitHub, LinkedIn and the résumé in one row. */
@@ -88,9 +85,11 @@ section#contact .ct-card { display:flex; flex-direction:column; justify-content:
    placed in cqw). The envelope used to overlap the N; with the letter card under the headline it
    would land on the letter's title, so since 2026-11-03 it rests on the sky under the quick-way
    column, beside the letter, and is shown only while the two sit side by side. */
-.contact .ct-envelope { --s:clamp(96px,9vw,130px); --r:-8deg; --k:0; left:8cqw; top:calc(8cqw + 500px); }
+.contact .ct-envelope { --s:clamp(96px,9vw,130px); --r:-8deg; --k:0; left:8cqw; top:calc(8cqw + 500px); } /* back on the sky under the quick-way column, beside the letter (2026-11-19) */
 .contact .ct-plane { --s:clamp(76px,7vw,100px); --r:14deg; --k:1; right:6.5cqw; top:calc(58px + 2cqw); }
 @container (max-width:959px) { .contact .ct-envelope { display:none; } }
+/* The quick way and the letter side by side on a wide page again; the letter itself is one column. */
+@container (min-width:960px) { .contact .ct-split { grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr); gap:clamp(40px,5cqi,80px); } }
 @media (max-width:699px) {
   .contact .ct-plane { --s:64px; right:6%; top:46px; }
 }
@@ -153,9 +152,9 @@ html:not([data-motion="reduced"]) .contact .ct-plane[data-play] .ct-toy-art { an
 /* ---------- The confetti from Copy email (app/copy-email.tsx): each piece flies out on its own
    direction and spin (CSS variables set at click time) and falls away, then is removed. Ink
    outlined, in the site's fills. Never rendered under reduced motion. ---------- */
-.contact .copy-wrap { position:relative; display:inline-flex; }
-.contact .ct-confetti { position:absolute; left:50%; top:50%; z-index:2; pointer-events:none; }
-.contact .ct-confetti i { position:absolute; left:0; top:0; width:var(--w); height:calc(var(--w) * .6); margin:calc(var(--w) * -.3) 0 0 calc(var(--w) / -2); border:1.5px solid var(--ink); border-radius:2px; background:var(--c); animation:ct-confetti 1.1s cubic-bezier(.2,.7,.4,1) forwards; }
+.copy-wrap { position:relative; display:inline-flex; }
+.ct-confetti { position:absolute; left:50%; top:50%; z-index:2; pointer-events:none; }
+.ct-confetti i { position:absolute; left:0; top:0; width:var(--w); height:calc(var(--w) * .6); margin:calc(var(--w) * -.3) 0 0 calc(var(--w) / -2); border:1.5px solid var(--ink); border-radius:2px; background:var(--c); animation:ct-confetti 1.1s cubic-bezier(.2,.7,.4,1) forwards; }
 @keyframes ct-confetti {
   0% { opacity:1; transform:translate(0,0) rotate(0) scale(.4); }
   50% { opacity:1; transform:translate(var(--dx),var(--dy)) rotate(calc(var(--r) * .5)) scale(1); }

@@ -93,6 +93,7 @@ Email: zeus.andrewliu@gmail.com (Email is the fastest way to reach me.)
 GitHub: https://github.com/andliu7
 LinkedIn: https://www.linkedin.com/in/andrew-liu-06154225b/
 Resume (PDF): https://andliu.dev/andrew-liu-resume.pdf
+On the page: a Contact me tab sits at the top right of the screen at all times and opens a short letter form that goes straight to his inbox; point visitors to it. Under your answer the page shows a button that opens it, and for the résumé a button that takes them straight to the résumé preview.
 
 ## Approved short answers (match their facts, not necessarily their wording)
 - blueberryRole: Founder and product lead of Blueberry since Aug 2026. He turned a flashcard tool built for classmates into an AI-assisted organic chemistry learning platform, leads product and learning-science design for a team of four, wrote the 19-slide investor deck, and shipped a custom SVG molecule renderer, a curved-arrow mechanism trainer and in-browser grading with RDKit.js.
@@ -104,4 +105,5 @@ Resume (PDF): https://andliu.dev/andrew-liu-resume.pdf
 - skills: Python, TypeScript, JavaScript, Java, Kotlin and SQL; React, Vite, Tailwind, Supabase and Postgres; plus agentic coding and Claude and Gemini API work, always checked against live runs.
 - personal: Off the clock: cooking, lifting, faith, and a growing interest in landscape design. He loves the UMD garden, and someday wants a garden of his own with spices on hand. Faith is why the guides he writes for his campus community matter to him.
 - island: The island at the bottom of the page is his résumé as a little world: every building is one line of it. It is opt-in, and it opens full screen when you choose to play.
-- contact: Email zeus.andrewliu@gmail.com (fastest). GitHub: github.com/andliu7. The résumé PDF is in the footer.
+- resume: His résumé is one page: Blueberry, his internship and tutoring, two projects, and UMD. The button below takes you straight to it, and the PDF opens from there.
+- contact: The quickest way is the Contact me tab at the top right: it opens a short letter that goes straight to his inbox. Or email zeus.andrewliu@gmail.com. GitHub: github.com/andliu7.

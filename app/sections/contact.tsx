@@ -1,11 +1,10 @@
-import { ArrowLeft, ArrowUpRight, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { CONTACT, MICROCOPY, RESUME, sectionAttrs } from '@/lib/site';
 import { FlipHeading } from '@/components/site/flip-heading';
 import { FlipLink } from '@/components/ui/flip-links';
 import { SocialButton, socialKind } from '@/components/site/social-button';
 import { StackBand } from '@/components/site/stack-band';
 import { ContactForm } from '@/components/site/contact-form';
-import { OpenLetter } from '@/components/site/open-letter';
 import { TextBlockAnimation } from '@/components/ui/text-block-animation';
 import { PillFaces } from '@/components/site/pill-faces';
 import CopyEmail from '../copy-email';
@@ -46,10 +45,7 @@ export function FooterCard({ variant }: { variant: 'home' | 'about' }) {
           <div className="ct-reach">
             <TextBlockAnimation as="p" className="ct-invite" delay={0.2}>{CONTACT.invite}</TextBlockAnimation>
             <div className="row-actions ct-actions">
-              {/* Opens the letter's full version (components/site/open-letter.tsx), not a mail app. */}
-              <OpenLetter className="pill pill-berry press pill-big ct-cta">
-                {CONTACT.emailCta} <Mail size={20} aria-hidden="true" />
-              </OpenLetter>
+              {/* Email me is gone (2026-11-19): the letter itself is right here now. */}
               <CopyEmail email={CONTACT.email} />
             </div>
             <p className="ct-email">
@@ -75,9 +71,10 @@ export function FooterCard({ variant }: { variant: 'home' | 'about' }) {
               )}
             </ul>
           </div>
-          {/* The letter. Sends through the Worker when its URL is set at build time
-              (worker/CONTACT.md), through the visitor's mail app when not (contact-form.tsx). */}
-          <ContactForm />
+          {/* The letter, on the page again and in one column (Andrew 2026-11-19: "include
+              everything in the popup on the actual page. vertically"). The header's Contact me
+              opens the same letter as a popup (contact-form.tsx, mounted in header.tsx). */}
+          <ContactForm inline />
         </div>
       </div>
       {variant === 'about' && (

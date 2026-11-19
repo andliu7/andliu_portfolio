@@ -95,6 +95,8 @@ function facts(s) {
     `GitHub: ${s.GITHUB}`,
     `LinkedIn: ${s.LINKEDIN}`,
     `Resume (PDF): https://andliu.dev${s.RESUME}`,
+    // Andrew 2026-11-19: the chat points to the Contact me tab and can open it, and jumps to the résumé.
+    'On the page: a Contact me tab sits at the top right of the screen at all times and opens a short letter form that goes straight to his inbox; point visitors to it. Under your answer the page shows a button that opens it, and for the résumé a button that takes them straight to the résumé preview.',
   ]);
 
   section('Approved short answers (match their facts, not necessarily their wording)',

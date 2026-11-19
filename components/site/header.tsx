@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { usePathname } from 'next/navigation';
 import { A11Y, HERO, MICROCOPY, SECTIONS } from '@/lib/site';
 import { ChipMarquee } from './chip-marquee';
+import { ContactForm } from './contact-form';
+import { OpenLetter } from './open-letter';
 import { Mark } from './mark';
 import { Menu } from './menu';
 import { PillFaces } from './pill-faces';
@@ -96,6 +98,10 @@ export function Header() {
           onClick={event => { if (!open) return; event.preventDefault(); close(false); setTimeout(() => resumeRef.current?.click(), 600); }}>
           <PillFaces>{MICROCOPY.resumeShort}</PillFaces>
         </a>
+        {/* Contact me (Andrew 2026-11-16): opens the letter popup (contact-form.tsx), which lives
+            here so it is on every page; it replaced the letter card on the contact page. */}
+        <OpenLetter className="pill pill-light header-contact"><PillFaces>{MICROCOPY.contactMe}</PillFaces></OpenLetter>
+        <ContactForm />
         {/* The chat launcher lands here (chat-dock.tsx, createPortal). display: contents, so the
             launcher is laid out as if it were a direct child of this row. */}
         <span id="hdr-ask" className="hdr-ask" />
