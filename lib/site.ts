@@ -62,7 +62,10 @@ export const IDENTITY = {
   name: 'Andrew Liu', // [P][R]
   first: 'ANDREW', // [P]
   last: 'LIU', // [P]
-  degree: 'B.S. Computer Science, Pre-Dental Track', // [R][Z umd]
+  // Pre-dental is off the page (Andrew 2026-11-23: after a run of rejections it read as a lack of
+  // focus; it stays on the résumé PDF). The chat still answers it when someone asks (`tagline`, `why`
+  // and CHAT_FALLBACK's dental rule); nothing else on the site brings it up.
+  degree: 'B.S. Computer Science', // [R][Z umd]
   school: 'University of Maryland, College Park', // [R]
   schoolShort: 'UMD', // [P]
   expected: 'Expected May 2027', // [R][Z umd]
@@ -70,7 +73,7 @@ export const IDENTITY = {
   line: 'I build tools that make complicated ideas easier to understand, for people I actually know.', // [P]
   tagline: 'Future dentist, current builder.', // [Z clinic]
   why: 'Computer science and the pre-dental track keep asking the same question: how does a hard idea become something someone else can use?', // [Z clinic]
-  short: `CS and pre-dental at UMD. ${BLUEBERRY_ROLE} of Blueberry.`, // [P][R] derived from BLUEBERRY_TITLE
+  short: `Computer science at UMD. ${BLUEBERRY_ROLE} of Blueberry.`, // [P][R] derived from BLUEBERRY_TITLE
 } as const;
 
 // Page metadata (layout.tsx). Built only from the identity lines above.
@@ -85,7 +88,7 @@ export const META = {
 
 // 4.1 Hero
 export const HERO = {
-  chip: 'B.S. Computer Science, Pre-Dental Track | UMD 2027', // [R] Andrew's wording 2026-10-06 (B.S. instead of "Major"); 2026-10-28: UMD 2027, no month and no @, then the UMD logo
+  chip: 'B.S. Computer Science | UMD 2027', // [R] pre-dental dropped 2026-11-23; Andrew's wording 2026-10-06 (B.S. instead of "Major"); 2026-10-28: UMD 2027, no month and no @, then the UMD logo
   first: 'ANDREW', // [P]
   last: 'LIU', // [P]
   // His surname in Chinese, the face LIU flips to under the pointer (Andrew 2026-10-06). Simplified;
@@ -106,14 +109,19 @@ export const HERO = {
   },
 } as const;
 
-// 4.1 The hero's tilted marquee bar: short true facts, one line each (needs Andrew's sign-off)
+// 4.1 The hero's tilted marquee bar: short true facts, one line each. First person and a little
+// more of him since 2026-11-23 (Andrew: "the marquee can be more personalized too"): the same
+// résumé facts said the way he would say them, plus where he is from and what he does off the
+// clock. Nothing new is claimed; each line restates one elsewhere in this file (needs sign-off).
 export const HERO_BAR = [
   `${IDENTITY.degree}, ${IDENTITY.schoolShort} 2027`, // [R] derived from IDENTITY; no month (Andrew 2026-10-28)
-  `${BLUEBERRY_ROLE} of Blueberry`, // [R] "a team of four" dropped (Andrew 2026-11-03)
-  'Browser Use docs used by 200+ contributors', // [R] Minnodi line
-  'SAT students up 100 to 300 points', // [R] Education One line
+  'Blueberry started as flashcards for my classmates', // [P] BLUEBERRY_CHAPTER.story
+  'I wrote the Browser Use guides 200+ contributors use', // [R] Minnodi line
+  'My SAT students went up 100 to 300 points', // [R] Education One line
   'Mentoring 25+ students at KCM ← (Kharis Campus Ministry, see timeline!)', // [R] Kharis line; KCM spelled out once here, explained in JOBS kcm [Andrew 2026-10-17]
-  'RDKit.js grading in the browser', // [R] Blueberry highlights
+  'Frederick, MD to College Park', // [R] IDENTITY.based and the school's town
+  'Lifting with the UMD Barbell Club', // [Andrew 2026-10-06] EVENING gym
+  'Cooking for a table full of people', // [P] OFF_CLOCK: "A kitchen, and people at the table."
 ] as const;
 
 // 4.1 The caution boxes mixed into the hero's cream bar between the HERO_BAR facts (Andrew
@@ -131,7 +139,7 @@ export const HERO_CAUTION = [
 // phrases; needs Andrew's sign-off (plan 2.4).
 export const CURRENTLY = [
   'building Blueberry with a team of four', // [Andrew 2026-10-06] team size from Andrew; the résumé PDF still says five
-  'CS and pre-dental at UMD, expected May 2027', // [R]
+  'computer science at UMD, expected May 2027', // [R]
   'leading Focus Family at KCM', // [R] KCM per Andrew 2026-10-17
   'keeping one home for notes, food, workouts and goals', // [Z now]
 ] as const;
@@ -235,7 +243,7 @@ const PHONE_SHOT = (file: string, where: 'Site' | 'Game', title: string, alt: st
 export const PHONES = {
   eyebrow: '01 / UI and UX I shipped', // [Andrew 2026-10-29] the screens show real, deployed work (needs sign-off)
   headline: 'DESIGNED,\nBUILT, *live.*', // [Andrew 2026-10-29] (needs sign-off)
-  line: 'The interface I designed, built and deployed for Blueberry. Six real screens from the live site and game, each one tappable: the periodic table, reaction search, exam calendar, learn page, lesson pathway and a lesson.', // [Andrew 2026-10-29] [S] the captures below (needs sign-off)
+  line: 'Blueberry started as flashcards for my classmates. I designed and built every screen here, and all of it is live. Tap the phone to flip through, or try it yourself.', // [P] BLUEBERRY_CHAPTER.story and [Andrew 2026-10-29]; reworded 2026-11-23 (Andrew: the old line "seems ai") (needs sign-off)
   link: 'Open it on your phone', // [Andrew 2026-10-20] (needs sign-off)
   // Blueberry's hidden #/phone page: the real game in a phone frame, with the app stores as
   // plain "coming soon" text. Nothing on Blueberry links to it (Andrew 2026-10-21; built in
@@ -265,7 +273,10 @@ export const PHONES = {
     PHONE_SHOT('game-search', 'Game', 'Reaction search', "Blueberry's reaction search on a phone: a search box and tappable chips for reagents like PCC and NaBH4, starting groups like ketone, and named reactions like Grignard and Diels-Alder", 'Find a reaction by what you already have: a reagent like PCC, a starting group like a ketone, or a name like Grignard.'), // [S] live game tool (needs sign-off)
     PHONE_SHOT('game-path', 'Game', 'Pathway', "Blueberry's learning game on a phone: the Organic Chemistry II Unit 1 pathway, a glowing start node beside the berry mascot and a trail of locked lessons down to a trophy", "The game's front door. Lessons run in order down one trail, so you always know what comes next."), // [S] live #/app/pathway (needs sign-off)
     PHONE_SHOT('site-schedule', 'Site', 'Schedule', "Blueberry's Schedule page on a phone: an October 2026 month calendar for CHEM241 exams and deadlines, with today's date circled", 'Exams and deadlines for CHEM241 on one calendar, so the next test is never a surprise.'), // [S] live #/schedule (needs sign-off)
-    PHONE_SHOT('game-lesson', 'Game', 'Lesson', 'A Blueberry game lesson on a phone: the berry asks which of two products wins, with a drawing of 1-bromobut-2-ene and four answer choices about kinetic and thermodynamic control', 'Chemistry you answer, not just read: a real question with the molecule drawn, like which product wins and why.'), // [S] live #/app/lesson/u1-kvt (needs sign-off)
+    PHONE_SHOT('game-lesson', 'Game', 'Lesson', 'A Blueberry game lesson on a phone: the berry asks which of two products wins, with a drawing of 1-bromobut-2-ene and four answer choices about kinetic and thermodynamic control', 'You answer the chemistry here: a real question with the molecule drawn, like which product wins and why.'), // [S] live #/app/lesson/u1-kvt (needs sign-off)
+    // Added 2026-11-23 (Andrew: "is it missing any sections?"): the two things Blueberry is known for were not among the six.
+    PHONE_SHOT('game-cards', 'Game', 'Flashcards', "Blueberry's flashcards on a phone: Today's review with 6 cards ready and a Start review button, then two decks, Starter reactions and My mistakes", 'Where Blueberry started. Cards come back when they are due, and the ones you miss collect in a deck of their own.'), // [S] live #/app/cards; [P] "It started as flashcards" (needs sign-off)
+    PHONE_SHOT('site-lesson-aldol', 'Site', 'Draw the product', "Blueberry's aldol addition page on a phone: two acetaldehyde molecules drawn, hydroxide as the reagent, and a Draw the product button", 'Every reaction asks you to draw what comes out before it shows you the answer.'), // [S] live #/lessons/enolate/aldol-addition (needs sign-off)
   ],
 } as const;
 export type PhoneShot = (typeof PHONES.shots)[number];
@@ -286,6 +297,8 @@ export const HOVER = {
     Pathway: { text: 'Walk the pathway', icon: 'open', href: `${BB_LIVE}#/app/pathway` }, // [Andrew 2026-10-20] (needs sign-off)
     Schedule: { text: 'Check the exam calendar', icon: 'open', href: `${BB_LIVE}#/schedule` }, // [Andrew 2026-10-20] (needs sign-off)
     Lesson: { text: 'Play this lesson', icon: 'open', href: `${BB_LIVE}#/app/lesson/u1-kvt` }, // [Andrew 2026-10-20] (needs sign-off)
+    Flashcards: { text: 'Review the flashcards', icon: 'open', href: `${BB_LIVE}#/app/cards` }, // 2026-11-23 (needs sign-off)
+    'Draw the product': { text: 'Draw the aldol product', icon: 'open', href: `${BB_LIVE}#/lessons/enolate/aldol-addition` }, // 2026-11-23 (needs sign-off)
   } as Record<string, { text: string; icon: HoverIcon; href: string }>,
   deskFlip: 'Flip for the details', // [Andrew 2026-10-20] the Desk view's picture side (needs sign-off)
   resume: 'Read it full size', // [Andrew 2026-10-20] the résumé page card, which opens the PDF (needs sign-off)
@@ -313,7 +326,7 @@ export const PROJECTS = [
     id: 'blueberry', num: '01', title: 'Blueberry', year: '2026 to now', // [P][R]
     kind: BLUEBERRY_TITLE, // [P] derived from BLUEBERRY_TITLE
     lines: [
-      'Turned a flashcard tool for classmates into an AI-assisted organic chemistry learning platform, leading product and learning design for a team of four. I also wrote the 19-slide investor deck.', // [P][R][Z blueberry]
+      'I turned a flashcard tool for my classmates into an AI-assisted organic chemistry learning platform, and I lead product and learning design for a team of four. I also wrote the 19-slide investor deck.', // [P][R][Z blueberry]
       'Custom SVG molecule renderer, a curved-arrow mechanism trainer, and in-browser grading with RDKit.js.', // [Z blueberry]
     ],
     note: null,
@@ -353,7 +366,7 @@ export const PROJECTS = [
     id: 'trainer', num: '04', title: 'Mechanism Trainer', year: null, // [P]
     kind: 'Interactive chemistry', // [P]
     lines: [
-      'Draw the molecule. Push the electrons. Understand the reaction.', // [P]
+      'Draw the molecule and push the electrons until the reaction makes sense.', // [P]
       'A visual practice space with a connected reaction map and structure-aware answer checking.', // [P]
     ],
     note: 'Now folded into Blueberry.', // [S] the game moved in at #/app
@@ -380,7 +393,7 @@ export const PROJECTS = [
     kind: 'Design for community', // [P]
     lines: [
       'A practical publishing guide for the next Focus Family leaders.', // [P]
-      'Turning a process passed down informally into something clear, accessible, and easy to use.', // [P]
+      'It writes down a process that used to be passed down informally, and makes it clear and easy to follow.', // [P]
     ],
     note: null,
     tags: ['Technical writing', 'HTML / CSS', 'Print design'], // [P]
@@ -419,23 +432,23 @@ export const STUDIO_FLOW = {
 export const JOBS = [
   {
     id: 'blueberry', when: 'Aug 2026 to now', role: titleCase(BLUEBERRY_TITLE), org: 'Blueberry', place: 'College Park, MD', // [P][R] role derived from BLUEBERRY_TITLE
-    line: 'Leading product direction and learning-science design for a team of four. Architected the React 19 and TypeScript monorepo (chem-core, curriculum, validators, interaction) on Supabase, and wrote the 19-slide investor deck.', // [P][R]
+    line: 'I lead product direction and learning-science design for a team of four. I designed the React 19 and TypeScript monorepo (chem-core, curriculum, validators, interaction) on Supabase and wrote the 19-slide investor deck.', // [P][R]
     dot: 'berry-soft', sort: 202608,
   },
   {
     id: 'minnodi', when: 'Jun to Aug 2025', role: 'AI Intern', org: 'Minnodi LLC', place: 'Frederick, MD', // [P][R]
-    line: 'Built documentation and onboarding for Browser Use, an open-source AI agent platform with 2,000+ users. Guides adopted by 200+ contributors, and defects fixed across 20+ real web environments, each checked against a live agent run. Remote, async, across time zones.', // [P][R]
+    line: 'I wrote the docs and onboarding for Browser Use, an open-source AI agent platform with 2,000+ users, and 200+ contributors adopted the guides. I also fixed defects across 20+ real web environments, checking each fix against a live agent run. I worked remotely and async, across time zones.', // [P][R]
     dot: 'tile-teal', sort: 202506,
   },
   {
     id: 'educationone', when: 'Jun 2025 to Jan 2026', role: 'Math and Sciences Tutor', org: 'Education One', place: 'Darnestown, MD', // [P][R]
-    line: 'Taught anatomy, biology, genetics, chemistry and physics. SAT students improved 100 to 300 points on data-driven practice. Automated grading, duplicate checks and billing alerts in Apps Script: about 30% better margins and $2,000+ in losses caught.', // [P][R]
+    line: 'I taught anatomy, biology, genetics, chemistry and physics, and my SAT students went up 100 to 300 points with data-driven practice. I also automated grading, duplicate checks and billing alerts in Apps Script, which got us about 30% better margins and caught $2,000+ in losses.', // [P][R]
     dot: 'sky', sort: 202506.5, // sky, not apricot: an apricot card vanished into the dusk sky behind the timeline (2026-11-03)
   },
   {
     id: 'kcm', when: 'Jan 2025 to now', role: 'Focus Family Leader', org: 'Kharis Campus Ministry (KCM)', place: 'College Park, MD', // [P][R]
     gloss: 'Kharis means grace in Greek! Grace is being given something you do not deserve. A ministry of 100+ members.', // [Andrew 2026-10-17] his words
-    line: 'The link between advisors, officers and leaders. Mentoring 25+ students, writing the guides that let other leaders run events without help, and a weekly digest email that reads the master calendar and summarizes shared folders with the Gemini API.', // [P][R]
+    line: "I'm the link between advisors, officers and leaders. I mentor 25+ students, write the guides that let other leaders run events without help, and run a weekly digest email that reads the master calendar and summarizes shared folders with the Gemini API.", // [P][R]
     dot: 'tile-gold', sort: 202501,
   },
 ] as const;
@@ -514,6 +527,23 @@ export const WORK_CARD: Record<string, { chart: string; stats: readonly { series
     stats: [{ series: 'ff.commitsTotal', label: 'commits' }, { series: 'ff.words', label: 'words' }], // [D]
   },
 };
+
+// The skim list above the fan (2026-12-02, Andrew: "Add a one-line skim list of my projects"): one
+// line per fan project, its name, what it does in a few words, one measured number and a link.
+// `what` only shortens the project's own PROJECTS lines (no new claims). `stat` names a series in
+// lib/impact.json like WORK_STATS and is read from it, never typed; Flashcards, the Mechanism
+// Trainer and the pipeline have no measured series, so their lines carry no number.
+export const WORK_SKIM = {
+  label: 'Every project in one line each', // [UI] the list's accessible name (needs sign-off)
+  rows: {
+    blueberry: { what: 'An AI-assisted organic chemistry learning platform', stat: { series: 'bb.content', point: 'questions', label: 'questions' } }, // [P] lines[0]; [D]
+    flashcards: { what: 'A study engine for any question deck', stat: null }, // [R][S] lines[0]
+    brain: { what: 'Notes, AI chat, logging and goals in one app', stat: { series: 'brain.memories', label: 'memories' } }, // [P][Z brain] lines[0]; [D]
+    trainer: { what: 'Draw the molecule, push the electrons', stat: null }, // [P] lines[0]
+    studio: { what: 'Reaction frames drawn in code, cut into narrated videos', stat: null }, // [Z studio][P] lines[0]
+    guide: { what: 'A publishing guide for the next Focus Family leaders', stat: { series: 'ff.words', label: 'words' } }, // [P] lines[0]; [D]
+  } as Record<string, { what: string; stat: { series: string; point?: string; label: string } | null }>,
+} as const;
 
 export const EXPERIENCE_HEAD = {
   eyebrow: '03 / Along the way', // [P] renumbered after Impact, then after On a phone (2026-10-20)
@@ -619,14 +649,14 @@ export const SKYLINE = {
 // ---------------------------------------------------------------------------------------------
 
 const GARDEN_LINE = 'I love the UMD garden. Someday, a garden of my own, with spices on hand.'; // [Z yard]
-const FAITH_LINE = 'Quietly, it is why the guides I write for my campus community matter to me as much as the code.'; // [P]
+const FAITH_LINE = 'It is why the guides I write for my campus community matter to me as much as the code.'; // [P]
 
 export const OFF_CLOCK = {
   eyebrow: '07 / The rest of the week', // [P][Z yard] renumbered after Impact, then after Contact moved up (2026-10-07), then after On a phone (2026-10-20)
   title: 'OFF THE CLOCK', // [P][Z yard]
   keywords: ['Cooking', 'Lifting', 'Faith'], // [P][Z yard]
   headline: 'The rest of the week.', // [P][Z yard]
-  footer: ['CS and pre-dental', 'UMD', 'Expected May 2027'], // [R][P]
+  footer: ['Computer science', 'UMD', 'Expected May 2027'], // [R][P]
   interests: [
     { word: 'Cooking', line: 'A kitchen, and people at the table.' }, // [P]
     { word: 'Lifting', line: 'A barbell, early.' }, // [P]
@@ -639,7 +669,7 @@ export const OFF_CLOCK = {
   notes: [
     { portrait: 'cooking', word: 'Cooking', line: 'A kitchen, and people at the table.', voice: 'A *kitchen*, and people at the *table*.', sub: null, speed: -0.3 }, // [P]
     { portrait: 'lifting', word: 'Lifting', line: 'A barbell, early.', voice: 'A *barbell*, early.', sub: 'Landscape design: the interest that keeps growing.', speed: 0.6 }, // [P]
-    { portrait: 'faith', word: 'Faith', line: FAITH_LINE, voice: 'Quietly, it is why the guides I write for my campus community matter to me as much as the *code*.', sub: GARDEN_LINE, speed: 0.2 }, // [P][Z yard]
+    { portrait: 'faith', word: 'Faith', line: FAITH_LINE, voice: 'It is why the guides I write for my campus community matter to me as much as the *code*.', sub: GARDEN_LINE, speed: 0.2 }, // [P][Z yard]
   ],
   sky: 'skyCloudSea', // IMAGES key
 } as const;
@@ -697,22 +727,18 @@ export const CONTACT = {
 // All new [UI] wording: NEEDS ANDREW'S SIGN-OFF. Limits match worker/contact.js.
 export const CONTACT_FORM = {
   heading: 'Or write me a letter', // [UI] 2026-11-03, the form is a letter card now; the heading's full reading (needs sign-off)
-  routeName: 'How your letter reaches me', // [UI] the diagram's accessible name (needs sign-off)
-  route: [['This form', 'your browser'], ['Cloudflare Worker', 'checks it'], ['Resend', 'mails it'], ['My inbox', 'I read it']], // [Andrew 2026-11-12] the small workflow diagram under the letter; the captions are [UI] (needs sign-off)
   headingLead: 'Or write me', // [UI] the part that stays (needs sign-off)
   headingFlip: ['a letter', 'an email'], // [Andrew 2026-11-11] "a letter" flips to "an email", like LIU in the hero (needs sign-off)
-  expand: 'Open', // [Andrew 2026-11-11] the small card's button that opens the full version (needs sign-off)
-  expandName: 'Open the full letter', // [UI] its accessible name (needs sign-off)
-  collapse: 'Close the full letter', // [UI] the popup's close button name; what was typed stays (needs sign-off)
+  // The Open button, the popup and its close button went 2026-12-02 (Andrew: "don't have the full
+  // screen button top right"); the form is only on the page now, so expand, expandName, collapse
+  // and fullNote went with them.
   required: 'Required', // [UI] Google Forms' red note in the form's top right (Andrew 2026-11-19)
-  fullNote: 'Everything you type here stays if you close it.', // [UI] the popup's description, read by screen readers (needs sign-off)
-  yourName: '[Your name]', // [Andrew 2026-11-11] the last line of the placeholder letter; what they write there is the name on the email (needs sign-off)
-  words: (n: number) => `${n} ${n === 1 ? 'word' : 'words'}`, // [UI] the count in the box's corner, for screen readers (needs sign-off)
-  tab: 'starts it for you', // [UI] after the Tab key cap, in the empty box (needs sign-off)
-  tabSpoken: 'Press Tab to start with Dear Andrew.', // [UI] the same, for screen readers (needs sign-off)
-  name: 'Your name (optional)', // [Andrew 2026-10-20] name is optional now (needs sign-off)
-  contact: 'Best way to reach you', // [Andrew 2026-11-11] required now: a phone number or an email (needs sign-off)
-  contactPlaceholder: 'Email or phone', // [Andrew 2026-11-11] (needs sign-off)
+  close: 'Close the letter', // [UI] the popup's X; the letter stays on the page, filled in (2026-12-02) (needs sign-off)
+  // The usual contact form (Andrew 2026-11-23): two boxes side by side, then the message.
+  name: 'Name', // [UI] optional; a blank one is sent as anonName (needs sign-off)
+  namePlaceholder: 'Your name', // [UI] (needs sign-off)
+  contact: 'Email or phone', // [Andrew 2026-11-11] required: a phone number or an email (needs sign-off)
+  contactPlaceholder: 'So I can write back', // [Andrew 2026-10-31] his hint, now inside the box (needs sign-off)
   contactHint: 'So I can write back.', // [Andrew 2026-10-31] (needs sign-off)
   // The checker beside the box, as they type (Andrew 2026-11-11: "an auto checker to verify").
   verify: { email: 'Email', phone: 'Phone', neither: 'Not an email or phone yet' }, // [UI] (needs sign-off)
@@ -725,10 +751,7 @@ export const CONTACT_FORM = {
     sentAs: 'Looking for:', // [D] how the picks read in the email
   },
   message: 'Message', // [UI] (needs sign-off)
-  // The message box starts as a letter the visitor can change (Andrew 2026-10-31).
-  greeting: 'Dear Andrew,', // [Andrew 2026-10-31] (needs sign-off)
-  signoff: 'Best,', // [Andrew 2026-10-31] (needs sign-off)
-  format: "A little about you, why you're writing, and what you'd like to happen next.", // [Andrew 2026-10-31] the suggested format, now the middle of the box's placeholder (2026-11-11) (needs sign-off)
+  format: "A little about you, why you're writing, and what you'd like to happen next.", // [Andrew 2026-10-31] the message box's placeholder (needs sign-off)
   // Talking instead of typing. Shown only where the browser has speech recognition (components/site/use-dictation.ts).
   dictation: {
     start: 'Dictate', // [UI] (needs sign-off)
@@ -745,16 +768,10 @@ export const CONTACT_FORM = {
   botcheck: 'Leave this empty', // [UI] the honeypot's label, read by bots only (needs sign-off)
   send: 'Send', // [UI] (needs sign-off)
   sending: 'Sending', // [UI] (needs sign-off)
-  // The signature pad under the letter (components/site/signature-pad.tsx). Optional.
+  // The signature pad under the message (components/site/signature-pad.tsx), opened in place by `add`. Optional.
   sign: {
     label: 'Sign it (optional)', // [Andrew 2026-11-11] "ask them to optionally sign" (needs sign-off)
-    add: 'Sign here (optional)', // [Andrew 2026-11-11] the button at the foot that opens the pad: "include sign here at the bottom" (needs sign-off)
-    change: 'Signed. Change it', // [UI] the same button once signed (needs sign-off)
-    title: 'Sign your letter', // [UI] the pad popup's title (needs sign-off)
-    note: 'It goes to me with your letter, as a picture.', // [UI] the pad popup's line (needs sign-off)
-    done: 'Done', // [UI] (needs sign-off)
-    close: 'Close the signature pad', // [UI] (needs sign-off)
-    preview: 'Your signature', // [UI] alt text of the small preview (needs sign-off)
+    add: 'Sign here (optional)', // [Andrew 2026-11-11] the pill under the message that opens the pad: "include sign here at the bottom" (needs sign-off)
     hint: 'Draw your signature above the line', // [UI] (needs sign-off)
     area: 'Signature pad, empty. Draw with a mouse, finger or pen.', // [UI] read by screen readers (needs sign-off)
     signed: 'Signature pad, signed.', // [UI] read by screen readers (needs sign-off)
@@ -775,7 +792,7 @@ export const CONTACT_FORM = {
     contact: 'Keep this under 200 characters.', // [Andrew 2026-10-31] (needs sign-off)
     contactNeeded: 'An email or a phone number, so I can write back.', // [Andrew 2026-11-11] required now (needs sign-off)
     about: 'Keep this under 500 characters.', // [Andrew 2026-10-31] (needs sign-off)
-    messageShort: (words: number) => `A few more words, please: 10 characters at least. You have ${words} ${words === 1 ? 'word' : 'words'} so far.`, // [UI] with a word count (Andrew 2026-11-11); the greeting, sign-off and name are not counted (needs sign-off)
+    messageShort: (words: number) => `A few more words, please. You have ${words} ${words === 1 ? 'word' : 'words'} so far.`, // [UI] with a word count (Andrew 2026-11-11) (needs sign-off)
     messageLong: 'Keep it under 5000 characters.', // [UI] (needs sign-off)
     fix: 'Fix the highlighted fields, then send again.', // [UI] (needs sign-off)
     rate: 'Too many messages from here. Try again later.', // [UI] now also the 4-a-day limit, so not "in a minute" (needs sign-off)
@@ -848,9 +865,27 @@ export const ISLAND = {
   gameTitle: "Andrew Liu's island, a small driving game", // [P] app/island-section.tsx iframe title
   src: '/island/index.html', // [plan 4.10]
   poster: 'islandS3', // IMAGES key
-  door: 'The résumé island: open the game', // [UI] the 3D island's link name, since the canvas has no text (needs sign-off)
+  door: 'The résumé island: open the game', // [UI] the island reel's link name, since the video has no text (needs sign-off)
   confirm: { question: 'Check it out?', enter: 'Play', stay: 'Stay' }, // [UI] the island's confirm popup; Andrew 2026-11-19: shorter (was 'Head to the island?', 'Enter the island', 'Stay here')
-  loading: 'Loading', // [UI] the pill over the island until its first frame (Andrew 2026-11-19); the dots after it are drawn, not typed
+  loading: 'Loading', // [UI] the pill over the island until its first frame (Andrew 2026-11-19); the dots after it are drawn, not typed. Only components/site/island3d/ reads it now, and nothing imports that since the reel (2026-12-02): drop both together
+  // The reel that replaced the live 3D island (Andrew 2026-12-02: "a pre-generated video of a few
+  // aerial wide arc shots of the actual game"). Filmed from the game by scripts/capture-island.mjs;
+  // rerun it after the game changes. -sm is the phone cut (854x480).
+  reel: {
+    webm: '/media/island/island-reel.webm', mp4: '/media/island/island-reel.mp4',
+    webmSm: '/media/island/island-reel-sm.webm', mp4Sm: '/media/island/island-reel-sm.mp4',
+    poster: '/media/island/island-reel.jpg',
+  },
+  // [UI] one caption per shot, with the second it starts in the reel (capture-island.mjs SHOTS, each
+  // shot's length less its 0.6 s crossfade). Change these with the shots, or the captions drift.
+  chapters: [
+    { at: 0, label: 'Coming in from the sea' },
+    { at: 6.4, label: 'The Island Loop' },
+    { at: 12.8, label: 'Spring at the chapel' },
+    { at: 18.2, label: 'Skills Alley' },
+    { at: 22.6, label: 'Autumn' },
+    { at: 28, label: 'Winter' },
+  ],
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -860,7 +895,7 @@ export const ISLAND = {
 export const ABOUT = {
   eyebrow: 'Frederick, MD. College Park, MD.', // [R]
   title: 'ABOUT *andrew.*', // [plan 5] two voices
-  heading: 'Computer science and the pre-dental track keep asking the same question: how does a hard idea become something someone else can use?', // [Z clinic]
+  heading: 'Everything I build keeps asking the same question: how does a hard idea become something someone else can use?', // [Z clinic] reworded 2026-11-23, pre-dental is off the page (needs sign-off)
   things: [
     { title: 'Product and learning design', line: 'Blueberry, a team of four.' }, // [R][P] four per Andrew 2026-10-06
     { title: 'Front-end engineering', line: 'React 19, TypeScript, Vite, Tailwind v4.' }, // [R]
@@ -881,7 +916,7 @@ export const ABOUT = {
 
 export const EDUCATION = {
   school: 'University of Maryland, College Park', // [R]
-  degree: 'B.S. Computer Science, Pre-Dental Track', // [R][Z umd]
+  degree: IDENTITY.degree, // [R][Z umd]
   expected: 'Expected May 2027', // [R][Z umd]
   coursework: [
     'Machine Learning', 'Computational Genomics', 'Algorithms', 'Data Science',
@@ -910,8 +945,8 @@ export const CERTS = [
 // ---------------------------------------------------------------------------------------------
 
 export const CHAT_SUGGESTIONS = [
-  'What is Blueberry?', 'What has he built?', 'Why pre-dental?', 'How do I reach him?',
-] as const; // [research 3.5]
+  'What is Blueberry?', 'What has he built?', 'What is his experience?', 'How do I reach him?',
+] as const; // [research 3.5]; the third was 'Why pre-dental?' until 2026-11-23
 
 export const CHAT_FALLBACK = {
   rules: [
@@ -924,8 +959,9 @@ export const CHAT_FALLBACK = {
     { intent: 'experience', keywords: ['experience', 'job', 'intern', 'minnodi', 'browser use', 'tutor'],
       answer: `${BLUEBERRY_ROLE} of Blueberry (2026 to now); AI intern at Minnodi on Browser Use (summer 2025), whose guides were adopted by 200+ contributors; math and science tutor at Education One (2025 to 2026), where SAT students gained 100 to 300 points; Focus Family leader at UMD (2025 to now).` }, // [research 3.5] derived from BLUEBERRY_TITLE
     { intent: 'education', keywords: ['school', 'umd', 'maryland', 'major', 'degree', 'class', 'course', 'graduate'],
-      answer: 'B.S. Computer Science on the pre-dental track at the University of Maryland, expected May 2027. Coursework includes machine learning, computational genomics, algorithms and data science.' }, // [research 3.5]
-    { intent: 'dental', keywords: ['dent', 'pre-dental', 'teeth', 'why'],
+      answer: 'B.S. Computer Science at the University of Maryland, expected May 2027. Coursework includes machine learning, computational genomics, algorithms and data science.' }, // [research 3.5]
+    // Only when asked: 'why' is no longer a keyword (2026-11-23), so "why should we hire him?" does not land here.
+    { intent: 'dental', keywords: ['dent', 'pre-dental', 'teeth'],
       answer: 'Future dentist, current builder. CS and pre-dental keep asking the same question: how does a hard idea become something someone else can use?' }, // [research 3.5][Z clinic]
     { intent: 'skills', keywords: ['skill', 'stack', 'language', 'react', 'python', 'typescript', 'ai'],
       answer: 'Python, TypeScript, JavaScript, Java, Kotlin and SQL; React, Vite, Tailwind, Supabase and Postgres; plus agentic coding and Claude and Gemini API work, always checked against live runs.' }, // [research 3.5]
@@ -977,6 +1013,7 @@ export const STRIP = {
   autoOn: 'Auto: on, tap to stop', // [UI] Andrew 2026-10-07: animates through by default, a red button turns it off (needs sign-off)
   autoOff: 'Auto: off, tap to play', // [UI] the same button once off, green (needs sign-off)
   skip: 'Skip section', // [UI] Andrew 2026-10-25: "make a button to skip the section" (needs sign-off)
+  scrub: 'Timeline position', // [UI] the progress bar as a slider, read aloud only; 2026-12-02 "if you grab the bar" (needs sign-off)
 } as const;
 
 export const CONTENTS = {
@@ -1209,7 +1246,7 @@ export const MICROCOPY = {
   resume: 'Résumé (PDF)', // [P]
   copyEmail: 'Copy email', // the footer's expanding copy button (Andrew 2026-10-12, needs sign-off)
   copied: 'Copied', // the same button for two seconds after a copy (needs sign-off)
-  contactMe: 'Contact me', // [UI] the header tab that opens the letter popup (Andrew 2026-11-16)
+  contactMe: 'Contact me', // [UI] the header pill, top right; it glides down to the contact form (Andrew 2026-12-02; it opened a popup from 2026-11-16)
   resumeShort: 'Résumé', // [P] the header pill and the big résumé buttons, which glide to the résumé preview (#resume)
   backHome: 'Back to andliu.dev', // About footer tab (same words as `back`)
   domain: 'andliu.dev', // [P] public/CNAME; shown in caps beside the header's centre berry on hover (needs sign-off)

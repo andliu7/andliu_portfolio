@@ -5,7 +5,8 @@
    jump) and clips sideways so nothing in it can widen the page. */
 section.contact { padding-top:24px; overflow-x:clip; }
 /* The stars (contact.tsx) fill the home section; the frame comes after them, so it paints on top. */
-section#contact { position:relative; padding-top:clamp(24px, 5vh, 56px); } /* 2026-11-19: tighter again, Andrew: the space after Along the way "is too long"; it was clamp(110px, 17vh, 190px) */ /* less empty sky (Andrew 2026-11-12: "should not imply that much empty space ... bring the next sections up"); it was clamp(300px, 48vh, 520px), and the sunset now runs on behind the headline (ground.tsx) */ /* room for the dusk to fade into twilight before the first line (ground.tsx) */
+section#contact { position:relative; padding-top:calc(var(--seam) - 14px); } /* The seam (globals.css --seam, 2026-12-02, Andrew: "you made the sections way too close"): the timeline's bar sits 14px above its section's foot, so the eyebrow is a seam under the bar, the same as every other page; the sunset spreads over it (ground.tsx). Earlier the same day it was 0 with .ct-body's top at 28 to 34px (the eyebrow 45px under the bar), clamp(24px, 5vh, 56px) before that, and far more before that */
+section#contact .ct-body { padding-top:0; } /* the seam above does it on the home page */
 /* ---------- The contact page (Andrew 2026-10-20: "the let's compare notes can be expanded to a
    page"). On the home page it is at least one screen tall, its content centred in it, so
    scrolling to it lands on a whole page whose job is to get an email to him. ---------- */
@@ -73,32 +74,11 @@ section#contact { position:relative; padding-top:clamp(24px, 5vh, 56px); } /* 20
    flex column so the cue can centre itself under the card. ---------- */
 .contact .ct-frame { position:relative; display:flex; flex-direction:column; }
 
-/* ---------- The toys (app/sections/contact.client.tsx): the envelope and the paper plane, big,
-   over the right end of the headline (Andrew 2026-10-12: "larger and over the let's compare
-   notes text"; they used to float in the card's empty right side). They bob (as the corner stickers do), dance once per hover, and play a
-   scene on click. Reduced motion: still, no dance, no scene. ---------- */
-.contact .ct-toys { position:absolute; inset:0; z-index:1; pointer-events:none; }
-.contact .ct-toy { position:absolute; display:block; width:var(--s); height:var(--s); padding:0; border:0; background:none; cursor:pointer; pointer-events:auto; rotate:var(--r); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-.contact .ct-toy-art { position:relative; display:block; width:100%; height:100%; }
-.contact .ct-toy svg { display:block; width:100%; height:100%; overflow:visible; }
-/* The plane sits on the top of NOTES (2026-10-17; the headline is fitted to the page, so it is
-   placed in cqw). The envelope used to overlap the N; with the letter card under the headline it
-   would land on the letter's title, so since 2026-11-03 it rests on the sky under the quick-way
-   column, beside the letter, and is shown only while the two sit side by side. */
-.contact .ct-envelope { --s:clamp(96px,9vw,130px); --r:-8deg; --k:0; left:8cqw; top:calc(8cqw + 500px); } /* back on the sky under the quick-way column, beside the letter (2026-11-19) */
-.contact .ct-plane { --s:clamp(76px,7vw,100px); --r:14deg; --k:1; right:6.5cqw; top:calc(58px + 2cqw); }
-@container (max-width:959px) { .contact .ct-envelope { display:none; } }
-/* The quick way and the letter side by side on a wide page again; the letter itself is one column. */
-@container (min-width:960px) { .contact .ct-split { grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr); gap:clamp(40px,5cqi,80px); } }
-@media (max-width:699px) {
-  .contact .ct-plane { --s:64px; right:6%; top:46px; }
-}
-@keyframes ct-bob { from { translate:0 0; rotate:calc(var(--r) - 3deg); } to { translate:0 -8px; rotate:calc(var(--r) + 3deg); } }
-html:not([data-motion="reduced"]) .contact .ct-toy { animation:ct-bob calc(4.6s + var(--k) * .9s) ease-in-out calc(var(--k) * -1.7s) infinite alternate; }
-
-/* The dance: a wiggle-hop, once each time the pointer arrives (the animation runs while :hover
-   holds and restarts on the next hover). The card's other icons dance with them: the GitHub and
-   LinkedIn marks, the mail and copy icons. */
+/* The quick way and the form side by side on a wide page (the review switch 08 in
+   components/review/review.css stacks them in one centred column on a desktop). */
+/* The form takes most of the width (2026-12-02, Andrew: "make it wider depending on the screen"); it was .8fr to 1.2fr. */
+@container (min-width:960px) { .contact .ct-split { grid-template-columns:minmax(260px,.55fr) minmax(0,1.45fr); gap:clamp(32px,4cqi,64px); } }
+/* The copy and social icons dance once per hover. */
 @keyframes ct-dance {
   0% { transform:none; }
   20% { transform:translateY(-10px) rotate(-12deg) scale(1.06); }
@@ -107,47 +87,7 @@ html:not([data-motion="reduced"]) .contact .ct-toy { animation:ct-bob calc(4.6s 
   80% { transform:rotate(3deg); }
   100% { transform:none; }
 }
-html:not([data-motion="reduced"]) .contact .ct-toy:not([data-play]):hover .ct-toy-art,
 html:not([data-motion="reduced"]) .contact :is(.ct-social, .ct-cta, .copy-email):is(:hover, :focus-visible) svg { animation:ct-dance .7s ease-in-out; }
-
-/* The envelope's scene, 1.9s: a stamp thunks on (the envelope squashes under it), a wind-up, it
-   is shipped off up and to the right past the page edge, and a fresh, unstamped one drops back in. */
-.contact .ct-stamp { position:absolute; right:12%; top:27%; width:24%; aspect-ratio:1; border:2px dashed var(--ink); border-radius:3px; background:var(--apricot); outline:3px solid var(--apricot); opacity:0; rotate:-8deg; }
-@keyframes ct-stamp {
-  0% { opacity:0; transform:scale(2.6) rotate(-24deg); }
-  14% { opacity:1; transform:scale(.9) rotate(-4deg); }
-  20%, 58% { opacity:1; transform:none; }
-  62%, 100% { opacity:0; transform:none; }
-}
-@keyframes ct-ship {
-  0%, 10% { transform:none; }
-  15% { transform:translateY(5px) scale(1.08,.86); }
-  24% { transform:none; }
-  38% { transform:translateX(-14px) rotate(-8deg); animation-timing-function:cubic-bezier(.5,0,.9,.4); }
-  58% { opacity:1; transform:translate(60vw,-26vh) rotate(24deg); }
-  62% { opacity:0; transform:translate(70vw,-30vh) rotate(28deg); }
-  63% { opacity:0; transform:translateY(-48px) scale(.5); }
-  80% { opacity:1; transform:translateY(6px) scale(1.04); }
-  90% { transform:translateY(-3px); }
-  100% { opacity:1; transform:none; }
-}
-html:not([data-motion="reduced"]) .contact .ct-envelope[data-play] .ct-toy-art { animation:ct-ship 1.9s ease-in-out both; }
-html:not([data-motion="reduced"]) .contact .ct-envelope[data-play] .ct-stamp { animation:ct-stamp 1.9s ease-out both; }
-
-/* The plane's scene, 1.7s: a wind-up, off up and to the right along a curve, then back in from
-   the far side of the page, gliding home. */
-@keyframes ct-fly {
-  0% { transform:none; }
-  14% { transform:translate(-12px,8px) rotate(-10deg); }
-  32% { transform:translate(12vw,-14vh) rotate(-20deg); }
-  48% { opacity:1; transform:translate(30vw,-32vh) rotate(-28deg); }
-  52% { opacity:0; transform:translate(36vw,-38vh) rotate(-30deg); }
-  53% { opacity:0; transform:translate(-100vw,14vh) rotate(4deg); }
-  58% { opacity:1; transform:translate(-90vw,12vh) rotate(2deg); }
-  82% { transform:translate(-14vw,-3vh) rotate(-6deg); }
-  100% { opacity:1; transform:none; }
-}
-html:not([data-motion="reduced"]) .contact .ct-plane[data-play] .ct-toy-art { animation:ct-fly 1.7s ease-in-out both; }
 
 /* ---------- The confetti from Copy email (app/copy-email.tsx): each piece flies out on its own
    direction and spin (CSS variables set at click time) and falls away, then is removed. Ink
@@ -163,13 +103,13 @@ html:not([data-motion="reduced"]) .contact .ct-plane[data-play] .ct-toy-art { an
 
 /* ---------- "Résumé below" (contact.tsx .ct-cue, 2026-10-12): a pill and a bobbing arrow in the
    card's apricot, centred under the card. ---------- */
-.contact .ct-cue { position:relative; z-index:3; align-self:center; display:flex; flex-direction:column; align-items:center; gap:4px; margin:44px 0 28px; }
+.contact .ct-cue { position:relative; z-index:3; align-self:center; display:flex; flex-direction:column; align-items:center; gap:4px; margin:36px 0 8px; } /* 2026-11-23: closer to the résumé under it; it was 44px 0 28px */
 /* Brighter face, an ink outline and a dark ledge so it reads on the night sky (2026-10-17) */
 .contact .ct-down { --face:var(--card); --face-on:var(--ink); --roll:var(--apricot); --roll-on:var(--ink); border:2px solid var(--ink); box-shadow:0 5px 0 var(--ink); }
 .contact .ct-arrow { display:block; overflow:visible; animation:ct-nudge 1.4s var(--ease-spring) infinite; }
 @keyframes ct-nudge { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(10px); } }
 html[data-motion="reduced"] .contact .ct-arrow { animation:none; }
 @media (max-width:640px) {
-  .contact .ct-cue { margin:32px 0 24px; }
+  .contact .ct-cue { margin:32px 0 max(0px, calc(var(--seam) - 84px)); } /* the phone résumé is a pinned page that opens 84px down (its header room), so this foot is the rest of the seam (globals.css --seam, 2026-12-02); it was 24px */
   .contact .ct-arrow { width:28px; height:34px; }
 }

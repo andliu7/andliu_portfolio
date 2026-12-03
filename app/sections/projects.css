@@ -13,7 +13,10 @@
   --ease-elastic: cubic-bezier(.34,1.56,.64,1);
   --tile-line: 1.5px solid var(--ink);
   display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(40px, 5cqi, 80px);
-  padding: clamp(48px, 6cqi, 96px) var(--gutter) clamp(24px, 3cqi, 40px);
+  /* The seam (globals.css --seam, 2026-12-02): a seam above the eyebrow. The foot is the seam less
+     the 84px the timeline's frame keeps above its own eyebrow, so that seam matches too. It was
+     clamp(32px, 4cqi, 56px) on top and clamp(24px, 3cqi, 40px) below. */
+  padding: var(--seam) var(--gutter) max(0px, calc(var(--seam) - var(--header-h) - 8px));
   color: var(--on);
   overflow-x: clip;
 }
@@ -293,10 +296,41 @@ html[data-motion="reduced"] .work .wk-cap * { animation: none !important; }
 .work .wk-fan[data-mode="row"] .wk-fan-card { position: relative; left: auto; top: auto; flex: 0 0 var(--card-w); margin: 0; scroll-snap-align: center; cursor: auto; touch-action: auto; will-change: auto; }
 
 /* ---------- The head, centred (Andrew 2026-11-19) ----------
-   The title, then the two numbers on one line, then the commit card, all on the centre line. No
-   corner text: the card and the numbers used to sit in the head's top right corner. */
+   The title, then the wide commit card, on the centre line. The two numbers live inside the card
+   since 2026-11-23 (commit-skyline.css styles them there). */
 .work .wk-head, .work .wk-head:has(.skc) { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; text-align:center; gap:12px; }
 .work .wk-title { margin:0; font-size:clamp(56px,8.4vw,136px); line-height:.9; color:var(--on); }
 .work .wk-head .wk-all, .work .wk-head:has(.skc) .wk-all { align-self:auto; max-inline-size:none; padding:0; text-align:center; }
 .work .wk-head:has(.skc) .wk-all > span { display:inline-block; }
 .work .wk-head .skc { justify-self:center; }
+
+/* ---------- The skim list (projects.tsx Skim; 2026-12-02, Andrew: "Add a one-line skim list of
+   my projects") ----------
+   One row per project between the head and the fan: number chip, name, what it does, one number,
+   a link. Plain rows on the sky, ruled by ink hairlines, no boxes (DESIGN-RULES: group by spacing,
+   no boxes in boxes), so it reads as a table of contents, not as more cards. Ink on the golden
+   hour sky is 12.6:1 or better; the number chips are the cards' own fills (ink on them 5.4:1 and
+   up). The name is the link that looks like one (underlined); the end arrow opens the live page.
+   On a computer each row is one line on a shared grid, so the columns line up; under 760px the
+   row wraps to two lines: number and name, then what it does with its number and link. */
+.work .wk-skim { list-style: none; margin: calc(-1 * clamp(16px, 2.5cqi, 40px)) 0 0; padding: 0; display: grid; grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto auto; column-gap: clamp(12px, 1.6cqi, 24px); border-top: 1.5px solid var(--ink); }
+.work .wk-skim-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 48px; padding-block: 6px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); font: 500 16px/1.35 var(--body); color: var(--on); }
+.work .wk-skim-num { display: inline-grid; place-items: center; min-width: 34px; height: 24px; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); color: var(--ink); font: 700 12px/1 var(--mono); font-variant-ligatures: none; }
+.work .wk-skim-name { color: var(--on); font: 700 17px/1.2 var(--display); letter-spacing: -.01em; text-transform: uppercase; font-variant-ligatures: none; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.work .wk-skim-name:hover { text-decoration-color: var(--ink); }
+.work .wk-skim-what { min-width: 0; }
+.work .wk-skim-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.work .wk-skim-stat b { font: 700 1.1em/1 var(--display); letter-spacing: -.02em; font-variant-ligatures: none; }
+.work .wk-skim-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--on); font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-decoration: none; }
+.work a.wk-skim-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.work :is(.wk-skim-name, a.wk-skim-link):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+@container (max-width: 759px) {
+  .work .wk-skim { grid-template-columns: minmax(0, 1fr); }
+  .work .wk-skim-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num name link" "what what what" "stat stat stat"; column-gap: 10px; row-gap: 2px; padding-block: 8px; font-size: 15px; }
+  .work .wk-skim-num { grid-area: num; }
+  .work .wk-skim-name { grid-area: name; font-size: 15px; }
+  .work .wk-skim-what { grid-area: what; }
+  .work .wk-skim-stat { grid-area: stat; }
+  .work .wk-skim-stat:empty { display: none; }
+  .work .wk-skim-link { grid-area: link; min-height: 36px; }
+}

@@ -43,7 +43,11 @@ function facts(s) {
     `${s.IDENTITY.degree}, ${s.IDENTITY.school}. ${s.IDENTITY.expected}.`,
     `Based in ${s.IDENTITY.based}.`,
     `In his words: "${s.IDENTITY.line}"`,
-    `${s.IDENTITY.tagline} ${s.IDENTITY.why}`,
+  ]);
+
+  // Off the page since 2026-11-23 (Andrew: it read as a lack of focus). The chat knows it, and says it only when asked.
+  section('Pre-dental (say this ONLY if the visitor asks about dentistry, pre-dental, or his plans after graduating; never bring it up yourself)', [
+    `He is also on the pre-dental track at ${s.IDENTITY.schoolShort}. ${s.IDENTITY.tagline} ${s.IDENTITY.why}`,
   ]);
 
   section('What he is doing now', s.CURRENTLY.map(line => `- ${line}`));

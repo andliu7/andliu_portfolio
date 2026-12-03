@@ -1,20 +1,10 @@
-'use client';
-import type { ReactNode } from 'react';
-
-// "Email me" on the contact page (Andrew 2026-11-11: "the email me button should just open the
-// popup"). It used to be a mailto link, which opens whatever mail app the visitor's computer has
-// set up, often none. Now it asks the letter (contact-form.tsx) to open its full version: the form
-// listens for this event on the window. A small client component so the section around it can stay
-// a server component. The address itself is still a mailto link, just under the buttons.
+// The "open the letter" event. The header's Contact me and the chat (chat-panel.tsx, when a visitor
+// asks to get in touch) fire it. The letter on the page (contact-form.tsx, useLetterPopup) lifts
+// itself into a popup and marks the event handled; the header (header.tsx, useContactLink) glides
+// the page down to #contact behind it, or, on a page with no letter, goes home to one.
+// History: it opened the letter's full-screen popup (Andrew 2026-11-11); on 2026-12-02 that popup
+// went and it only scrolled to the form; later that day it pops up again, as the same card
+// (Andrew: "Maybe the Contact me comes up as a popup and then in the background the page scrolls
+// down to Let's compare notes").
 
 export const OPEN_LETTER = 'cf:open';
-
-export function OpenLetter({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <button type="button" className={className} aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_LETTER))}>
-      {children}
-    </button>
-  );
-}
-
-export default OpenLetter;

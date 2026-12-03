@@ -1,69 +1,93 @@
-/* The contact form (contact-form.tsx). Rethink 2026-11-03: the form is the letter itself, the
-   site's one card (.ink-card in app/globals.css: 1.5px ink outline, 28px radius, solid ink lip),
-   in paper and level (no tilt, Andrew 2026-11-03), standing on the twilight sky. Nothing inside it is boxed: the fields
-   are plain boxed inputs, and a stamp and postmark sit in the top
-   corner. Every selector starts with .cf.
+/* The contact form (contact-form.tsx): the site's one card (.ink-card in app/globals.css: 1.5px ink
+   outline, 28px radius, solid ink lip), in paper, on the twilight sky. Simplified 2026-11-23 to
+   the usual shape: name and a way to reach them side by side, the message, Send. 2026-12-02: the
+   popup is gone and the card grows with the screen, so "I'm looking for" and the signature are
+   back on it; later that day it became one tall column, a sheet of letter paper (Andrew: "It
+   should be long ways vertically"). Every selector starts with .cf.
 
    The card sits on a dark ground, whose tokens it would otherwise inherit (paper text, apricot
    keyword, apricot primary face, apricot ring), so it sets the paper ones back here.
    Contrast on card #fbf8f1: ink 17.1, berry-deep 13.5, berry 7.6, muted 6.4, error #8a1c2b 9.0. */
 .cf {
-  --cf-bad:#8a1c2b; --cf-rule:var(--line); --cf-lh:30px;
+  --cf-bad:#8a1c2b;
   --on:var(--ink); --on-2:var(--berry-deep); --kw:var(--berry); --ring:var(--berry);
   --pb-face:var(--berry); --pb-on:#fff; --pb-back:var(--apricot); --pb-back-on:var(--ink); --pl-back:var(--berry-soft);
 
-  display:grid; gap:18px; min-inline-size:0; padding:clamp(22px,3.4cqi,44px); padding-block-start:clamp(26px,3.4cqi,40px);
+  position:relative; display:grid; gap:16px; min-inline-size:0; padding:clamp(22px,3vw,40px);
+  container-type:inline-size; /* the columns below follow the card's width, not the window's */
 }
-/* Its own compositor layer: drawn flat, then turned, so the 1.5px rules stay whole lines instead of
-   breaking into dashes when rasterised at an angle. */
-.cf.ink-card { --tilt:0deg; } /* straight, so the letter's text runs level (Andrew 2026-11-03) */
+.cf.ink-card { --tilt:0deg; } /* straight, so the form's text runs level (Andrew 2026-11-03) */
 .cf :focus-visible { outline:3px solid var(--berry); outline-offset:2px; }
 
-/* The head: the title, the suspended chip beside it, and room on the right for the stamp. */
-.cf-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; min-block-size:64px; padding-inline-end:clamp(104px,16cqi,150px); }
-.cf-title { font:700 clamp(22px,3.2cqi,32px)/1 var(--display); letter-spacing:-.03em; text-transform:uppercase; font-variant-ligatures:none; color:var(--ink); }
+/* The head: the title, the suspended chip beside it, "* Required" at the far end. */
+.cf-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; }
+.cf-title { margin:0; font:700 clamp(24px,3.4cqi,36px)/1 var(--display); letter-spacing:-.03em; text-transform:uppercase; font-variant-ligatures:none; color:var(--ink); }
+.cf-required { margin:0 0 0 auto; font:600 13px/1 var(--body); color:#c5221f; white-space:nowrap; } /* Google Forms red, 5.6:1 on the paper */
+.cf-required span, .cf-req { color:#c5221f; font-weight:700; }
 
-/* The stamp and postmark (Stationery in contact-form.tsx), in the card's top right corner, level
-   like the card, so its text runs horizontal. */
-.cf-stamp { position:absolute; top:clamp(12px,2cqi,22px); right:clamp(12px,2cqi,24px); inline-size:clamp(110px,18cqi,160px); block-size:auto; pointer-events:none; }
-.cf-stamp-paper rect { fill:var(--apricot); }
-.cf-stamp-frame { fill:none; stroke:var(--ink); stroke-width:1.2; stroke-dasharray:2 2.5; opacity:.55; }
-.cf-stamp-berry { fill:var(--berry); stroke:var(--ink); stroke-width:1.5; }
-.cf-stamp-crown { fill:none; stroke:var(--ink); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
-.cf-stamp-shine { fill:var(--card); opacity:.8; }
-.cf-postmark { fill:none; stroke:var(--ink); stroke-width:1.4; opacity:.5; }
-.cf-postmark text { fill:var(--ink); stroke:none; font:700 6.6px var(--mono); letter-spacing:.06em; } /* level lines inside the ring (Andrew 2026-11-04: the letter's text runs horizontal) */
-
-.cf-fields { display:grid; gap:14px; }
-.cf-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px 28px; }
-.cf-field { display:grid; gap:4px; align-content:start; }
+/* Name and contact, side by side; one column where two would be under 220px each. */
+.cf-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px 20px; }
+.cf-field { display:grid; gap:6px; align-content:start; min-inline-size:0; }
 .cf-label { font:600 13px/1.4 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--on-2); }
-.cf-field-hint { font:500 15px/1.4 var(--body); color:var(--muted); }
+.cf-field-hint { margin:0; font:500 14px/1.4 var(--body); color:var(--muted); }
 
-/* The fields: plain boxed inputs (Andrew 2026-11-04: "just make it a normal text input", no lined paper). */
 .cf :is(input, textarea) {
-  inline-size:100%; min-block-size:var(--hit); padding:12px 14px; border:1.5px solid var(--ink-2); border-radius:12px;
+  inline-size:100%; min-block-size:52px; padding:13px 16px; border:1.5px solid var(--ink-2); border-radius:14px;
   background:#fff; color:var(--ink); font:500 18px/1.5 var(--body);
   transition:border-color var(--dur-ui) var(--ease-ui);
 }
 .cf :is(input, textarea):focus { border-color:var(--berry); }
 .cf :is(input, textarea):focus-visible { outline:3px solid var(--berry); outline-offset:2px; }
 .cf ::placeholder { color:var(--muted); opacity:1; }
-.cf textarea { resize:vertical; min-block-size:calc(var(--cf-lh) * 5.5); } /* shorter (Andrew 2026-11-11): was 7 lines */
+.cf textarea { resize:vertical; min-block-size:calc(1.5em * 7 + 28px); }
+.cf :is(input, textarea):disabled { opacity:.7; }
+
+/* Errors are calm: the box turns the error colour and says what to change under it. Empty, the
+   line takes no height. */
+.cf [data-invalid] :is(input, textarea) { border:2px solid var(--cf-bad); }
+.cf [data-invalid] .cf-label { color:var(--cf-bad); }
+.cf-error { margin:0; font:500 15px/1.5 var(--body); color:var(--cf-bad); }
+.cf-error:empty { display:none; }
+
+/* The checker: a leaf chip with a check inside the contact box's right end, once the text is
+   shaped like an email address or a phone number. Ink on --tile-leaf, and the check mark, so the
+   state is not colour alone. */
+.cf-reach-box { position:relative; display:grid; }
+.cf .cf-reach-box:has(.cf-verify) input { padding-inline-end:96px; } /* room for the chip only once it shows, so the placeholder is not cut short */
+.cf-verify { position:absolute; inset-inline-end:10px; inset-block-start:50%; translate:0 -50%; display:inline-flex; align-items:center; gap:4px; padding:5px 9px; pointer-events:none;
+  border:1.5px solid var(--ink); border-radius:var(--r-pill); background:var(--tile-leaf); color:var(--ink); font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; }
 
 /* The sending steps. ThinkingIndicator reads two shadcn names this site does not define; without
    them its label is invisible. */
 .cf-progress { --muted-foreground:var(--berry-deep); --foreground:var(--berry-2); flex:1 1 24ch; min-inline-size:0; font:600 16px/1.4 var(--body); color:var(--berry-deep); }
-.cf :is(input, textarea):disabled { opacity:.7; }
-/* Errors are calm: the line turns the error colour and says what to change under it. */
-.cf [data-invalid] :is(input, textarea) { border:2px solid var(--cf-bad); }
-.cf [data-invalid] .cf-label { color:var(--cf-bad); }
-.cf-error { min-block-size:1.5em; font:500 15px/1.5 var(--body); color:var(--cf-bad); }
 
 /* Dictation (use-dictation.ts): the mic, what it is doing, the words still settling, then the line
    saying where speech goes. The berry face and red dot are the "this is recording" signal. */
-.cf-mic[data-on] { --face:var(--berry); --face-on:#fff; }
-.cf-mic:disabled { cursor:not-allowed; }
+/* Dictate, lightly (Andrew 2026-12-02): a borderless muted word and mic in the composer's
+   corner, 40px tall, that firms up to berry on hover or focus. Listening, it fills berry with a
+   white label so the recording state is plain. Muted on white is about 6.4:1, so "lightly" is
+   the missing outline and fill, not faint text. */
+.cf-mic { display:inline-flex; align-items:center; gap:6px; min-block-size:40px; padding:0 12px; border:1.5px solid transparent; border-radius:var(--r-pill); background:none;
+  font:600 13px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); cursor:pointer;
+  transition:color var(--dur-ui) var(--ease-ui), background-color var(--dur-ui) var(--ease-ui), border-color var(--dur-ui) var(--ease-ui); }
+.cf-mic:is(:hover,:focus-visible):not(:disabled) { color:var(--berry-deep); border-color:color-mix(in srgb,var(--berry) 45%,transparent); background:color-mix(in srgb,var(--berry) 8%,transparent); }
+.cf-mic[data-on] { color:#fff; background:var(--berry); border-color:var(--berry); }
+.cf-mic[data-on]:is(:hover,:focus-visible) { color:#fff; background:var(--berry-deep); }
+.cf-mic:disabled { opacity:.6; cursor:not-allowed; }
+
+/* Send, after iMessage (Andrew 2026-12-02: "a green button, white arrow"): a 44px green circle
+   on the site's ink outline and lip (.press in globals.css lifts it on hover and sinks it on
+   press). iOS green #34c759 under a white arrow is 2.2:1, under the 3:1 a graphic needs, so this
+   is a deeper green, #23943f, at 3.9:1; the ink outline keeps the circle's edge at any green. */
+.cf-send { --lip:3px; flex:none; display:inline-grid; place-items:center; inline-size:44px; block-size:44px; padding:0; border:var(--bw) solid var(--ink); border-radius:50%;
+  background:#23943f; color:#fff; cursor:pointer; }
+@media (hover:hover) { .cf-send:hover:not(:disabled) { background:#1f8739; } }
+.cf .cf-send:focus-visible { outline-offset:3px; border-radius:50%; }
+.cf-send:disabled { cursor:progress; opacity:.75; box-shadow:none; transform:translateY(var(--lip)); }
+.cf-spin { animation:cf-spin .9s linear infinite; }
+@keyframes cf-spin { to { rotate:360deg; } }
+html[data-motion="reduced"] .cf-spin { animation:none; }
+@media (prefers-reduced-motion:reduce) { .cf-spin { animation:none; } }
 .cf-dictate-status { display:inline-flex; align-items:center; gap:8px; font:600 15px/1.4 var(--body); color:var(--on-2); }
 .cf-dictate-status:empty { display:none; }
 .cf-dictate-status[data-note] { color:var(--cf-bad); }
@@ -71,317 +95,115 @@
 @keyframes cf-listen { 50% { opacity:.3; } }
 html[data-motion="reduced"] .cf-dictate-status[data-on]::before { animation:none; }
 @media (prefers-reduced-motion:reduce) { .cf-dictate-status[data-on]::before { animation:none; } }
-/* Full width when it wraps, so the words read as one line of their own. */
-.cf-dictate-live { flex:1 1 24ch; min-inline-size:0; overflow-wrap:anywhere; font:500 15px/1.4 var(--body); font-style:italic; color:var(--on-2); }
+.cf-dictate-notes { display:grid; gap:4px; }
+.cf-dictate-notes:not(:has(:not(.sr-only))) { display:none; } /* nothing to show: no gap in the form */
+.cf-dictate-live { margin:0; min-inline-size:0; overflow-wrap:anywhere; font:500 15px/1.4 var(--body); font-style:italic; color:var(--on-2); }
+.cf-privacy { font-size:13px; }
 
 /* The honeypot: present for bots, never seen or reached by people. */
 .cf-bot { position:absolute; left:-10000px; inline-size:1px; block-size:1px; overflow:hidden; }
 
-.cf-foot { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; padding-block-start:4px; }
-/* Send at the far end of the row, the hint taking the rest; on a phone the hint wraps above it. */
-.cf-send { margin-inline-start:auto; }
-.cf-send:disabled { cursor:progress; opacity:.75; }
-.cf-hint { flex:1 1 18ch; font:500 15px/1.45 var(--body); color:var(--on-2); }
-.cf-status { display:inline-flex; align-items:center; gap:8px; min-block-size:1.5em; font:600 17px/1.5 var(--body); color:var(--on); }
-/* Empty, it takes no height; it stays in the page so screen readers keep listening to it. */
-.cf-status:empty { min-block-size:0; margin-top:-18px; }
+/* The foot, under the message box: the sending steps, the no-Worker hint and the status line.
+   Empty, it takes no room. (Dictate and Send moved into the box, 2026-12-02.) */
+.cf-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; }
+.cf-foot:not(:has(> :not(:empty))) { display:none; }
+.cf-hint { flex:1 1 18ch; margin:0; font:500 15px/1.45 var(--body); color:var(--on-2); }
+.cf-status { display:inline-flex; align-items:center; gap:8px; flex:1 1 20ch; min-inline-size:0; margin:0; font:600 16px/1.5 var(--body); color:var(--on); }
+/* Empty, it takes no room; it stays in the page so screen readers keep listening to it. */
+.cf-status:empty { flex:0 0 0; }
 .cf-status[data-kind="error"] { color:var(--cf-bad); }
 .cf-status[data-kind="sent"] { color:var(--berry-deep); }
 
-/* Sent: the fields give way to the reply on the same sheet, no box of its own (one card, never a
-   card in a card): a round leaf check, inked on like a postmark, and "Got it." in display type
-   (motion pops it in on a spring, contact-form.tsx). Write another brings the fields back. */
-.cf-sent { display:grid; justify-items:start; align-content:center; gap:16px; min-block-size:calc(var(--cf-lh) * 8); padding-block:8px 4px; }
-.cf-sent-badge { display:grid; place-items:center; width:64px; height:64px; border:1.5px solid var(--ink); border-radius:50%; background:var(--tile-leaf); color:var(--ink); box-shadow:0 4px 0 var(--ink); }
-.cf-sent-title { font-size:clamp(48px,9cqi,96px); line-height:.9; color:var(--ink); }
+/* Sent: the fields give way to the reply on the same sheet, no box of its own. Send another
+   brings the fields back. */
+.cf-sent { display:grid; justify-items:start; gap:14px; padding-block:8px; }
+.cf-sent-title { margin:0; font-size:clamp(32px,5cqi,48px); line-height:1; color:var(--ink); }
 .cf-sent-title:focus { outline:none; }
 .cf-sent-title:focus-visible { outline:3px solid var(--berry); outline-offset:4px; }
 
 /* Suspended (Andrew 2026-10-31): the chip, an oval like the CTAs but flat, white with black text, a
-   thin border and a red dot; the one thing on the letter still in colour. The sheet goes grey,
-   the stamp fades to a grey impression, and everything stops responding (the inputs and Send are
-   disabled in contact-form.tsx). Grey #6a6a6a on #e2e2e2 is 4.6:1. */
+   thin border and a red dot; the one thing on the form still in colour. The sheet goes grey and
+   everything stops responding (the inputs and Send are disabled in contact-form.tsx). Grey #6a6a6a
+   on #e2e2e2 is 4.6:1. */
 .cf-chip { display:inline-flex; align-items:center; gap:8px; padding:7px 14px; border:1px solid #000; border-radius:var(--r-pill); background:#fff; color:#000; font:600 14px/1.2 var(--mono); white-space:nowrap; }
 .cf-chip-dot { flex:none; inline-size:9px; block-size:9px; border-radius:50%; background:#e0162b; }
-.cf.ink-card[data-suspended] { --cf-grey:#6a6a6a; --cf-rule:#c4c4c4; --on:var(--cf-grey); --on-2:var(--cf-grey); --muted:var(--cf-grey); background:#e2e2e2; border-color:#8a8a8a; box-shadow:0 8px 0 #8a8a8a; color:var(--cf-grey); }
+.cf.ink-card[data-suspended] { --cf-grey:#6a6a6a; --on:var(--cf-grey); --on-2:var(--cf-grey); --muted:var(--cf-grey); background:#e2e2e2; border-color:#8a8a8a; box-shadow:0 8px 0 #8a8a8a; color:var(--cf-grey); }
 .cf[data-suspended] .cf-title { color:var(--cf-grey); }
-.cf[data-suspended] .cf-stamp { filter:grayscale(1); opacity:.55; }
 .cf[data-suspended] :is(input, textarea) { opacity:1; border-color:#a8a8a8; background:#ececec; color:var(--cf-grey); resize:none; cursor:not-allowed; }
 .cf[data-suspended] .cf-label { cursor:not-allowed; }
-.cf[data-suspended] :is(.cf-send,.cf-mic) { --face:#cdcdcd; --face-on:var(--cf-grey); opacity:1; cursor:not-allowed; box-shadow:0 var(--lip) 0 #a8a8a8; }
-.cf[data-suspended] :is(.cf-send,.cf-mic) > .pill-face { border-color:#a8a8a8; }
+.cf[data-suspended] .cf-send { opacity:1; cursor:not-allowed; background:#cdcdcd; color:var(--cf-grey); border-color:#a8a8a8; }
+.cf[data-suspended] .cf-mic { opacity:1; cursor:not-allowed; color:var(--cf-grey); }
 
-/* A phone: flat (a tilted sheet this narrow pokes past the gutter and breaks its thin rules into
-   dashes), and a smaller stamp. */
-@container (max-width:560px) {
-  .cf.ink-card { --tilt:0deg; }
-  .cf-head { padding-inline-end:92px; min-block-size:56px; }
-  .cf-stamp { inline-size:96px; }
-}
+/* ---------- The sheet (2026-12-02, Andrew: "It should be long ways vertically") ----------
+   One portrait column at every width: who, what they are after, the message, the signature. The
+   card's width is capped in review.css (08 The letter in the middle), so it reads as a sheet of
+   letter paper; on a phone it is the screen's width. Name and contact sit side by side wherever
+   both get 220px (.cf-pair above). It was two columns earlier the same day. */
+.cf-page { inline-size:100%; max-inline-size:680px; justify-self:center; }
 
-/* ---------- 2026-11-11: the small card, the flip, the quiz, the popups ----------
-   The card on the page is now only the box, Dictate, Open and Send (.cf-mini). Open shows the
-   full version in a popup (.cf-dialog > .cf-full): name, a required way to reach them, one
-   multiple choice question, the letter and an optional signature, which has a popup of its own
-   (.cf-sign-dialog). The popups are portalled to <body>; .cf on their inner box brings the paper
-   tokens along. Both are sized to fit one screen, and scroll inside only if a screen is too short. */
-.cf-mini { display:grid; gap:12px; }
-.cf-mini .cf-letter > .cf-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.cf-mini textarea, .cf-full textarea { resize:none; }
-:is(.cf-mini, .cf-full) .cf-error:empty { min-block-size:0; }
-.cf-mini .cf-send { margin-inline-start:0; }
-.cf-mini .cf-hint { flex:none; }
+/* ---------- The popup (2026-12-02, Andrew: "Maybe the Contact me comes up as a popup and then in
+   the background the page scrolls down to Let's compare notes") ----------
+   The card always sits in a <dialog class="cf-sheet"> (contact-form.tsx, useLetterPopup). On the
+   page it is open in place and display:contents, so the form is the grid item exactly as before.
+   Raised with showModal() it is the browser's own top-layer modal: centred, the page behind
+   dimmed and inert, scrolling inside itself when the letter is taller than the screen. */
+.cf-sheet[open]:not(:modal) { display:contents; }
+.cf-sheet:modal { display:block; inline-size:min(680px, calc(100vw - 24px)); max-inline-size:none; max-block-size:calc(100dvh - 24px); margin:auto; padding:0 0 12px; /* room for the card's lip */
+  border:0; background:none; color:inherit; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.cf-sheet::backdrop { background:color-mix(in srgb, var(--ink, #12142b) 62%, transparent); }
+html:not([data-motion="reduced"]) .cf-sheet:modal { animation:cf-pop .32s var(--ease-spring, ease-out); }
+html:not([data-motion="reduced"]) .cf-sheet:modal::backdrop { animation:cf-dim .2s ease-out; }
+@keyframes cf-pop { from { opacity:0; translate:0 24px; scale:.97; } }
+@keyframes cf-dim { from { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .cf-sheet:modal, .cf-sheet:modal::backdrop { animation:none !important; } }
+/* The way out, only in the popup: a paper circle on the ink lip, at the head's far end. */
+.cf-close { --lip:3px; flex:none; display:inline-grid; place-items:center; inline-size:44px; block-size:44px; padding:0; border:var(--bw) solid var(--ink); border-radius:50%; background:var(--card); color:var(--ink); cursor:pointer; }
+@media (hover:hover) { .cf-close:hover { background:var(--berry-soft); } }
+.cf .cf-close:focus-visible { border-radius:50%; }
+.cf-sheet:not(:modal) .cf-close { display:none; }
+/* The card's place on the page while it is in the popup, dimmed behind it anyway. */
+.cf-ghost { inline-size:100%; max-inline-size:680px; justify-self:center; border:2px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius:28px; }
 
-/* The letter box and its key cap: "Tab starts it for you", shown only while the box is empty.
-   The grey letter behind it is placeholder text (the textarea's placeholder attribute). */
-.cf-letter-box { position:relative; display:grid; }
-.cf-tab { position:absolute; inset-inline-end:12px; inset-block-end:10px; margin:0; pointer-events:none; font:500 13px/1.4 var(--body); color:var(--muted); }
-.cf-tab kbd { display:inline-block; padding:1px 7px; border:1.5px solid var(--ink-2); border-radius:6px; background:var(--card); box-shadow:0 2px 0 var(--ink-2); font:600 12px/1.4 var(--mono); color:var(--ink); }
+/* The composer: one outlined box holding the textarea and, under the text, a bar with the mic's
+   state on the left and Dictate and Send at the bottom right (iMessage puts send at the end of
+   the composer). The box, not the textarea, carries the outline, focus and error colours. */
+.cf-compose { display:grid; border:1.5px solid var(--ink-2); border-radius:14px; background:#fff; transition:border-color var(--dur-ui) var(--ease-ui); }
+.cf-compose:focus-within { border-color:var(--berry); }
+.cf-compose:has(textarea:focus-visible) { outline:3px solid var(--berry); outline-offset:2px; }
+.cf .cf-compose textarea { border:0; border-radius:14px 14px 0 0; background:none; resize:none; min-block-size:calc(1.5em * 8 + 20px); padding-block-end:6px;
+  field-sizing:content; max-block-size:60vh; } /* grows with the letter where the browser can (Chrome, Safari), up to most of a screen; scrolls after that */
+.cf .cf-compose textarea:focus-visible { outline:none; } /* the ring is on the box */
+.cf [data-invalid] .cf-compose { border:2px solid var(--cf-bad); }
+.cf [data-invalid] .cf-compose textarea { border:0; }
+.cf[data-suspended] .cf-compose { border-color:#a8a8a8; background:#ececec; }
+.cf-compose-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:4px 8px 8px 16px; }
+.cf-compose-bar .cf-dictate-status { order:-1; margin-inline-end:auto; font-size:14px; }
 
-/* Open: the same pill as the commit card's (.skc-open), 32px tall with a 44px target. */
-.cf-open {
-  position:relative; flex:none; display:inline-flex; align-items:center; gap:6px; min-block-size:32px; margin-inline-start:auto; padding:0 12px;
-  border:1.5px solid var(--ink); border-radius:var(--r-pill); background:var(--berry-deep); color:var(--paper); box-shadow:0 3px 0 var(--ink);
-  font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; cursor:pointer;
-  transition:translate var(--dur-press) var(--ease-ui), box-shadow var(--dur-press) var(--ease-ui);
-}
-.cf-open::after { content:""; position:absolute; inset:-6px -4px; }
-.cf-open:active:not(:disabled) { translate:0 2px; box-shadow:0 1px 0 var(--ink); }
-.cf-open:disabled { opacity:.6; cursor:not-allowed; }
-
-.cf-dictate-notes { display:grid; gap:4px; }
-.cf-privacy { font-size:13px; }
-
-/* "A letter" flips to "an email", like LIU in the hero: the word clips to its line, the track
-   holds both and lifts one line on the site's spring. Under the pointer, or after a tap (data-on). */
-.cf-flip { display:inline-block; vertical-align:top; overflow-y:clip; cursor:default; }
-.cf-flip-track { position:relative; display:block; white-space:nowrap; transition:transform .6s var(--ease-elastic); }
-.cf-flip-b { position:absolute; inset-inline-start:0; inset-block-start:100%; color:var(--berry); }
-.cf-title:hover .cf-flip-track, .cf-flip[data-on] .cf-flip-track { transform:translateY(-100%); }
-html[data-motion="reduced"] .cf-flip-track { transition:none; }
-
-/* ---------- the popups ---------- */
-.cf-dialog {
-  display:block; width:min(940px, calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 24px); overflow:auto; padding:0;
-  border:1.5px solid var(--ink); border-radius:28px; background:var(--card); color:var(--ink); box-shadow:0 8px 0 var(--ink); outline:none;
-}
-.cf-dialog[data-open] { animation:cf-pop var(--dur-enter) var(--ease-spring) both; }
-.cf-dialog[data-closed] { animation:cf-drop var(--dur-ui) var(--ease-ui) both; }
-@keyframes cf-pop { from { opacity:0; scale:.8; } to { opacity:1; scale:1; } }
-@keyframes cf-drop { from { opacity:1; scale:1; } to { opacity:0; scale:.94; } }
-.cf-full, .cf-signing { position:relative; gap:12px; padding:clamp(18px, 2.4vw, 28px); }
-:is(.cf-full, .cf-signing) .cf-head { min-block-size:0; padding-inline-end:calc(var(--hit) + 8px); }
-:is(.cf-full, .cf-signing) .cf-title { margin:0; font-size:clamp(20px, 2.4vw, 26px); }
-.cf-full :is(input, textarea) { padding:9px 12px; font-size:16px; }
-.cf-full .cf-field-hint { font-size:14px; }
-.cf-cols { display:grid; gap:12px 28px; }
-.cf-col { display:grid; gap:10px; align-content:start; min-inline-size:0; }
-@media (min-width:760px) {
-  .cf-cols { grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); }
-  /* The letter takes the height the left column sets. */
-  .cf-col-letter { grid-template-rows:minmax(0, 1fr) auto; align-content:stretch; }
-  .cf-col-letter .cf-letter { grid-template-rows:auto minmax(0, 1fr) auto; }
-  .cf-col-letter textarea { block-size:100%; min-block-size:150px; }
-}
-.cf-x {
-  position:absolute; top:clamp(10px, 1.6vw, 16px); right:clamp(10px, 1.6vw, 16px); display:grid; place-items:center; width:var(--hit); height:var(--hit); padding:0;
-  border:1.5px solid var(--ink); border-radius:var(--r-pill); background:var(--card); color:var(--ink); box-shadow:0 3px 0 var(--ink); cursor:pointer;
-  transition:translate var(--dur-press) var(--ease-ui), box-shadow var(--dur-press) var(--ease-ui), background-color var(--dur-ui) var(--ease-ui);
-}
-.cf-x:active { translate:0 2px; box-shadow:0 1px 0 var(--ink); }
-@media (hover:hover) and (pointer:fine) { .cf-x:hover { background:var(--berry-soft); } }
-
-/* The question: one answer out of seven, lettered like a quiz. Real radio buttons, each laid
-   invisibly over its own row, so the whole row is the target (40px tall, 44 with the gap). Picked:
-   a berry edge, a tinted fill and a filled letter, so the state is not colour alone. */
-.cf-quiz { display:grid; gap:6px; min-inline-size:0; margin:0; padding:0; border:0; }
-.cf-quiz legend { padding:0; margin-block-end:6px; }
-/* Lettered down the first column, then the second (Andrew 2026-11-11): A to C, then D to F. */
-.cf-answers { display:grid; grid-auto-flow:column; grid-template-rows:repeat(3, auto); grid-auto-columns:minmax(0, 1fr); gap:6px 8px; }
-.cf-answer { position:relative; display:flex; align-items:center; gap:8px; min-block-size:40px; padding:4px 10px 4px 6px; border:1.5px solid var(--ink-2); border-radius:12px; background:#fff;
+/* "I'm looking for": real checkboxes, each one laid invisibly over its own chip, so the whole chip
+   is the target (44px tall). Picked: a berry edge, a tinted fill and a filled letter, so the state
+   is not colour alone. */
+.cf-quiz { display:grid; gap:8px; min-inline-size:0; margin:0; padding:0; border:0; }
+.cf-quiz legend { padding:0; margin-block-end:8px; }
+.cf-answers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } /* two to a row on a phone, three on the 680px sheet (below) */
+@container (min-width:520px) { .cf-answers { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.cf-answer { position:relative; display:flex; align-items:center; gap:8px; min-block-size:var(--hit,44px); padding:4px 10px 4px 7px; border:1.5px solid var(--ink-2); border-radius:12px; background:#fff;
   font:600 15px/1.2 var(--body); color:var(--ink); transition:background-color var(--dur-ui) var(--ease-ui), border-color var(--dur-ui) var(--ease-ui); }
-.cf .cf-answer-radio { position:absolute; inset:0; inline-size:100%; block-size:100%; min-block-size:0; margin:0; padding:0; border:0; opacity:0; cursor:pointer; }
+.cf .cf-answer-box { position:absolute; inset:0; inline-size:100%; block-size:100%; min-block-size:0; margin:0; padding:0; border:0; opacity:0; cursor:pointer; }
 .cf-answer-key { flex:none; display:grid; place-items:center; inline-size:26px; block-size:26px; border:1.5px solid var(--ink-2); border-radius:8px; background:var(--card); font:700 13px/1 var(--mono); color:var(--ink); }
 .cf-answer:has(:checked) { border-color:var(--berry); background:color-mix(in srgb, var(--berry-soft) 55%, #fff); box-shadow:0 2px 0 var(--berry); }
 .cf-answer:has(:checked) .cf-answer-key { border-color:var(--berry); background:var(--berry); color:#fff; }
 .cf-answer:has(:focus-visible) { outline:3px solid var(--berry); outline-offset:2px; }
 .cf-quiz:disabled .cf-answer { opacity:.7; }
 @media (hover:hover) and (pointer:fine) { .cf-answer:not(:has(:checked)):hover { border-color:var(--berry); } }
+.cf .cf-more { min-block-size:var(--hit,44px); padding-block:9px; font-size:16px; }
 
-/* Add a signature: a quiet dashed pill at the foot; once signed it carries the ink itself. */
-.cf-sign { display:inline-flex; align-items:center; gap:8px; min-block-size:var(--hit); padding:0 14px; border:1.5px dashed var(--ink-2); border-radius:var(--r-pill); background:none;
+/* Sign here: a quiet dashed pill under the message; pressed, the pad (signature-pad.css) takes
+   its place. */
+.cf-sign { justify-self:start; display:inline-flex; align-items:center; gap:8px; min-block-size:var(--hit,44px); padding:0 16px; border:1.5px dashed var(--ink-2); border-radius:var(--r-pill); background:none;
   font:600 15px/1 var(--body); color:var(--berry-deep); cursor:pointer; transition:background-color var(--dur-ui) var(--ease-ui); }
 .cf-sign:disabled { opacity:.6; cursor:not-allowed; }
 @media (hover:hover) and (pointer:fine) { .cf-sign:not(:disabled):hover { background:color-mix(in srgb, var(--berry) 10%, transparent); } }
-.cf-sign-ink { block-size:26px; inline-size:auto; max-inline-size:96px; }
-.cf-dialog.cf-sign-dialog { width:min(540px, calc(100vw - 24px)); }
-.cf-signing .sig-board { block-size:clamp(150px, 30dvh, 200px); }
 /* The pen: a blue stylus with a black tip (Andrew 2026-11-11). The hot spot is the tip. */
-html .cf-signing .sig-canvas, html[data-cursor="berry"] .cf-signing .sig-canvas { cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='rotate(45 16 16)'%3E%3Crect x='12.5' y='-3' width='7' height='26' rx='3.5' fill='%233b4f9e' stroke='%2312142b' stroke-width='1.5'/%3E%3Crect x='12.5' y='17' width='7' height='2.5' fill='%23c9d1f4'/%3E%3Cpath d='M12.5 22.5h7L16 31z' fill='%2312142b' stroke='%2312142b' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") 5 27, crosshair !important; }
-html .cf-signing .sig[data-disabled] .sig-canvas { cursor:default !important; }
-
-/* A short screen (a laptop with the browser's bars showing): tighter, so the full version still fits. */
-@media (max-height:700px) {
-  .cf-full { gap:8px; padding-block:16px; }
-  .cf-col { gap:6px; }
-  .cf-full :is(input, textarea) { padding:7px 12px; }
-  .cf-full .cf-field-hint:not(.cf-privacy) { display:none; }
-  .cf-full .cf-privacy { font-size:12px; }
-  .cf-answer { min-block-size:36px; }
-}
-html[data-motion="reduced"] :is(.cf-open, .cf-x, .cf-answer, .cf-sign) { transition:none; }
-html[data-motion="reduced"] :is(.cf-open, .cf-x):active { translate:none; }
-html[data-motion="reduced"] .cf-dialog:is([data-open], [data-closed]) { animation:none; }
-@media (prefers-reduced-motion:reduce) { .cf-flip-track { transition:none; } .cf-dialog:is([data-open], [data-closed]) { animation:none; } }
-/* Tall enough for the whole placeholder letter (six lines), so the empty box never shows a scrollbar. */
-.cf-mini textarea { min-block-size:calc(1.5em * 7 + 28px); }
-/* Over the site header (z 60), which would otherwise lie across the top of a popup. */
-body:has(.cf-dialog) [data-slot="dialog-overlay"] { z-index:70; }
-.cf-dialog { z-index:71; }
-.cf-full .cf-foot .cf-status { flex:1 1 20ch; min-inline-size:0; font-size:15px; }
-.cf-full .cf-foot .cf-status:empty { margin:0; flex:0 0 0; }
-
-/* ---------- 2026-11-11, later: reach box in the small card, its checker, the plane on Send ---------- */
-/* The checker sits inside the box's right end: a leaf chip with a check once the text is shaped
-   like an email address or a phone number, a quiet line until then. Ink on --tile-leaf, and the
-   check mark, so the state is not colour alone. */
-.cf-reach-box { position:relative; display:grid; }
-.cf .cf-reach-box input { padding-inline-end:150px; }
-.cf-verify { position:absolute; inset-inline-end:10px; inset-block-start:50%; translate:0 -50%; display:inline-flex; align-items:center; gap:4px; pointer-events:none;
-  font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
-.cf-verify[data-ok] { padding:5px 9px; border:1.5px solid var(--ink); border-radius:var(--r-pill); background:var(--tile-leaf); color:var(--ink); }
-.cf-mini .cf-reach > .cf-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.cf-mini .cf-reach input { font-size:16px; padding-block:9px; }
-/* One line shorter than the placeholder letter, now that the reach box shares the card. */
-.cf-mini textarea { min-block-size:calc(1.5em * 6 + 28px); }
-
-/* The plane: it rides on Send, and on a send a copy lifts off up and to the right while the
-   button's own hides. Reduced motion: it just goes. */
-.cf-send-wrap { position:relative; display:inline-flex; margin-inline-start:auto; }
-.cf-send-wrap .cf-send { margin-inline-start:0; }
-/* Send stays at the row's right end, in the small card too (Andrew 2026-11-11). */
-.cf-plane { transition:translate var(--dur-ui) var(--ease-ui), rotate var(--dur-ui) var(--ease-ui); }
-.cf-send-wrap[data-flying] .cf-plane { opacity:0; }
-.cf-fly { position:absolute; inset-inline-end:26px; inset-block-start:50%; margin-block-start:-9px; color:var(--berry-deep); pointer-events:none; animation:cf-fly 1.1s cubic-bezier(.3,0,.2,1) both; }
-@keyframes cf-fly {
-  0% { translate:0 0; rotate:0deg; scale:1; opacity:1; color:#fff; }
-  18% { translate:-10px 6px; rotate:-14deg; scale:1.1; opacity:1; color:#fff; }
-  100% { translate:320px -240px; rotate:8deg; scale:2.2; opacity:0; }
-}
-@media (hover:hover) and (pointer:fine) { .cf-send:not(:disabled):hover .cf-plane { translate:3px -3px; rotate:-8deg; } }
-html[data-motion="reduced"] .cf-fly { display:none; }
-html[data-motion="reduced"] .cf-plane { transition:none; }
-@media (prefers-reduced-motion:reduce) { .cf-fly { display:none; } }
-
-/* Open, in the small card's top right corner; the stamp moves in beside it. */
-form.cf > .cf-head .cf-open { position:absolute; inset-block-start:clamp(14px, 2cqi, 22px); inset-inline-end:clamp(14px, 2cqi, 24px); margin:0; z-index:1; }
-form.cf > .cf-stamp { right:calc(clamp(12px, 2cqi, 24px) + 92px); top:clamp(16px, 2.4cqi, 26px); inline-size:clamp(96px, 15cqi, 132px); }
-form.cf > .cf-head { padding-inline-end:clamp(200px, 30cqi, 250px); }
-@container (max-width:560px) {
-  form.cf > .cf-stamp { display:none; }
-  form.cf > .cf-head { padding-inline-end:96px; }
-}
-
-/* The word count: a small number in the box's bottom right corner. Red under 10 words, yellow from
-   10, green from 20. The number itself changes too, so the state is not colour alone. White on
-   #b3261e 6.5:1; ink on #f4c84a 11.6:1; ink on --tile-leaf. */
-.cf-count { position:absolute; inset-inline-end:10px; inset-block-end:9px; min-inline-size:28px; margin:0; padding:3px 8px; border:1.5px solid var(--ink); border-radius:var(--r-pill); pointer-events:none;
-  font:700 12px/1.3 var(--mono); font-variant-numeric:tabular-nums; text-align:center; transition:background-color var(--dur-ui) var(--ease-ui), color var(--dur-ui) var(--ease-ui); }
-.cf-count[data-level="few"] { background:#b3261e; color:#fff; }
-.cf-count[data-level="some"] { background:#f4c84a; color:var(--ink); }
-.cf-count[data-level="good"] { background:var(--tile-leaf); color:var(--ink); }
-html[data-motion="reduced"] .cf-count { transition:none; }
-
-/* ---------- The sent scene (SentScene in contact-form.tsx) ----------
-   One SVG, played once (Andrew 2026-11-11): a large envelope comes up from below the card and
-   closes round the letter (0 to .7s), the flap folds shut (.7 to 1.05s), a seal stamps it
-   (1.05 to 1.45s), the whole thing shrinks and flies into the mailbox's mouth (1.6 to 2.45s), the
-   box rocks and the red flag swings up (2.45 to 3s). The title and the button wait for the flag.
-   transform-box fill-box lets each part turn about its own edge. Reduced motion: the end state. */
-.cf-sent { justify-items:center; text-align:center; gap:12px; }
-.cf-sent .cf-sent-title { font-size:clamp(30px, 5.4cqi, 54px); line-height:1; }
-.cf-post { inline-size:min(100%, 460px); block-size:auto; overflow:visible; }
-.cf-post-ground { fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; opacity:.35; }
-.cf-post-pole { fill:#6b4a2f; stroke:var(--ink); stroke-width:1.5; }
-.cf-post-body { fill:#17181f; stroke:var(--ink); stroke-width:1.5; }
-.cf-post-mouth { fill:#2b2d3a; stroke:var(--ink); stroke-width:1.5; }
-.cf-post-flag rect { fill:#d6312b; stroke:var(--ink); stroke-width:1.5; }
-.cf-post-back { fill:var(--berry-soft); stroke:var(--ink); stroke-width:1.5; }
-.cf-post-front { fill:var(--card); stroke:var(--ink); stroke-width:1.5; stroke-linejoin:round; }
-.cf-post-flap { fill:var(--apricot); stroke:var(--ink); stroke-width:1.5; stroke-linejoin:round; }
-.cf-post-sheet rect { fill:#fff; stroke:var(--ink); stroke-width:1.5; }
-.cf-post-sheet path { fill:none; stroke:var(--ink-2); stroke-width:3; stroke-linecap:round; opacity:.45; }
-.cf-post-seal circle { fill:#c5362f; stroke:var(--ink); stroke-width:1.5; }
-.cf-post-seal .cf-post-seal-ring { fill:none; stroke:#fff; stroke-width:1.5; opacity:.6; }
-.cf-post-seal path { fill:none; stroke:#fff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
-.cf-post :is(.cf-post-pack, .cf-post-rise, .cf-post-sheet, .cf-post-flap, .cf-post-seal, .cf-post-flag, .cf-post-box) { transform-box:fill-box; }
-.cf-post-rise { animation:cf-post-rise .7s cubic-bezier(.2,.8,.2,1) both; }
-.cf-post-sheet { animation:cf-post-sheet .7s cubic-bezier(.3,0,.2,1) both; }
-.cf-post-flap { transform-origin:50% 100%; animation:cf-post-flap .35s cubic-bezier(.4,0,.2,1) .7s both; }
-.cf-post-seal { transform-origin:50% 50%; animation:cf-post-seal .4s cubic-bezier(.3,1.5,.5,1) 1.05s both; }
-.cf-post-pack { transform-origin:50% 60%; animation:cf-post-fly .85s cubic-bezier(.5,0,.3,1) 1.6s both; }
-.cf-post-box { transform-origin:50% 100%; animation:cf-post-rock .5s ease-out 2.45s both; }
-.cf-post-flag { transform-origin:3px 100%; animation:cf-post-flag .5s var(--ease-spring) 2.5s both; }
-/* From under the card (and, on most screens, under the screen's foot) up to its place. */
-@keyframes cf-post-rise { from { translate:0 460px; } to { translate:0 0; } }
-/* The sheet settles down into the envelope as it arrives. */
-@keyframes cf-post-sheet { from { translate:0 0; } to { translate:0 44px; } }
-/* The flap: standing open, then folded down over the front (it turns about its lower edge). */
-@keyframes cf-post-flap { from { scale:1 1; } to { scale:1 -0.92; } }
-/* The seal: comes down large and lands with a small bounce. */
-@keyframes cf-post-seal { 0% { scale:2.6; opacity:0; } 60% { scale:.86; opacity:1; } 100% { scale:1; opacity:1; } }
-@keyframes cf-post-fly {
-  0% { translate:0 0; scale:1; rotate:0deg; opacity:1; }
-  30% { translate:40px -70px; scale:.62; rotate:-9deg; opacity:1; }
-  88% { translate:192px -34px; scale:.2; rotate:5deg; opacity:1; }
-  100% { translate:200px -30px; scale:.1; rotate:5deg; opacity:0; }
-}
-@keyframes cf-post-rock { 0% { rotate:0deg; } 30% { rotate:3deg; } 60% { rotate:-2deg; } 100% { rotate:0deg; } }
-@keyframes cf-post-flag { from { rotate:90deg; } to { rotate:0deg; } }
-/* The words and the button come in once the flag is up. */
-.cf-sent :is(.cf-sent-title, .cf-again) { animation:cf-post-words .4s var(--ease-ui) 2.8s both; }
-@keyframes cf-post-words { from { opacity:0; translate:0 8px; } to { opacity:1; translate:0 0; } }
-html[data-motion="reduced"] .cf-post :is(.cf-post-box, .cf-post-flag), html[data-motion="reduced"] .cf-sent :is(.cf-sent-title, .cf-again) { animation:none; }
-html[data-motion="reduced"] .cf-post-pack { display:none; }
-@media (prefers-reduced-motion:reduce) {
-  .cf-post :is(.cf-post-box, .cf-post-flag), .cf-sent :is(.cf-sent-title, .cf-again) { animation:none; }
-  .cf-post-pack { display:none; }
-}
-
-/* ---------- The letter's route (2026-11-12) ----------
-   Four small steps in a row with an arrow between each, under a hairline at the foot of the card.
-   On a narrow card they wrap, and each arrow stays with the step it leads to. */
-.cf-route { display:flex; flex-wrap:wrap; align-items:center; gap:8px 0; margin:0; padding:14px 0 0; border-top:1px solid var(--cf-rule); list-style:none; }
-.cf-route li { display:flex; align-items:center; }
-.cf-route li + li::before { content:'\2192'; margin-inline:10px; font:500 15px/1 var(--mono); color:var(--muted,var(--ink-2)); }
-.cf-route b { padding:5px 10px; border:1.5px solid var(--ink); border-radius:var(--r-pill); font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; color:var(--ink); }
-.cf-route span { margin-inline-start:7px; font:500 13px/1 var(--body); color:var(--ink-2); white-space:nowrap; }
-@media (max-width:599px) { .cf-route span { display:none; } }
-
-/* ---------- 2026-11-16: the letter is a popup only (Contact me in the header, Email me on the
-   contact page). GitHub, LinkedIn and Copy email in a row under the title, the menu's pills;
-   tighter so the whole letter fits one laptop screen without scrolling. ---------- */
-.cf-elsewhere { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.cf-elsewhere > * { flex:none; }
-.cf-dialog { width:min(980px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); }
-.cf-full { gap:10px; }
-.cf-full .cf-sent { display:grid; justify-items:center; gap:12px; padding-block:8px; }
-.cf-full .cf-route { margin-block-start:2px; }
-@media (max-height:820px) {
-  .cf-full .cf-route span { display:none; }
-  .cf-col-letter textarea { min-block-size:120px; }
-}
-
-/* ---------- 2026-11-19: on the page again, one column, Google Forms' manners ----------
-   .cf-page is the letter on the contact page: every question stacked, top to bottom. "* Required"
-   in red sits in the head's top right corner (in the popup, left of the close button), and each
-   required question's label ends in a red asterisk. Errors show only after Send (contact-form.tsx). */
-.cf-page { display:grid; gap:14px; padding:clamp(18px,2.4vw,28px); }
-.cf-page .cf-head { padding-inline-end:0; min-block-size:0; }
-.cf-page .cf-cols { grid-template-columns:minmax(0,1fr); }
-.cf-page .cf-col-letter textarea { min-block-size:calc(1.5em * 7 + 28px); }
-.cf-page .cf-answers { grid-auto-flow:row; grid-template-rows:none; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
-.cf-required { margin:0 0 0 auto; font:600 13px/1 var(--body); color:#c5221f; white-space:nowrap; } /* Google Forms red, 5.6:1 on the paper */
-.cf-required span, .cf-req { color:#c5221f; font-weight:700; }
-.cf-full .cf-sent { justify-items:start; min-block-size:0; }
-.cf-full .cf-sent-title { font-size:clamp(32px,5cqi,48px); }
+html .cf .sig-canvas, html[data-cursor="berry"] .cf .sig-canvas { cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='rotate(45 16 16)'%3E%3Crect x='12.5' y='-3' width='7' height='26' rx='3.5' fill='%233b4f9e' stroke='%2312142b' stroke-width='1.5'/%3E%3Crect x='12.5' y='17' width='7' height='2.5' fill='%23c9d1f4'/%3E%3Cpath d='M12.5 22.5h7L16 31z' fill='%2312142b' stroke='%2312142b' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") 5 27, crosshair !important; }
+html .cf .sig[data-disabled] .sig-canvas { cursor:default !important; }
+html[data-motion="reduced"] :is(.cf-answer, .cf-sign) { transition:none; }

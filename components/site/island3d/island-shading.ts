@@ -164,10 +164,12 @@ const FRAG_LIGHT = /* glsl */ `
     }
     #elif ISLE_KIND == 2
     {
-      // moonlight through the leaves: the edges of a crown glow when the moon is behind it
+      // moonlight through the leaves: a thin cool edge on a crown when the moon is behind it. It was
+      // 1.1 of the leaf's own colour over a wide edge, which lit whole crowns yellow-green from
+      // inside (Andrew 2026-11-23: "trees glow in a weird way"); now a quarter of that, on the rim only.
       float back = pow(max(dot(-isleV, uIsleKey), 0.0), 3.0);
-      float edge = pow(1.0 - isleNdv, 1.5);
-      outgoingLight += diffuseColor.rgb * uIsleMoonCol * back * edge * 1.1;
+      float edge = pow(1.0 - isleNdv, 3.0);
+      outgoingLight += diffuseColor.rgb * uIsleMoonCol * back * edge * 0.28;
     }
     #else
     {

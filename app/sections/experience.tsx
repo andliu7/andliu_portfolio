@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { EXPERIENCE_HEAD, JOBS, JOB_LOGOS, MICROCOPY, STRIP, sectionAttrs } from '@/lib/site';
 import { FlipHeading } from '@/components/site/flip-heading';
@@ -7,6 +7,7 @@ import { TextBlockAnimation } from '@/components/ui/text-block-animation';
 import { PillFaces } from '@/components/site/pill-faces';
 import { useHorizontalScroll } from '@/components/site/use-horizontal-scroll';
 import { EscHint, autoplayOn, setAutoplay } from '@/components/site/strip-autoplay';
+import { StripScrub } from '@/components/site/strip-scrub';
 import './experience.css';
 import { BlobPerson, type PersonTone } from '@/components/site/closing/stickers';
 import { UmdStop } from './experience.umd';
@@ -27,6 +28,19 @@ import { UmdStop } from './experience.umd';
 // of the pinned frame is the progress bar and Skip section; any key skips too (the hook). Under
 // reduced motion nothing pins and the same markup is a vertical timeline, the line down the left.
 //
+// Sideways works too (Andrew 2026-12-02, after a friend swiped right on a laptop and nothing
+// moved): a two-finger sideways trackpad scroll, dragging the cards with a mouse or a finger, and
+// the arrow keys all move the strip (the hook), and the progress bar is a scrubber you can grab
+// (components/site/strip-scrub.tsx).
+//
+// The clothesline (Andrew 2026-12-02: "The clothesline would come back with a caveat: now it's a
+// solid horizontal line, still the same style. The scrolling still works, but I can also click
+// and drag each card"). While pinned the line is a straight ink-outlined cord and each stop's pin
+// is drawn as a clothes peg (the retired polaroid line's peg) with the card clipped right under
+// it, no string. Each card swings from its peg: tug it with a mouse and it turns with the pointer
+// and springs back, and the strip's own speed sways them all a little (use-horizontal-scroll.ts
+// says how a tug and a strip drag share the pointer; card-swing.ts has the physics).
+//
 // Cut on 2026-11-03: the red auto-play button, and auto-play itself (it glided the strip on after
 // 3/4 of a second of stillness, which is exactly what reading a card looks like, and Skip plus
 // any key already get you past); the corner clock and briefcase stickers (hidden while pinned
@@ -45,12 +59,21 @@ const CROWD: Record<(typeof JOBS)[number]['id'], { tone: PersonTone; tall?: bool
 // Oldest first: the strip reads left to right through time.
 const ROLES = [...JOBS].sort((a, b) => a.sort - b.sort);
 const year = (sort: number) => Math.floor(sort / 100);
-// The cards hang a little crooked, alternating, as stickers do (UMD, the first stop, is -1deg).
-const TILTS = ['1.2deg', '-1.4deg', '0.9deg', '-1.1deg'];
+// The cards hang a little crooked, as stickers do. Since the clothesline (2026-12-02) every tilt
+// leans the same way, right side down (UMD, the first stop, is 0.8deg): each card hangs from one
+// peg near its left end with its top just under the line, and a card leaning the other way would
+// push its right corner up through the line.
+const TILTS = ['1.2deg', '0.5deg', '1.4deg', '0.8deg'];
+// The swinging cards (use-horizontal-scroll.ts, card-swing.ts): the card, and the peg it turns about.
+const SWING = { card: '.xp-card', pivot: '.xp-pin' };
 
 export default function Experience() {
   // hold: 0.8 of a screen of scroll on the first stop before the strip moves.
-  const { runwayRef, trackRef, pinned, scrollPast } = useHorizontalScroll<HTMLOListElement>(undefined, { hold: 0.8 });
+  // The bar's aria-valuenow follows the strip straight on the element, never through state.
+  const barRef = useRef<HTMLSpanElement>(null);
+  const onProgress = useCallback((p: number) => barRef.current?.setAttribute('aria-valuenow', String(Math.round(p * 100))), []);
+  // swing: each card swings from its peg (the .xp-pin, drawn as a clothes peg while pinned).
+  const { runwayRef, trackRef, pinned, scrollPast, scrollToProgress, stepCard } = useHorizontalScroll<HTMLOListElement>(onProgress, { hold: 0.8, swing: SWING });
   // Auto-play off (see the cut list above). The setting is shared and this is the only strip left.
   useEffect(() => { if (autoplayOn()) setAutoplay(false); }, []);
 
@@ -104,7 +127,7 @@ export default function Experience() {
         {/* The foot of the pinned frame: how far you are, and the way out */}
         {pinned && (
           <div className="xp-progress">
-            <span className="xp-bar" aria-hidden="true"><span className="xp-bar-fill" /></span>
+            <StripScrub label={STRIP.scrub} barRef={barRef} className="xp-scrub" barClassName="xp-bar" fillClassName="xp-bar-fill" scrollToProgress={scrollToProgress} stepCard={stepCard} />
             <EscHint className="xp-esc" />
             <button type="button" className="pill pill-light xp-skip" onClick={scrollPast}>
               <PillFaces>{STRIP.skip} <ArrowDown size={16} aria-hidden="true" /></PillFaces>

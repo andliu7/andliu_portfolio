@@ -19,7 +19,10 @@
 .phones {
   --ph-tuck: clamp(40px, 6cqi, 96px);
   margin-top: calc(-1 * var(--ph-tuck));
-  padding: calc(var(--ph-tuck) + 38px + clamp(32px, 4cqi, 64px)) var(--gutter) clamp(32px, 4cqi, 64px);
+  /* The seam (globals.css --seam, 2026-12-02): a seam under Where to?'s button, past the tuck; the
+     foot is flush and Selected work opens with the next seam. It was
+     calc(var(--ph-tuck) + clamp(24px, 3cqi, 40px)) on top and clamp(32px, 4cqi, 64px) below. */
+  padding: calc(var(--ph-tuck) + var(--seam)) var(--gutter) 0;
   /* no ground: the one backdrop (components/site/ground.tsx) shows through */
 }
 

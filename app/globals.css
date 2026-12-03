@@ -46,6 +46,12 @@
   --r-pill:999px; --r-control:12px; --r-card:22px; --r-panel:24px; --r-tile:28px; --hit:44px;
   --gutter:clamp(16px,4vw,56px); --section-pad:clamp(88px,11vw,160px);
   --header-h:76px;
+  /* The seam (2026-12-02, Andrew: "make it so that the text is brought just a bit closer, but stay
+     consistent across each 'page'"): the one distance from the last thing in a section to the first
+     words of the next, about 95px on a laptop. Sections end flush with their last content and the
+     next one opens with this. The floor is the pinned pages' own top room (the timeline's frame
+     and the phone résumé clear the header with 84px), so those seams match the rest. */
+  --seam:clamp(84px, 10.5svh, 112px);
 
   --card-r:28px;
 
@@ -745,6 +751,10 @@ html { scrollbar-gutter:stable; }
 .site-header[data-hidden]:not([data-menu-open]):not(:focus-within) > .header-right { translate:none; }
 .site-header[data-hidden]:not([data-menu-open]):not(:focus-within) > .header-right > :not(.header-contact) { translate:0 -300%; }
 @media (max-width:719px) { .site-header .header-contact { --pill-pad:14px; } }
+/* It glides to the form now (header.tsx, 2026-12-02), so while Contact is on screen it steps up and
+   out: the form it points at is already there. */
+.site-header .header-right > .header-contact[data-here] { translate:0 -300%; visibility:hidden; transition:translate var(--dur-roll) var(--ease-elastic),visibility 0s linear var(--dur-roll); }
+html[data-motion="reduced"] .site-header .header-right > .header-contact[data-here] { transition:none; }
 /* The chat's pointer (chat-panel.tsx): the tab bounces and rings for a moment when the chat names it. */
 @keyframes hdr-point { 0%, 100% { translate:0 0; box-shadow:0 0 0 0 var(--berry); } 30% { translate:0 -6px; box-shadow:0 0 0 6px color-mix(in srgb,var(--berry) 45%,transparent); } 60% { translate:0 0; } }
 html:not([data-motion="reduced"]) .site-header .header-contact[data-point] { animation:hdr-point .9s var(--ease-spring) 3; }

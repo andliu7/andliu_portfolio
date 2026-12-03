@@ -9,7 +9,7 @@ import './review.css';
 // are gone and every proposal is simply on. app/layout.tsx puts each proposal's flag class
 // (rvf-<id>, listed in flags.ts) on <html>, review.css holds the layouts gated on those classes,
 // and this component mounts the parts that need script: the day rail, the phone thumb bar, the
-// timeline's spotlight and the resume's landing.
+// resume's landing (the timeline's spotlight moved to use-horizontal-scroll.ts).
 // Still to do, some quiet day: move each proposal's CSS into its section's own file.
 
 export default function Review() {
@@ -22,7 +22,6 @@ export default function Review() {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  useSpotlight(on);
   useLanding(on);
   return on ? <><DayRail /><ThumbBar /></> : null;
 }
@@ -262,20 +261,10 @@ function DayRail() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 04 One job in the light. An IntersectionObserver whose root is shrunk to the middle eighth of
-// the screen marks the stop that is under it. The browser does the geometry; no scroll handler.
+// 04 One job in the light: moved 2026-12-02 into components/site/use-horizontal-scroll.ts, which
+// marks the stop in the middle of the screen with .hs-lit. This file looked the stops up once on
+// mount, so a re-rendered Experience left it watching old nodes and every card stayed dimmed.
 // ---------------------------------------------------------------------------------------------
-function useSpotlight(on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    const items = Array.from(document.querySelectorAll<HTMLElement>('.experience .xp-item:not(.xp-end)'));
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(e => e.target.classList.toggle('rv-lit', e.isIntersecting));
-    }, { rootMargin: '0px -44% 0px -44%' });
-    items.forEach(el => io.observe(el));
-    return () => { io.disconnect(); items.forEach(el => el.classList.remove('rv-lit')); };
-  }, [on]);
-}
 
 // ---------------------------------------------------------------------------------------------
 // 05 The résumé lands. The card waits below its place until its cell is a third on screen.

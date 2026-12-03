@@ -29,8 +29,9 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 // animated flowing maryland flag"), it mounts only near the screen and frees its context when far,
 // and until its first frame the panel's own UMD red shows under the shade.
 
-// The panel hangs a little crooked from its pin, like the role cards (experience.tsx TILTS).
-const TILT = { '--hang': '-1deg' } as CSSProperties;
+// The panel hangs a little crooked from its peg, like the role cards (experience.tsx TILTS), right
+// side down since the clothesline (2026-12-02), so its corner stays under the line.
+const TILT = { '--hang': '0.8deg' } as CSSProperties;
 
 // The pills pop in one after another on the site's spring when the stop comes on screen (motion's
 // whileInView, an IntersectionObserver underneath).

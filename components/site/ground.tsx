@@ -46,12 +46,17 @@ const shown = (sel: string) => !!document.querySelector<HTMLElement>(sel)?.getCl
 // timeline's last line on the sky (its skip hint, 30px above the section's foot when the pin ends;
 // the frame is sticky, so it is not measured live) and contact's eyebrow (measured).
 // Over the timeline's last screen the rose only deepens to mauve, so the drop at the seam is short.
-/** Contact's empty sky: from the section's top down to its first line, in px (300 if unmeasured). */
-function skyGap() {
-  const section = document.querySelector<HTMLElement>('#contact');
-  const first = section?.querySelector<HTMLElement>('.eyebrow');
-  if (!section || !first) return 300;
-  return Math.max(40, first.getBoundingClientRect().top - section.getBoundingClientRect().top);
+// The sunset's start, from the timeline's foot: the top of its skip hint (the hint sits on the bar,
+// 14px up, and is about 44px tall; the frame is sticky, so this is fixed, not measured), or 200px
+// higher where there is no hint (phones).
+const duskTop = () => (shown('#experience .xp-esc') ? -44 : -200);
+/** A point t of the way (0 to 1) from the sunset's start down to 6px above contact's eyebrow, in px from the eyebrow. */
+function dusk(t: number) {
+  const foot = document.querySelector<HTMLElement>('#experience');
+  const eyebrow = document.querySelector<HTMLElement>('#contact .eyebrow');
+  if (!foot || !eyebrow) return -120 * (1 - t);
+  const from = foot.getBoundingClientRect().bottom + duskTop() - eyebrow.getBoundingClientRect().top;
+  return from + (-6 - from) * t;
 }
 const SKY = '#87ceeb'; // Cloudscape's own sky (components/ui/cloudscape.tsx), under the hero's fade
 const STOPS: Stop[] = [
@@ -66,31 +71,21 @@ const STOPS: Stop[] = [
   { at: '#work/', dy: -200, colour: '#ffc98a' }, // and warms
   { at: '#experience', dy: 0, colour: '#f6b892' }, // dusk, rose
   { at: '#experience/', dy: 240, vh: -1, colour: '#e8a08c' }, // below the pinned heading's lowest seat
-  // mauve, under the timeline's skip hint at the end of its pin (berry-deep 5.18); with no hint
-  // (phones), the blend starts 200px higher and runs longer
-  { at: '#experience/', dy: () => (shown('#experience .xp-esc') ? -24 : -200), colour: '#c98a95' },
-  // Dusk into twilight, slower (Andrew 2026-11-11: "make the pink to purple gradient transition more
-  // smoothly"; and 2026-11-03: "smoother to compare notes"). The whole drop used to finish by
-  // contact's eyebrow, in the 300px of empty sky above it. The eyebrow is paper now, not berry-soft
-  // (contact.css), so it reads on a lighter violet (paper on #6f5c9b 5.4:1) and the blend can run
-  // on behind the big headline (paper and apricot, large type, 4.2:1 or more) and only reach
-  // twilight by the invitation's small type. About twice the distance for the same change.
-  // A sunset, in small steps (Andrew 2026-11-11, later: "smoothly, in small increments that
-  // wouldn't really be noticed ... it's like a sun setting"). Rose goes to violet through three
-  // in-between colours spaced evenly down contact's empty sky (skyGap: the distance from the
-  // section's top to its first line), each about the same small step darker and bluer than the
-  // last, so no one stretch does the changing. contact.css gives that sky more room for it.
-  // Moved higher (Andrew 2026-11-11, later still: "move it higher, so that the light text is not in
-  // the orange"): the same steps now finish 70% of the way down the empty sky, so the sky is already
-  // violet above contact's first line and twilight by the time the light type starts.
-  // Shorter sky (Andrew 2026-11-12: the gradient "should not imply that much empty space"): the
-  // same small steps, but only rose to violet happens in the empty sky. It is violet by the first
-  // line (paper on #6f5c9b 5.4:1, so no light type on orange) and goes on to twilight behind the
-  // big headline, reaching it before the invitation's small type.
-  { at: '#contact', dy: () => skyGap() * 0.05, colour: '#ba849a' },
-  { at: '#contact', dy: () => skyGap() * 0.38, colour: '#a37a9d' },
-  { at: '#contact', dy: () => skyGap() * 0.68, colour: '#8a6c9e' },
-  { at: '#contact .eyebrow|#contact', dy: -14, colour: '#6f5c9b' },
+  // mauve, level with the top of the timeline's skip hint at the end of its pin (berry-deep 5.18);
+  // with no hint (phones), the blend starts 200px higher and runs longer
+  { at: '#experience/', dy: () => duskTop(), colour: '#c98a95' },
+  // Dusk into twilight, the sunset in small steps again (2026-12-02, Andrew: "the gradient is lost
+  // again. I want to keep the same gradient spread"). Earlier that day the stops hung from contact's
+  // eyebrow and the rose-to-violet turn was squeezed into the last 46px above it. Now, as on
+  // 2026-11-11 and 11-19, rose goes to violet through three in-between colours spaced evenly over
+  // the whole sky between the timeline's hint and contact's eyebrow (one seam, globals.css --seam,
+  // plus the hint), each about the same small step darker and bluer than the last. The hint still
+  // has berry-deep 4.7:1 or better (#ba849a at the bar), the eyebrow is already on violet (paper on
+  // #6f5c9b 5.0:1), and the blend runs on to twilight behind the big headline.
+  { at: '#contact .eyebrow|#contact', dy: () => dusk(0.25), colour: '#ba849a' },
+  { at: '#contact .eyebrow|#contact', dy: () => dusk(0.5), colour: '#a37a9d' },
+  { at: '#contact .eyebrow|#contact', dy: () => dusk(0.75), colour: '#8a6c9e' },
+  { at: '#contact .eyebrow|#contact', dy: -6, colour: '#6f5c9b' }, // violet by the eyebrow's top
   { at: '#contact .eyebrow|#contact', dy: 110, colour: '#5d5199' },
   { at: '#contact .eyebrow|#contact', dy: 240, colour: '#4d4a94' }, // twilight (paper 7.4:1)
   { at: '#contact/', dy: -500, colour: 'var(--berry)' },

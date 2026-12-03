@@ -1283,6 +1283,8 @@ const SKY_FRAG = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
   }
   float fbm(vec2 p) { return 0.5 * vnoise(p) + 0.3 * vnoise(p * 2.1 + 5.2) + 0.2 * vnoise(p * 4.3 - 2.7); }
+  // One sea: 1 at its centre, fading to 0 at its edge.
+  float sea(vec2 p, vec2 c, float rad) { return 1.0 - smoothstep(rad * 0.45, rad, length(p - c)); }
   void main() {
     vec3 dir = normalize(vWorld - cameraPosition);
     float up = max(dir.y, 0.0);
@@ -1292,27 +1294,31 @@ const SKY_FRAG = /* glsl */ `
     float haze = exp(-up / 0.004) * 0.35 + exp(-up / 0.018) * 0.4 + exp(-up / 0.06) * 0.25;
     haze *= 1.0 - smoothstep(0.06, 0.2, up);
     float m = max(dot(dir, uMoonDir), 0.0);
-    // The moon (Andrew 2026-11-16: "more realistic in the background"): a lit sphere about 2.4
-    // degrees across, not a flat dot. Its face in disc units (q, -1 to 1): grey seas from a
-    // low-frequency noise, pocked highlands from a finer one, a few bright crater rays, limb
-    // darkening toward the edge, and a waning gibbous terminator, soft, with a trace of earthshine.
+    // The moon: a flat bright disc about 2.4 degrees across, far off in the sky, with the real
+    // moon's seas on it as very faint grey marks (Andrew 2026-11-23: the lit sphere of 2026-11-16,
+    // with its dark side and limb shading, read as a ball pulled forward; "it should stay where it
+    // is and just have very faint marks where a moon really would"). The seas sit about where they
+    // do on a full moon seen from the north: Procellarum and Imbrium on the left, Serenitatis and
+    // Tranquillitatis right of centre, Crisium a small oval near the right edge, Nubium low on the
+    // left. Each darkens the disc by a tenth at most, with a little noise so no edge is a circle.
     vec3 mr = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)));
     vec3 mu = cross(mr, uMoonDir);
     vec2 q = vec2(dot(dir, mr), dot(dir, mu)) / 0.021;
     float r = length(q);
-    float disc = 1.0 - smoothstep(0.97, 1.0, r);
-    float halo = pow(m, 9000.0) * 0.5 + pow(m, 600.0) * 0.1 + pow(m, 60.0) * 0.03;
+    float disc = 1.0 - smoothstep(0.95, 1.0, r);
+    float halo = pow(m, 5000.0) * 0.45 + pow(m, 400.0) * 0.08;
     vec3 col0 = vec3(0.0);
     if (disc > 0.0) {
-      vec3 n = vec3(q, sqrt(max(1.0 - r * r, 0.0)));
-      float seas = smoothstep(0.48, 0.62, fbm(q * 1.6 + vec2(3.1, 1.7)));
-      float pits = fbm(q * 7.0 + 11.0);
-      float rays = smoothstep(0.86, 0.95, fbm(q * 13.0 - 4.0));
-      float albedo = 0.92 - 0.3 * seas - 0.12 * (pits - 0.5) + 0.12 * rays;
-      float limb = 0.55 + 0.45 * pow(n.z, 0.45);
-      vec3 sun = normalize(vec3(-0.62, 0.18, 0.76));
-      float lit = smoothstep(-0.06, 0.18, dot(n, sun));
-      col0 = uMoonCol * albedo * limb * (lit + 0.035 * (1.0 - lit));
+      vec2 w = q + (vec2(fbm(q * 3.0 + 7.0), fbm(q * 3.0 - 3.0)) - 0.5) * 0.22;
+      float seas = sea(w, vec2(-0.55, 0.10), 0.40);
+      seas = max(seas, sea(w, vec2(-0.25, 0.48), 0.30));
+      seas = max(seas, sea(w, vec2(0.22, 0.42), 0.20));
+      seas = max(seas, sea(w, vec2(0.42, 0.14), 0.24));
+      seas = max(seas, sea(w, vec2(0.72, 0.30), 0.11));
+      seas = max(seas, sea(w, vec2(0.62, -0.12), 0.16));
+      seas = max(seas, sea(w, vec2(-0.22, -0.42), 0.24));
+      seas = max(seas, sea(w, vec2(-0.55, -0.38), 0.12));
+      col0 = uMoonCol * (1.0 - 0.1 * seas);
     }
     float a = clamp(haze + disc + halo, 0.0, 1.0);
     vec3 col = (horizon(dir) * haze * (1.0 - disc) + col0 * disc + uMoonCol * halo * (1.0 - disc)) / max(a, 1e-3);

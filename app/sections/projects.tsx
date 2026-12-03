@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import { CommitSkyline } from '@/components/site/work/commit-skyline';
 import { FlipHeading } from '@/components/site/flip-heading';
-import { APPROVALS, IMAGES, MICROCOPY, PHONES, PROJECTS, WORK_CARD, WORK_HEAD, WORK_STATS, sectionAttrs, type ImageKey } from '@/lib/site';
+import { APPROVALS, IMAGES, MICROCOPY, PHONES, PROJECTS, WORK_CARD, WORK_HEAD, WORK_SKIM, WORK_STATS, sectionAttrs, type ImageKey } from '@/lib/site';
 import impact from '@/lib/impact.json';
 import { ProjectFan, type FanItem } from '@/components/ui/project-fan';
 import { CheckSticker, PROJECT_ART } from '@/components/site/work/art';
@@ -275,6 +275,38 @@ function Caption({ project }: { project: Project }) {
   );
 }
 
+/** The skim list (2026-12-02, Andrew: "Add a one-line skim list of my projects"): every fan
+ * project on one line, readable without touching the fan. The name links to the project's card
+ * (#work-<id>, which project-fan.tsx turns into "bring that card round", as the cut text index
+ * did); the arrow at the end is its live page, or its source where there is none, as the
+ * caption's pills are. The number is read from lib/impact.json like the captions' numbers; a
+ * project with no measured series simply has none. This brings back a text index of the
+ * projects, which 2026-11-03 cut for repeating the cards' titles: Andrew asked for it by name,
+ * and unlike that index each line now says what the project does and one number. */
+function Skim() {
+  return (
+    <ol className="wk-skim" aria-label={WORK_SKIM.label}>
+      {FAN.map(project => {
+        const row = WORK_SKIM.rows[project.id];
+        if (!row) return null;
+        const stat = row.stat ? resolve([row.stat])[0] : undefined;
+        const link = project.links.find(l => l.kind === 'live') ?? project.links[0];
+        return (
+          <li key={project.id} className="wk-skim-row">
+            <span className="wk-skim-num" data-fill={FILL[project.id]} aria-hidden="true">{project.num}</span>
+            <a className="wk-skim-name" href={`#work-${project.id}`}>{project.title}</a>
+            <span className="wk-skim-what">{row.what}</span>
+            <span className="wk-skim-stat">{stat && <><b>{fmt(stat.n)}</b> {stat.label}</>}</span>
+            {link
+              ? <a className="wk-skim-link" href={link.href} target="_blank" rel="noreferrer">{link.kind === 'live' ? MICROCOPY.seeLive : MICROCOPY.source}<ArrowUpRight size={15} aria-hidden="true" /></a>
+              : <span className="wk-skim-link" aria-hidden="true" />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 // The carousel has no hover bubble and its centre card does not open a link (Andrew 2026-10-21:
 // "Get rid of the hover icon thing during the carousel ... keep it the way it was"); the caption
 // under the fan carries the project's links.
@@ -293,25 +325,23 @@ export default function Projects() {
         {/* A visible title again (Andrew 2026-11-19: "selected work should have a title"; it was
             removed 2026-10-06 and kept only for screen readers). */}
         <FlipHeading id="work-title" text={WORK_HEAD.label} fit={false} className="display wk-title" />
-        {/* The one measured number that belongs to no single project (it was Impact's last panel). */}
-        {ALL_TOTAL > 0 && (
-          <p className="wk-all" data-reveal>
-            <span><b>{fmt(ALL_TOTAL)}</b> {WORK_HEAD.allRepos.commits(ALL_SINCE)}.</span>
-            {ALL_STREAK !== null && <> <span><b>{ALL_STREAK}</b> {WORK_HEAD.allRepos.streak}.</span></>}
-          </p>
-        )}
-        {/* The commits-per-day strip, a small card centred under the title and its two numbers
-            (Andrew 2026-11-19: centred; it sat in the head's top right corner), with a button that
-            opens it larger. */}
+        {/* The commits-per-day strip, a wide card centred under the title (Andrew 2026-11-23), with
+            the two numbers that belong to no single project inside it, one each side of the strip,
+            and a button that opens it larger. */}
         {ALL_DAYS.length > 0 && (
           <CommitSkyline
             points={ALL_DAYS.map(d => ({ x: String(d.x), y: d.y }))}
             unit={WORK_HEAD.skyline.unit}
             title={WORK_HEAD.skyline.title}
             caption={WORK_HEAD.skyline.caption}
+            lead={ALL_TOTAL > 0 && <p className="wk-all"><b>{fmt(ALL_TOTAL)}</b> <span>{WORK_HEAD.allRepos.commits(ALL_SINCE)}</span></p>}
+            tail={ALL_STREAK !== null && <p className="wk-all"><b>{ALL_STREAK}</b> <span>{WORK_HEAD.allRepos.streak}</span></p>}
           />
         )}
       </div>
+
+      {/* The skim list, under the head and over the fan */}
+      <Skim />
 
       <ProjectFan items={FAN_ITEMS} name={WORK_HEAD.fan} prevLabel={WORK_HEAD.prev} nextLabel={WORK_HEAD.next} />
     </section>

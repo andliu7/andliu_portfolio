@@ -5,35 +5,41 @@
    The popup is portalled to <body>, so its selectors cannot start at .work or .skc.
    Text: ink on --card 17.06:1, --ink-2 on --card 10.40:1, --paper on --berry-deep for the button. */
 
-/* ---------- the card ---------- */
-/* Smaller (Andrew 2026-11-11), and its foot tucks under the tops of the fan's cards: the negative
-   margin pulls the fan up over it, and projects.css puts the head under the fan's layer. Open sits
-   in the top right corner, so no card covers it. */
-.skc { position:relative; justify-self:end; display:grid; gap:8px; width:330px; max-width:100%; cursor:pointer; margin:0 0 clamp(-64px, -4.5cqi, -36px); padding:14px 16px 14px; }
+/* ---------- the card ----------
+   Wide, three columns (Andrew 2026-11-23): the commit total on the left, the strip in the middle
+   under its centred title, the longest streak and Open on the right. A press anywhere opens the
+   popup. The readout is one line that cuts off instead of pushing, so only the bars move under the
+   pointer (Andrew 2026-11-11: "it still shrinks oddly every time I hover"). */
+.skc { position:relative; justify-self:center; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px) minmax(0,1fr); align-items:center; gap:14px clamp(20px,3cqi,44px);
+  width:min(100%, 940px); cursor:pointer; margin:0; padding:18px clamp(18px,2.6cqi,32px); text-align:center; }
+.skc-mid { min-inline-size:0; }
 .skc .skyline { gap:6px; }
-.skc .skyline-head { display:grid; gap:2px; padding-inline-end:84px; }
-/* A fixed width and a one-line readout that cuts off instead of pushing: the card sat in a column
-   sized by its content, so each new readout under the pointer resized the whole card and its
-   canvas (Andrew 2026-11-11: "it still shrinks oddly every time I hover"). Now only the bars move. */
-.skc .skyline-read { margin:0; font-size:12px; line-height:18px; min-inline-size:0; overflow:hidden; text-overflow:ellipsis; }
-.skc .skyline-head { min-block-size:40px; }
+.skc .skyline-head { display:grid; justify-items:center; gap:2px; min-block-size:40px; }
+.skc .skyline-read { margin:0; max-inline-size:100%; font-size:12px; line-height:18px; min-inline-size:0; overflow:hidden; text-overflow:ellipsis; }
 .skc .skyline-canvas { cursor:pointer; }
 .skc .skyline-stage { height:100px; }
-.skc .skc-ph { height:164px; border-radius:8px; background:color-mix(in srgb, var(--line) 35%, transparent); } /* 20 head + 10 gap + 120 stage */
+.skc .skc-ph { height:146px; border-radius:8px; background:color-mix(in srgb, var(--line) 35%, transparent); } /* 40 head + 6 gap + 100 stage */
+/* The two numbers: a big figure over its line of words. */
+.skc-side { display:grid; justify-items:center; gap:12px; min-inline-size:0; }
+.skc .wk-all { display:grid; gap:6px; margin:0; max-inline-size:22ch; font:500 15px/1.4 var(--body); color:var(--ink-2); text-align:center; text-wrap:balance; }
+.skc .wk-all b { font:700 clamp(40px,4.6cqi,60px)/.9 var(--display); letter-spacing:-.04em; font-variant-numeric:tabular-nums; font-variant-ligatures:none; color:var(--ink); }
 :is(.skc, .skc-dialog) .impact-tip { display:flex; gap:8px; padding:5px 9px; border-radius:8px; background:var(--ink); color:var(--paper); font:500 12px/1.4 var(--display); font-variant-numeric:tabular-nums; box-shadow:0 3px 0 var(--ledge); }
 :is(.skc, .skc-dialog) .impact-tip-x { color:var(--berry-soft); }
-/* The Open pill: 32px tall to suit the card, with a 44px target through ::after. */
+/* The Open pill: 30px tall to suit the card, with a 44px target through ::after. */
 .skc-open {
-  position:absolute; inset-block-start:12px; inset-inline-end:14px; display:inline-flex; align-items:center; gap:6px; min-block-size:30px; padding:0 10px;
+  position:relative; display:inline-flex; align-items:center; gap:6px; min-block-size:30px; padding:0 10px;
   border:1.5px solid var(--ink); border-radius:var(--r-pill); background:var(--berry-deep); color:var(--paper); box-shadow:0 3px 0 var(--ink);
   font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; cursor:pointer;
   transition:translate var(--dur-press) var(--ease-ui), box-shadow var(--dur-press) var(--ease-ui);
 }
-.skc-open::after { content:""; position:absolute; inset:-6px -4px; }
+.skc-open::after { content:""; position:absolute; inset:-7px -4px; }
 .skc-open:active { translate:0 2px; box-shadow:0 1px 0 var(--ink); }
 .skc-open:focus-visible { outline:3px solid var(--ring, var(--berry)); outline-offset:3px; }
-/* Phones: the card stacks at column width. */
-@container (max-width: 699px) { .skc { justify-self:stretch; width:100%; margin-block-end:0; } }
+/* Narrow: the strip first at full width, then the two numbers side by side under it. */
+@container (max-width: 759px) {
+  .skc { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .skc-mid { grid-column:1 / -1; grid-row:1; }
+}
 
 /* ---------- the popup ----------
    Unlayered rules, so they win over the Tailwind utilities in components/ui/dialog.tsx (as

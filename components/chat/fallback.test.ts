@@ -13,10 +13,10 @@ const site = await import(new URL('../../lib/site.ts', import.meta.url).href) as
 const intent = (question: string) => route(question, site.CHAT_FALLBACK).intent;
 
 void test('the four chips', () => {
-  const [blueberry, built, dental, reach] = site.CHAT_SUGGESTIONS;
+  const [blueberry, built, experience, reach] = site.CHAT_SUGGESTIONS;
   assert.equal(intent(blueberry), 'blueberry');
   assert.equal(intent(built), 'projects');
-  assert.equal(intent(dental), 'dental');
+  assert.equal(intent(experience), 'experience');
   assert.equal(intent(reach), 'contact');
 });
 

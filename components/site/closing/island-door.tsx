@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Play } from 'lucide-react';
 import { ISLAND } from '@/lib/site';
 import { getLenis } from '@/app/smooth';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { useReducedMotion } from '../use-reduced-motion';
 
-// The island (the 3D stage, or the poster) as a door (Andrew 2026-10-06), in the island finale (app/sections/island.tsx):
+// The island (the reel, IslandReel below) as a door (Andrew 2026-10-06), in the island finale (app/sections/island.tsx):
 // clicking it asks before leaving the page. It is a real link to the game (ISLAND.src), so without
 // JavaScript it simply goes there; with JavaScript the click opens a confirm popup instead. The popup
 // is components/ui/alert-dialog.tsx (Base UI): it traps focus inside, closes on Esc, and hands focus
@@ -13,7 +14,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/
 // Pattern: a controlled dialog. `open` lives here in state; the dialog reports Esc through
 // onOpenChange and the "stay" button sets it false, so this component stays the one source of truth.
 // Pattern: children as a slot. The caller passes the stage in as children, so this stays a door;
-// `label` names the link when the children are pictures with no text (the 3D island).
+// `label` names the link when the children are pictures with no text (the island reel).
 
 export function IslandDoor({ children, label }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
@@ -28,7 +29,7 @@ export function IslandDoor({ children, label }: { children: ReactNode; label?: s
 
   return (
     <>
-      <a className="il-door" href={ISLAND.src} aria-label={label} onClick={event => { event.preventDefault(); if (!event.currentTarget.closest('section')?.hasAttribute('data-dragged')) setOpen(true); }} draggable={false}>
+      <a className="il-door" href={ISLAND.src} aria-label={label} onClick={event => { event.preventDefault(); setOpen(true); }} draggable={false}>
         {children}
       </a>
       <AlertDialog open={open} onOpenChange={setOpen}>
@@ -43,5 +44,58 @@ export function IslandDoor({ children, label }: { children: ReactNode; label?: s
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+// The island reel (Andrew 2026-12-02): a short loop filmed from the real game by
+// scripts/capture-island.mjs, in place of the live 3D island, which looked unlike the game (glowing
+// water and trees, clunky trees) and took seconds to build. A video costs a download and nothing else.
+// preload="none" and no src until the section is within a screen of view, so the page never pays for
+// it up front; it plays only while on screen. With motion reduced it never plays and never downloads:
+// no <source> is written, so the poster (a still from the arrival shot) stands alone. The phone cut is
+// picked by the <source> media queries.
+// The caption under it names the shot playing (ISLAND.chapters), read off currentTime.
+export function IslandReel() {
+  const ref = useRef<HTMLVideoElement>(null);
+  const reduced = useReducedMotion();
+  const [near, setNear] = useState(false);
+  const [chapter, setChapter] = useState(0);
+  const { reel, chapters } = ISLAND;
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const loader = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); loader.disconnect(); } }, { rootMargin: '100% 0px' });
+    loader.observe(video);
+    return () => loader.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !near || reduced) return; // reduced: the poster is all they see, so fetch nothing
+    video.load(); // the <source> children only now exist
+    const player = new IntersectionObserver(([e]) => { if (e.isIntersecting) video.play().catch(() => {}); else video.pause(); }); // a refused autoplay leaves the poster
+    player.observe(video);
+    return () => { player.disconnect(); video.pause(); };
+  }, [near, reduced]);
+
+  const onTime = () => {
+    const t = ref.current?.currentTime ?? 0;
+    let i = 0; chapters.forEach((c, k) => { if (t >= c.at) i = k; });
+    if (i !== chapter) setChapter(i);
+  };
+
+  return (
+    <figure className="il-reel">
+      <video ref={ref} className="il-video" poster={reel.poster} muted loop playsInline preload="none" aria-hidden="true" onTimeUpdate={onTime} disablePictureInPicture>
+        {near && !reduced && <>
+          <source src={reel.webmSm} type="video/webm" media="(max-width: 860px)" />
+          <source src={reel.mp4Sm} type="video/mp4" media="(max-width: 860px)" />
+          <source src={reel.webm} type="video/webm" />
+          <source src={reel.mp4} type="video/mp4" />
+        </>}
+      </video>
+      <figcaption className="il-chapter" aria-hidden="true">{chapters[reduced ? 0 : chapter].label}</figcaption>
+    </figure>
   );
 }

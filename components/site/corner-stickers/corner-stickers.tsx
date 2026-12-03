@@ -8,7 +8,7 @@ import './corner-stickers.css';
 // tilt, a slow bob. Pure decoration: the layer is aria-hidden, takes no pointer, and each sticker
 // sits in a margin the section leaves empty (positions per section in corner-stickers.css).
 // Phones get fewer and smaller (the third sticker, .cs-wide, hides under 700px).
-// Envelope and Plane are exported for Contact, where they are clickable toys (app/sections/contact.client.tsx).
+// Envelope and Plane were Contact's clickable toys until 2026-11-23; nothing imports them now.
 //
 // Usage: <CornerStickers set="impact" /> as the first child of a positioned box (a section, or the
 // sticky frame of a pinned one). A server component: plain markup, the motion is CSS.

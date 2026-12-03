@@ -1,11 +1,14 @@
 /* The island finale (app/sections/island.tsx). Every selector starts at .island, except the
-   confirm popup, which is portalled to <body>. Prefix il-: the text, the stage
-   (components/site/island3d/island-stage.tsx) and the door (components/site/closing/island-door.tsx).
+   confirm popup, which is portalled to <body>. Prefix il-: the text, the reel and the door (both in
+   components/site/closing/island-door.tsx).
    No panel: the words sit straight on the shared night sky, so the section paints no ground. */
-section.island { position:relative; isolation:isolate; color:var(--on); overflow-x:clip; } /* the containing block and stacking context of the sea's canvas */
-.island { display:grid; align-items:center; min-height:100svh; padding:calc(var(--header-h, 64px) + 16px) var(--gutter) clamp(48px,6vw,96px); }
-.island { cursor:grab; touch-action:pan-y; } /* drag to turn round the island (island-scene.tsx Framing) */
-.island[data-dragging] { cursor:grabbing; user-select:none; }
+section.island { position:relative; isolation:isolate; color:var(--on); overflow-x:clip; }
+/* The seam (globals.css --seam, 2026-12-02, Andrew: "stay consistent across each 'page'"): the
+   résumé ends 20 to 24px under its card, so the eyebrow is a seam under the card, and the island's
+   last line is a seam above the footer's edge. It was a centred full screen (min-height:100svh,
+   calc(var(--header-h) + 16px) on top, clamp(48px,6vw,96px) below), which left 190 to 270px of sky
+   on each side. */
+.island { display:grid; align-items:center; padding:calc(var(--seam) - 20px) var(--gutter) var(--seam); }
 
 /* Desktop: the words and the button on the left, the island on the right, larger.
    Phone: the words, the island, then the button. */
@@ -13,56 +16,32 @@ section.island { position:relative; isolation:isolate; color:var(--on); overflow
   column-gap:clamp(16px,3vw,48px); row-gap:28px; align-items:center; width:100%; max-width:1440px; margin:0 auto; }
 .island .il-text { grid-area:text; align-self:end; display:flex; flex-direction:column; align-items:flex-start; gap:20px; min-width:0; position:relative; z-index:1; }
 .island .il-title { margin:0; font-size:clamp(52px,6.2vw,104px); line-height:.98; color:var(--on); } /* .98: room for the accents on RÉSUMÉ */
-/* A soft pool of night behind the words (no edge, no box): the close island runs out under them,
-   so its lights and roads dim there and the title keeps clean ground. */
-@media (min-width:861px) {
-  .island .il-text::before { content:''; position:absolute; z-index:-1; inset:-22% -30% -26% -40%; pointer-events:none;
-    background:radial-gradient(closest-side, rgb(10 14 40 / .8), rgb(10 14 40 / .5) 60%, transparent); }
-}
 .island .il-kw { color:var(--kw); } /* apricot on ink, 11.9:1 */
 .island .il-tagline { margin:0; max-inline-size:28ch; font:500 clamp(19px,1.6vw,24px)/1.45 var(--body); color:var(--on); }
-/* The words stand on the sea, where the moon's path can run behind them: a soft night shadow
-   (no box) keeps them clear of the glitter without reading as a panel. */
-.island :is(.il-title, .il-tagline, .eyebrow) { text-shadow:0 2px 18px rgb(8 12 36 / .7), 0 0 2px rgb(8 12 36 / .5); }
-.island .il-go-row { grid-area:go; align-self:start; position:relative; z-index:3; } /* above the landmarks' labels */
+.island .il-go-row { grid-area:go; align-self:start; }
 .island .il-island { grid-area:island; min-width:0; }
 
-/* The stage: a box beside the words, the door's click target, where the scene puts the island. The
-   canvas itself (.il-gl) is not positioned by the box: it covers the whole section, so the sea runs
-   edge to edge with its horizon behind the words. It takes no clicks (the box under it does), and
-   its foot fades out so the sea melts into the ground before the footer. Above the horizon the
-   canvas is transparent, so the page's sky and stars show through. It waits invisible until its
-   first frame is drawn (data-ready), then fades in, so the sea arrives instead of popping. */
-.island .il-door { display:block; border-radius:32px; }
+/* The reel (Andrew 2026-12-02): the game filmed, in a rounded 16:9 window beside the words. The
+   door (the link round it) is the click target. A thin paper rim and a night ledge under it, so the
+   bright daytime island reads as a picture set on the night sky, not a hole in it. The caption sits
+   on the frame's foot, a paper pill naming the shot that is playing. */
+.island .il-door { display:block; border-radius:28px; }
 .island .il-door:focus-visible { outline:3px solid var(--ring,var(--apricot)); outline-offset:4px; }
-.island .il-stage { width:100%; aspect-ratio:5 / 4; }
-.island .il-gl { position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:0; transition:opacity .9s var(--ease-out, ease-out);
-  -webkit-mask-image:linear-gradient(to bottom, #000 84%, rgb(0 0 0 / .6) 94%, transparent); mask-image:linear-gradient(to bottom, #000 84%, rgb(0 0 0 / .6) 94%, transparent); } /* scene r4: the land runs nearly to the foot, only the last strip melts into the footer */
-.island .il-stage[data-ready] .il-gl { opacity:1; }
-html[data-motion="reduced"] .island .il-gl { transition:none; }
-
-/* The landmarks' name buttons (island-stage.tsx): a layer over the whole section, like the canvas,
-   that takes no clicks itself; each button sits on its building (the scene writes its transform
-   and size every frame) and shows a level paper label with the name on hover, focus or a click.
-   The labels never take the pointer, and "Go to the game?" sits above them. */
-.island .il-marks { position:absolute; inset:0; z-index:2; pointer-events:none; }
-.island .il-mark { position:absolute; left:0; top:0; width:0; height:0; padding:0; border:0; border-radius:16px; background:transparent; cursor:pointer;
-  pointer-events:auto; -webkit-tap-highlight-color:transparent; }
-.island .il-mark:focus-visible { outline:3px solid var(--apricot); outline-offset:2px; }
-.island .il-mark-label { position:absolute; left:50%; bottom:100%; translate:-50% -4px; white-space:nowrap; padding:7px 12px 6px; border:1.5px solid var(--ink); border-radius:999px;
-  background:var(--paper); color:var(--ink); font:700 14px/1 var(--body); box-shadow:0 3px 0 var(--ink); pointer-events:none; opacity:0; scale:.92; transform-origin:50% 100%;
-  transition:opacity .16s ease-out, scale .2s var(--ease-elastic, ease-out); }
-.island .il-mark:is(:hover, :focus-visible, [data-on]) .il-mark-label { opacity:1; scale:1; }
-.island .il-mark:is(:hover, :focus-visible, [data-on]) { z-index:1; }
-html[data-motion="reduced"] .island .il-mark-label { transition:none; }
-
-/* No WebGL: the game's poster, cropped round with a sand rim, so it still reads as a round island. */
-.island .il-poster { display:block; position:relative; top:7%; margin:0 auto; width:auto; height:86%; aspect-ratio:1; object-fit:cover; border-radius:50%;
-  border:10px solid #f1d6a0; box-shadow:0 0 0 6px #3aa9b4, 0 24px 0 -4px #1d2654; }
+.island .il-reel { position:relative; margin:0; border-radius:28px; overflow:hidden; aspect-ratio:16 / 9; background:#1d2654;
+  box-shadow:0 0 0 2px rgb(255 250 240 / .16), 0 10px 0 -2px #1d2654, 0 34px 60px -24px rgb(0 0 0 / .65); }
+.island .il-video { display:block; width:100%; height:100%; object-fit:cover; }
+.island .il-chapter { position:absolute; left:16px; bottom:16px; padding:7px 12px 6px; border:1.5px solid var(--ink); border-radius:999px;
+  background:var(--paper); color:var(--ink); font:700 14px/1 var(--body); box-shadow:0 3px 0 var(--ink); pointer-events:none; }
+@media (hover:hover) and (pointer:fine) {
+  .island .il-door .il-reel { transition:translate .25s var(--ease-out, ease-out); }
+  .island .il-door:hover .il-reel { translate:0 -3px; }
+}
+html[data-motion="reduced"] .island .il-door .il-reel { transition:none; }
 
 @media (max-width:860px) {
   .island .il-wrap { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto; grid-template-areas:"text" "island" "go"; row-gap:8px; }
-  .island .il-stage { aspect-ratio:1 / .86; }
+  .island .il-reel { border-radius:22px; }
+  .island .il-chapter { left:10px; bottom:10px; font-size:13px; }
   .island .il-go-row { justify-self:start; margin-top:20px; }
 }
 
@@ -79,14 +58,3 @@ html[data-motion="reduced"] .island .il-mark-label { transition:none; }
 @media (hover:hover) and (pointer:fine) { .il-dialog .il-stay:hover { background:color-mix(in srgb,var(--paper) 24%,transparent); color:var(--paper); } }
 .il-dialog .il-go { --pill-pad:22px; }
 html[data-motion="reduced"] :is(.il-dialog, [data-slot="alert-dialog-overlay"]) { animation:none; }
-
-/* ---------- Loading (island-stage.tsx, Andrew 2026-11-19) ----------
-   Until the scene's first frame: a black pill in the middle of the island's place reading
-   "Loading" and three dots that light one at a time. Reduced motion: the dots hold still, lit. */
-.island .il-loading { position:absolute; display:grid; place-items:center; pointer-events:none; }
-.island .il-loading p { display:inline-flex; align-items:baseline; gap:2px; margin:0; padding:12px 20px; border-radius:var(--r-pill); background:#000; color:#fff; box-shadow:0 4px 18px rgb(0 0 0 / .35); font:600 14px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; }
-.island .il-loading i { display:inline-block; width:5px; height:5px; margin-left:3px; border-radius:50%; background:currentColor; opacity:.2; animation:il-dot 1.2s steps(1) infinite; }
-.island .il-loading i:nth-child(2) { animation-delay:.4s; }
-.island .il-loading i:nth-child(3) { animation-delay:.8s; }
-@keyframes il-dot { 0% { opacity:1; } 33.3% { opacity:.2; } }
-html[data-motion="reduced"] .island .il-loading i { animation:none; opacity:1; }

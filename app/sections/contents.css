@@ -9,7 +9,10 @@
   position:relative; /* the corner stickers' box */
   display:block; box-sizing:border-box; overflow-x:clip;
   /* No ground: the one backdrop shows through. */
-  padding:calc(var(--header-h) + 12px + clamp(40px, 7svh, 88px)) var(--gutter) clamp(72px, 10svh, 120px);
+  /* The seam (globals.css --seam, 2026-12-02): the hero's bar hangs 31px over this section's top,
+     so the eyebrow is a seam under the bar. The foot is flush; Blueberry's seam is in phones.css.
+     It was calc(var(--header-h) + 12px + clamp(40px, 7svh, 88px)) on top, clamp(32px, 4svh, 48px) below. */
+  padding:calc(31px + var(--seam)) var(--gutter) 0;
   color:var(--on);
 }
 

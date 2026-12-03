@@ -9,14 +9,13 @@ import { TextBlockAnimation } from '@/components/ui/text-block-animation';
 import { PillFaces } from '@/components/site/pill-faces';
 import CopyEmail from '../copy-email';
 import './contact.css';
-import { ContactToys } from './contact.client';
 
 // The contact page (SITE-PLAN.md 4.9). Rethink 2026-11-03 ("one day, scrolled"): contact is
 // twilight, so nothing here is boxed but the letter. The eyebrow, the crushed headline and the
 // one-tap way to reach him (the invitation, Email me and Copy email, the address, GitHub, LinkedIn
 // and the résumé) stand straight on the berry sky in paper and apricot type. The form is the one
-// card, a tilted sheet of letter paper (.ink-card, components/site/contact-form.tsx) with its own
-// stamp and postmark. It used to be a blue form box inside a big apricot box; Andrew: it did not
+// card (.ink-card, components/site/contact-form.tsx): name and contact side by side, the message,
+// Send (2026-11-23; the envelope and paper plane toys left with the letter's extras). It used to be a blue form box inside a big apricot box; Andrew: it did not
 // fit the rest of the site. The sitemap and copyright live in the site footer
 // (components/site/footer.tsx). Each link appears once.
 //
@@ -36,7 +35,6 @@ export function FooterCard({ variant }: { variant: 'home' | 'about' }) {
     <>
     {/* No fill and no data-ground: it takes the section's sky (berry at home, ink on About). */}
     <div className="ct-card">
-      {variant === 'home' && <ContactToys />}
       <div className="ct-body">
         <TextBlockAnimation as="span" className="eyebrow">{CONTACT.eyebrow}</TextBlockAnimation>
         <FlipHeading id="contact-title" text={CONTACT.headline} max={170} />
@@ -71,10 +69,9 @@ export function FooterCard({ variant }: { variant: 'home' | 'about' }) {
               )}
             </ul>
           </div>
-          {/* The letter, on the page again and in one column (Andrew 2026-11-19: "include
-              everything in the popup on the actual page. vertically"). The header's Contact me
-              opens the same letter as a popup (contact-form.tsx, mounted in header.tsx). */}
-          <ContactForm inline />
+          {/* The form, the only one on the site (2026-12-02: the popup is gone). The header's
+              Contact me scrolls here (header.tsx). */}
+          <ContactForm />
         </div>
       </div>
       {variant === 'about' && (

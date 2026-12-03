@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { getLenis, scrollToY } from '@/app/smooth';
 import { useReducedMotion } from './use-reduced-motion';
 import { autoplayOn, subscribeAutoplay } from './strip-autoplay';
+import { createSwing, type Swing } from './card-swing';
 
 // Vertical scroll drives a horizontal strip (Experience's timeline, Off the clock's evening).
 //
@@ -56,8 +57,44 @@ import { autoplayOn, subscribeAutoplay } from './strip-autoplay';
 // frame sets touch-action pan-y (experience.css), so the browser keeps the vertical drag and
 // hands the sideways one to the swipe, which turns it into page scroll.
 //
+// Sideways input everywhere (Andrew 2026-12-02: "my friend got there and tried swiping to the
+// right on their laptop and it didn't work ... any motion down or right makes it continue. Or if
+// you grab the bar or drag the cards"). Three ways in, all of them only while the strip holds the
+// screen, and all of them just move the page, so the pin, the bar and hs-in follow as for a wheel:
+//   trackpad  a two-finger sideways wheel (deltaX) scrolls the page by the same amount, right is
+//             on and left is back. Lenis only reads deltaY by default (gestureOrientation
+//             'vertical'), so we take the event first and tell Lenis to skip it; preventDefault
+//             also stops a Mac's two-finger swipe from reading as Back.
+//   drag      a mouse, pen or finger grabs the strip and it follows 1:1; let go and it carries on
+//             with the throw and settles on the nearest card, like the clipped hangers used to.
+//             A drag that moved never clicks the link it started on.
+//   keys      ArrowLeft/ArrowRight step card to card instead of skipping (the bar's slider too).
+// Forward input that starts inside the hold skips the rest of it, so a sideways swipe on the
+// first card moves something at once rather than spending most of a screen of still scroll.
+//
+// Swinging cards (2026-12-02, Andrew: "The scrolling still works, but I can also click and drag
+// each card"). With the `swing` option each item's card hangs from its peg (components/site/
+// card-swing.ts has the physics). A mouse or pen press on a card is one of two gestures, decided
+// once the pointer has moved 8px, the way a phone's scroll view locks to the first direction:
+//   strip  mostly sideways (more than 1.5 times as far across as down): the drag above, as
+//          before, so grabbing a card and throwing it still moves the strip
+//   tug    anything else (down, up, a diagonal): the card swings from its peg with the pointer
+//          and springs back when let go; the strip stays put
+// A tug that is then pulled far sideways (past SWING_HANDOFF) hands over to the strip drag from
+// where the pointer is, and lets the card go with its speed, so a big sideways pull still moves
+// the strip. Why this split: the strip is how you get through the section, so the gesture people
+// already used (drag sideways) keeps doing that, and the swing, which only delights, gets the
+// gestures that did nothing before. Touch never tugs: a finger's vertical drag is the page's own
+// scroll (touch-action pan-y) and its sideways one is the swipe. Instead, on every device, the
+// strip's speed sways all the cards a little (update() below feeds it to the swing), so a
+// swipe, a wheel, the bar or a throw all set them rocking. Under reduced motion nothing pins, so
+// no swing is made at all.
+//
 // Pattern: a custom hook. It returns refs for the caller to attach (ref={runwayRef}); a ref is a
 // box React fills with the real DOM element after render, which the effect then reads.
+
+// How far sideways (px) a tug may pull before it becomes a strip drag instead.
+const SWING_HANDOFF = 140;
 
 const activeStrips = new Set<HTMLElement>();
 function markActive(runway: HTMLElement, active: boolean) {
@@ -69,7 +106,9 @@ function markActive(runway: HTMLElement, active: boolean) {
 // `speed` is how many px the strip slides per px scrolled (1 by default). Above 1 the runway is
 // shorter than the strip's travel, so the strip moves faster (Off the clock uses 1.4).
 // `hold` is the still stretch at the runway's start, in screen heights (0 by default).
-export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onProgress?: (p: number) => void, { speed = 1, hold = 0 }: { speed?: number; hold?: number } = {}) {
+// `swing` names each item's card and the peg it hangs from (selectors inside a data-hs-item);
+// items without both just do not swing.
+export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onProgress?: (p: number) => void, { speed = 1, hold = 0, swing }: { speed?: number; hold?: number; swing?: { card: string; pivot: string } } = {}) {
   const runwayRef = useRef<HTMLElement>(null);
   const trackRef = useRef<T>(null);
   const reduced = useReducedMotion();
@@ -78,6 +117,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
   // Keep the latest callback without restarting the scroll effect on every render.
   const progressRef = useRef(onProgress);
   useEffect(() => { progressRef.current = onProgress; });
+  // The effect's card stepper, for the bar's slider keys (stepCard below).
+  const stepRef = useRef<(dir: 1 | -1) => boolean>(undefined);
 
   useEffect(() => {
     const runway = runwayRef.current;
@@ -95,6 +136,16 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       return () => io.disconnect();
     }
 
+    // The swinging cards, if asked for: each item's card with its peg.
+    const swingCard = swing?.card, swingPivot = swing?.pivot;
+    const sway: Swing | null = swingCard && swingPivot
+      ? createSwing(items.flatMap(item => {
+        const card = item.querySelector<HTMLElement>(swingCard), pivot = item.querySelector<HTMLElement>(swingPivot);
+        return card && pivot ? [{ card, pivot }] : [];
+      }))
+      : null;
+    let lastX = 0, lastT = 0; // the strip's last offset and when, for its speed
+
     let travel = 0; // how far the track slides, px
     let held = 0; // the still stretch at the runway's start, px of scroll: hold screens
     let run = 0; // the runway, px of scroll: held + travel / speed
@@ -103,8 +154,9 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     // layout (getBoundingClientRect, clientWidth, offsetLeft) after another script's style write
     // in the same frame forces a synchronous layout of the whole page, once per read.
     let runwayTop = 0, runwayH = 0, viewH = 0, frameW = 0;
-    let lefts: number[] = [];
+    let lefts: number[] = [], widths: number[] = [], frameX = 0, viewW = 0;
     const shown = items.map(() => false); // last hs-in state per item, so unchanged ones are not touched
+    const lit = items.map(() => false); // last hs-lit state per item, the same way
     let lastP = '';
     let near = false; // the runway is within about one screen of the viewport (IntersectionObserver)
     const update = () => {
@@ -122,12 +174,27 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       lastP = fixed;
       const x = p * travel;
       track.style.transform = `translate3d(${-x}px,0,0)`;
+      // The strip's speed on screen (px/s, rightward positive) sways the cards. A first frame or a
+      // long gap (a jump from far away) has no honest speed, so it only resets the sample.
+      const now = performance.now(), dt = (now - lastT) / 1000;
+      if (sway && lastT && dt > 0 && dt < 0.1) sway.kick(-(x - lastX) / dt, dt);
+      lastX = x; lastT = now;
       runway.style.setProperty('--p', p.toFixed(4));
       // In once the section has arrived and its left edge passes 85% of the frame; out again if it
       // slides back off the right or the section drops back down the screen.
       items.forEach((item, k) => {
         const on = arrived && lefts[k] - x < frameW * 0.85;
         if (on !== shown[k]) { shown[k] = on; item.classList.toggle('hs-in', on); }
+        // hs-lit: the item crossing the middle eighth of the screen, the one "in the light"
+        // (Experience's spotlight, review.css 04). It was an IntersectionObserver in
+        // components/review/review.tsx that looked the items up once when the page mounted; when
+        // the section re-rendered under it (2026-12-02, Andrew: "Along the way is now stuck greyed
+        // out rather than coming in, zooming in, brightening up") it kept watching the old nodes and
+        // no card ever lit again. Here it is worked out from the same geometry as hs-in, by the
+        // effect that owns the items, so it can never watch the wrong ones.
+        const left = frameX + lefts[k] - x;
+        const inLight = arrived && left < viewW * 0.56 && left + widths[k] > viewW * 0.44;
+        if (inLight !== lit[k]) { lit[k] = inLight; item.classList.toggle('hs-lit', inLight); }
       });
       progressRef.current?.(p);
     };
@@ -143,9 +210,14 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       held = travel ? hold * viewH : 0;
       run = held + travel / speed;
       runway.style.setProperty('--run', `${run}px`);
+      // The frame's own height, for a frame shorter than the screen (experience.css centres it).
+      runway.style.setProperty('--frame-h', `${frame.offsetHeight}px`);
       const box = runway.getBoundingClientRect();
       runwayTop = box.top + window.scrollY; runwayH = box.height;
       lefts = items.map(item => item.offsetLeft);
+      widths = items.map(item => item.offsetWidth);
+      frameX = frame.getBoundingClientRect().left;
+      viewW = window.innerWidth;
       lastP = ''; // geometry changed: the next update must write even if p did not
       schedule();
     };
@@ -240,7 +312,9 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       halt();
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || !active || event.repeat) return;
+      if (event.defaultPrevented || !active) return;
+      // A held arrow keeps stepping; any other held key skips once.
+      if (event.repeat && event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
       if (event.key === 'Tab' || event.key === 'Shift' || event.key === 'Control' || event.key === 'Alt' || event.key === 'Meta' || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -248,27 +322,161 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       event.preventDefault();
       stopped = true;
       halt();
+      // The sideways arrows walk the cards the way they point (DESIGN-RULES 2). Right on the last
+      // card has nowhere left to walk, so it skips like any other key (the hint says so); left on
+      // the first is simply nothing.
+      if (event.key === 'ArrowLeft') { stepCard(-1); return; }
+      if (event.key === 'ArrowRight' && stepCard(1)) return;
       scrollToY(runway.getBoundingClientRect().bottom + window.scrollY);
     };
-    // A sideways swipe moves the page by the same distance, so the strip follows the finger.
-    let swipe: { x: number; y: number; id: number; on: boolean } | null = null;
-    const onSwipeDown = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch' || !active) return;
-      swipe = { x: event.clientX, y: event.clientY, id: event.pointerId, on: false };
+    // ---- Sideways input: trackpad, drag, arrow keys (see the top of the file) ----
+    // Where the page is headed: Lenis's target while it glides, else where it is.
+    const pageY = () => getLenis()?.targetScroll ?? window.scrollY;
+    // Moving on from inside the hold starts at its end, so the first sideways move shows.
+    const pastHold = (y: number, forward: boolean) => (forward && y < runwayTop + held ? runwayTop + held : y);
+    // A smooth move the way Lenis moves for a wheel tick (its own lerp), so a trackpad swipe feels
+    // like a trackpad scroll; without Lenis the page just steps.
+    const nudge = (y: number) => {
+      const lenis = getLenis();
+      if (lenis) lenis.scrollTo(y, { programmatic: false, lerp: lenis.options.lerp });
+      else window.scrollTo(0, y);
     };
-    const onSwipeMove = (event: PointerEvent) => {
-      if (!swipe || event.pointerId !== swipe.id) return;
-      const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
-      if (!swipe.on) {
-        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
-        swipe.on = true;
+    const glideTo = (y: number, duration = 0.7) => {
+      const lenis = getLenis();
+      if (lenis) lenis.scrollTo(y, { duration, easing: (t: number) => 1 - (1 - t) ** 4 });
+      else window.scrollTo(0, y);
+    };
+    // The card rests, in page px: each item centred in the frame (as onFocus does), then the end.
+    const restYs = () => {
+      const w = frame.clientWidth;
+      const ys = items.map(item => runwayTop + held + Math.min(travel, Math.max(0, item.offsetLeft - (w - item.offsetWidth) / 2)) / speed);
+      return [...new Set([...ys, runwayTop + run].map(Math.round))].sort((a, b) => a - b);
+    };
+    // Says whether it moved, so the arrow key can skip on from the last card. Onward from inside
+    // the hold counts from its end (as the wheel does), or the first press would only scroll still
+    // runway up to the first card's rest and nothing on screen would change.
+    const stepCard = (dir: 1 | -1) => {
+      if (!run) return false;
+      const y = dir > 0 ? pastHold(pageY(), true) : pageY();
+      const rests = restYs();
+      const to = dir > 0 ? rests.find(r => r > y + 4) : [...rests].reverse().find(r => r < y - 4);
+      if (to === undefined) return false;
+      glideTo(to);
+      return true;
+    };
+    stepRef.current = stepCard;
+
+    const onWheel = (event: WheelEvent) => {
+      if (!active || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewH : 1;
+      const dx = event.deltaX * scale;
+      event.preventDefault();
+      // Lenis listens on window and reads this flag first: the sideways tick is ours alone.
+      (event as WheelEvent & { lenisStopPropagation?: boolean }).lenisStopPropagation = true;
+      stopped = true;
+      halt();
+      nudge(pastHold(pageY(), dx > 0) + dx / speed);
+    };
+
+    // The drag. Mouse and pen arm on press and take over past a few px sideways; touch only once
+    // the finger has gone more sideways than down, so a vertical swipe stays the browser's.
+    // card: the swinging card under a mouse or pen press, if any; tug: that press became a tug.
+    let drag: { id: number; x0: number; y0: number; base: number; lo: number; on: boolean; touch: boolean; trail: { t: number; x: number }[]; card: HTMLElement | null; tug: boolean } | null = null;
+    let justDragged = false;
+    const NO_DRAG = 'button, input, textarea, select, label, [role="slider"], [data-hs-nodrag]';
+    const onDragDown = (event: PointerEvent) => {
+      if (!active || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if ((event.target as HTMLElement).closest(NO_DRAG)) return;
+      const touch = event.pointerType === 'touch';
+      const card = sway && !touch && swingCard ? (event.target as HTMLElement).closest<HTMLElement>(swingCard) : null;
+      drag = { id: event.pointerId, x0: event.clientX, y0: event.clientY, base: window.scrollY, lo: 0, on: false, touch, trail: [], card, tug: false };
+    };
+    const onDragMove = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x0, dy = event.clientY - drag.y0;
+      // A tug in progress: the card follows, until a big sideways pull hands it to the strip.
+      if (drag.tug) {
+        if (Math.abs(dx) < SWING_HANDOFF || Math.abs(dx) < Math.abs(dy) * 1.5) { sway?.pull(event.clientX, event.clientY); return; }
+        drag.tug = false;
+        sway?.release();
+      }
+      if (!drag.on && drag.card && sway && Math.hypot(dx, dy) >= 8 && Math.abs(dx) <= Math.abs(dy) * 1.5) {
+        // Not mostly sideways: a tug. The strip stays where it is.
+        if (!sway.grab(drag.card, drag.x0, drag.y0)) { drag.card = null; return; }
+        drag.tug = true;
         stopped = true;
         halt();
+        frame.dataset.dragging = '';
+        window.getSelection()?.removeAllRanges();
+        try { frame.setPointerCapture(drag.id); } catch { /* the pointer is already gone */ }
+        sway.pull(event.clientX, event.clientY);
+        return;
       }
-      swipe.x = event.clientX;
-      setY(window.scrollY - dx * speed);
+      if (!drag.on) {
+        if (Math.abs(dx) < 8 || (drag.touch && Math.abs(dx) < Math.abs(dy))) return;
+        drag.on = true;
+        stopped = true;
+        halt();
+        drag.base = pastHold(pageY(), dx < 0) + dx / speed; // so the strip does not jump by the 8px
+        // The back end of the strip: the first card's rest, or where the page already was if that
+        // is earlier in the hold (pulling back from there should not scroll on through still runway).
+        drag.lo = Math.min(runwayTop + held, pageY());
+        frame.dataset.dragging = '';
+        window.getSelection()?.removeAllRanges();
+        if (!drag.touch) try { frame.setPointerCapture(drag.id); } catch { /* the pointer is already gone */ }
+      }
+      const now = performance.now();
+      drag.trail.push({ t: now, x: event.clientX });
+      while (drag.trail.length > 2 && now - drag.trail[0].t > 100) drag.trail.shift();
+      // Pull left and the strip goes left, which is onward: one px of finger is one px of strip.
+      // Held to the strip's own ends: a sideways drag past them used to scroll the page up or down
+      // out of the section, since the runway is page scroll.
+      setY(Math.min(runwayTop + run, Math.max(drag.lo, drag.base - dx / speed)));
     };
-    const onSwipeEnd = (event: PointerEvent) => { if (swipe && event.pointerId === swipe.id) swipe = null; };
+    const onDragEnd = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const was = drag;
+      drag = null;
+      if (was.tug) {
+        // A tug ends where it is: the card swings home, the strip never moved, and the link the
+        // press started on does not open.
+        sway?.release();
+        delete frame.dataset.dragging;
+        justDragged = true;
+        setTimeout(() => { justDragged = false; }, 0);
+        return;
+      }
+      if (!was.on) return;
+      delete frame.dataset.dragging;
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 0); // the click, if any, fires before this
+      // The throw: the last 100ms of movement carried on for about a third of a second, then the
+      // nearest card rest to where it would land, held inside the strip so a throw always settles
+      // on a card and never carries the page out of the section.
+      const [a, b] = [was.trail[0], was.trail[was.trail.length - 1]];
+      const v = a && b && b.t > a.t && event.type === 'pointerup' ? (b.x - a.x) / (b.t - a.t) : 0; // px per ms
+      // Gentler since 2026-12-02 (Andrew: "a little too much motion ... make it a little more subtle"):
+      // the throw carries 220ms of speed, at most 600px (it was 320ms and 900px).
+      const land = window.scrollY - Math.max(-600, Math.min(600, v * 220)) / speed;
+      const rests = restYs();
+      const to = land < rests[0]
+        ? Math.max(was.lo, Math.min(rests[0], window.scrollY)) // thrown back off the first card: stay put
+        : rests.reduce((best, r) => (Math.abs(r - land) < Math.abs(best - land) ? r : best), rests[0]);
+      // A finger's touchend reaches Lenis after this pointerup and stops any glide it is running
+      // (it hands touch to native scroll), so a touch release glides a moment later.
+      // The settle glides a little longer (1.1s, was 0.9s), so it eases in rather than snaps.
+      if (was.touch) setTimeout(() => glideTo(to, 1.1), 40);
+      else glideTo(to, 1.1);
+    };
+    // A drag that moved never follows the link (or presses the logo) it started on.
+    const onClickCapture = (event: MouseEvent) => {
+      if (!justDragged) return;
+      event.preventDefault();
+      event.stopPropagation();
+      justDragged = false;
+    };
+    // Images and links would otherwise start the browser's own drag-and-drop ghost.
+    const onDragStart = (event: DragEvent) => { if (active) event.preventDefault(); };
     // The button flipped the shared setting: on starts from here at once, off stops.
     const onSetting = () => {
       if (!autoplayOn()) { halt(); return; }
@@ -279,7 +487,13 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
 
     runway.setAttribute('data-pin', '');
     measure();
-    const ro = new ResizeObserver(measure);
+    // measure() writes --run, which changes the runway's height and so body's, which this observer
+    // watches. Run inside the observer's callback, that is a resize the browser cannot deliver in the
+    // same pass ("ResizeObserver loop completed with undelivered notifications"), which showed once
+    // the UMD stop's width began to follow its card (2026-12-02: its logos load late). So it
+    // measures on the next frame instead, once per frame however many sizes changed.
+    let remeasure = 0;
+    const ro = new ResizeObserver(() => { if (!remeasure) remeasure = requestAnimationFrame(() => { remeasure = 0; measure(); }); });
     ro.observe(track);
     ro.observe(frame);
     ro.observe(document.body);
@@ -289,20 +503,31 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     // Capture phase: these run before Lenis sees the same wheel, so the glide stops first.
     inputs.forEach(type => window.addEventListener(type, takeOver, { capture: true, passive: true }));
     window.addEventListener('keydown', onKey);
-    frame.addEventListener('pointerdown', onSwipeDown, { passive: true });
-    frame.addEventListener('pointermove', onSwipeMove, { passive: true });
-    frame.addEventListener('pointerup', onSwipeEnd, { passive: true });
-    frame.addEventListener('pointercancel', onSwipeEnd, { passive: true });
+    // Not passive: a sideways tick is cancelled so it never reads as the browser's Back swipe.
+    frame.addEventListener('wheel', onWheel, { passive: false });
+    frame.addEventListener('pointerdown', onDragDown, { passive: true });
+    frame.addEventListener('pointermove', onDragMove, { passive: true });
+    frame.addEventListener('pointerup', onDragEnd, { passive: true });
+    frame.addEventListener('pointercancel', onDragEnd, { passive: true });
+    frame.addEventListener('click', onClickCapture, { capture: true });
+    frame.addEventListener('dragstart', onDragStart);
     const unsubscribe = subscribeAutoplay(onSetting);
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(remeasure);
       halt();
       inputs.forEach(type => window.removeEventListener(type, takeOver, { capture: true }));
       window.removeEventListener('keydown', onKey);
-      frame.removeEventListener('pointerdown', onSwipeDown);
-      frame.removeEventListener('pointermove', onSwipeMove);
-      frame.removeEventListener('pointerup', onSwipeEnd);
-      frame.removeEventListener('pointercancel', onSwipeEnd);
+      frame.removeEventListener('wheel', onWheel);
+      frame.removeEventListener('pointerdown', onDragDown);
+      frame.removeEventListener('pointermove', onDragMove);
+      frame.removeEventListener('pointerup', onDragEnd);
+      frame.removeEventListener('pointercancel', onDragEnd);
+      frame.removeEventListener('click', onClickCapture, { capture: true });
+      frame.removeEventListener('dragstart', onDragStart);
+      delete frame.dataset.dragging;
+      sway?.destroy();
+      stepRef.current = undefined;
       unsubscribe();
       ro.disconnect();
       nearIO.disconnect();
@@ -311,11 +536,12 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       markActive(runway, false);
       runway.removeAttribute('data-pin');
       runway.style.removeProperty('--run');
+      runway.style.removeProperty('--frame-h');
       runway.style.removeProperty('--p');
       track.style.transform = '';
-      items.forEach(item => item.classList.remove('hs-in'));
+      items.forEach(item => item.classList.remove('hs-in', 'hs-lit'));
     };
-  }, [pinned, speed, hold]);
+  }, [pinned, speed, hold, swing?.card, swing?.pivot]);
 
   // Where item `index` sits centred, as strip progress 0..1 (Off the clock's slider steps by these).
   const progressOf = useCallback((index: number) => {
@@ -348,5 +574,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     if (runway) scrollToY(runway.getBoundingClientRect().bottom + window.scrollY);
   }, []);
 
-  return { runwayRef, trackRef, pinned, progressOf, scrollToProgress, scrollPast };
+  // One card on or back, gliding (the bar's slider keys use it; the arrows already do).
+  const stepCard = useCallback((dir: 1 | -1) => stepRef.current?.(dir), []);
+
+  return { runwayRef, trackRef, pinned, progressOf, scrollToProgress, scrollPast, stepCard };
 }

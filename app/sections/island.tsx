@@ -1,18 +1,20 @@
 import { Play } from 'lucide-react';
 import { ISLAND, MICROCOPY, sectionAttrs } from '@/lib/site';
-import { IslandDoor } from '@/components/site/closing/island-door';
-import { IslandStage } from '@/components/site/island3d/island-stage';
+import { IslandDoor, IslandReel } from '@/components/site/closing/island-door';
 import './island.css';
 
 // The island finale, the page's last section, at deep night (rebuilt 2026-11-03, "one day,
 // scrolled"). No window, no panel: the title, the tagline and "Go to the game?" (a plain link to
 // the game's own page, ISLAND.src) stand straight on the night sky, beside the island itself, a
-// round 3D diorama of the game's island sitting in a night sea that runs edge to edge to the
-// horizon (components/site/island3d/). The
-// island is a link too, but it asks "Head to the island?" first (IslandDoor). The stars behind
+// looping reel filmed from the game. The reel is a link too, but it asks "Head to the island?" first (IslandDoor). The stars behind
 // this section belong to the shared sky, not to this file. After this comes only the site footer,
 // which the page slides up off. Off the clock (the evening reel) left the page on 2026-11-03.
-// A server component: the door and the stage are the client pieces inside it.
+// 2026-12-02: the 3D diorama is gone. Andrew: "the resume island still doesn't look right ... the
+// glow of the water, the glow of the trees, the clunkiness of the trees ... the rendering takes too
+// long". In its place a reel filmed from the game itself (IslandReel, scripts/capture-island.mjs),
+// so three.js no longer loads on this page. The landmark name buttons went with the scene; a
+// caption naming each shot stands in for them.
+// A server component: the door and the reel are the client pieces inside it.
 
 export default function Island() {
   return (
@@ -28,10 +30,8 @@ export default function Island() {
         </div>
         <div className="il-island">
           <IslandDoor label={ISLAND.door}>
-            <IslandStage />
+            <IslandReel />
           </IslandDoor>
-          {/* The landmarks' name buttons (filled by the stage), beside the door, never inside it. */}
-          <div className="il-marks" />
         </div>
         <div className="il-go-row">
           <a className="pill pill-light pill-big il-go" href={ISLAND.src}>

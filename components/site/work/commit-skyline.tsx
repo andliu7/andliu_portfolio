@@ -1,5 +1,5 @@
 'use client';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { NearViewport } from '@/components/site/near-viewport';
 import { useReducedMotion } from '@/components/site/use-reduced-motion';
@@ -8,9 +8,11 @@ import { getLenis } from '@/app/smooth';
 import { SKYLINE } from '@/lib/site';
 import './commit-skyline.css';
 
-// The commits-per-day chart, as a scrub strip in a small .ink-card in the Projects head's top
-// right corner (Andrew 2026-11-11: the strip from variant B, the corner from variant A and the
-// "open as a popup" button from variant C). The strip (a canvas heat map whose weeks rise under
+// The commits-per-day chart, as a scrub strip in a wide .ink-card under the Projects title (Andrew
+// 2026-11-23: "stretch it across the page with the image in the middle ... the message on the left
+// can go into the box"): the two numbers that used to stand above the card are inside it now, one
+// each side of the strip (`lead` and `tail`), and the strip's title is centred over it.
+// The strip (a canvas heat map whose weeks rise under
 // the pointer) is its own lazy chunk, mounted near the viewport. It draws the card's header line
 // itself, because the line's right half is its live readout. Under it, the caption and an Open
 // button: the button opens the same strip, larger, in a dialog (components/ui/dialog.tsx, Base
@@ -22,9 +24,9 @@ const Skyline = lazy(() => import('@/components/ui/contribution-skyline'));
 // 3D morph, Andrew 2026-11-11), and can then be dragged round. Loaded only when the popup opens.
 const City = lazy(() => import('@/components/ui/contribution-skycity'));
 
-type Props = { points: { x: string; y: number }[]; unit: string; title: string; caption: string };
+type Props = { points: { x: string; y: number }[]; unit: string; title: string; caption: string; lead?: ReactNode; tail?: ReactNode };
 
-export function CommitSkyline({ points, unit, title, caption }: Props) {
+export function CommitSkyline({ points, unit, title, caption, lead, tail }: Props) {
   const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -43,16 +45,21 @@ export function CommitSkyline({ points, unit, title, caption }: Props) {
     // clicks up to this figure too, although it is drawn elsewhere in the page, so only a press that
     // is really inside the card counts. Keyboard users have the Open button.
     <figure className="skc ink-card" data-ground="paper" onClick={event => { if (event.currentTarget.contains(event.target as Node)) setOpen(true); }}>
-      <NearViewport placeholder={placeholder} margin="100%">
-        <Suspense fallback={placeholder}>
-          <Skyline points={points} unit={unit} reduced={reduced} labels={SKYLINE} title={title} />
-        </Suspense>
-      </NearViewport>
+      {lead && <div className="skc-side skc-lead">{lead}</div>}
+      <div className="skc-mid">
+        <NearViewport placeholder={placeholder} margin="100%">
+          <Suspense fallback={placeholder}>
+            <Skyline points={points} unit={unit} reduced={reduced} labels={SKYLINE} title={title} />
+          </Suspense>
+        </NearViewport>
+      </div>
       <figcaption className="sr-only">{caption}</figcaption>
-      {/* In the card's top right corner, clear of the fan's cards, which pass over the card's foot. */}
-      <button ref={opener} type="button" className="skc-open" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        {SKYLINE.open} <Maximize2 size={14} aria-hidden="true" />
-      </button>
+      <div className="skc-side skc-tail">
+        {tail}
+        <button ref={opener} type="button" className="skc-open" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+          {SKYLINE.open} <Maximize2 size={14} aria-hidden="true" />
+        </button>
+      </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="skc-dialog" data-ground="paper" showCloseButton={false} finalFocus={opener}>
           <div className="skc-head">

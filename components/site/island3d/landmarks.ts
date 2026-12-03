@@ -11,6 +11,6 @@ export const LANDMARKS = [
   { id: 'dock', name: 'Minnodi LLC' },
   { id: 'school', name: 'Education One' },
   { id: 'umd', name: 'University of Maryland' },
-  { id: 'clinic', name: 'Pre-Dental' },
+  { id: 'clinic', name: 'Clinic' }, // the building's game name; its résumé title, pre-dental, is off the page (Andrew 2026-11-23)
   { id: 'chapel', name: 'Kharis Campus Ministry' },
 ] as const;

@@ -59,7 +59,12 @@ export function jumpTo(target: string | HTMLElement | number, opts: { offset?: n
     if (lenis) {
       lenis.scrollTo(dest, { immediate: true, force: true, offset });
     } else {
-      const y = typeof dest === 'number' ? dest : dest.getBoundingClientRect().top + window.scrollY + offset;
+      // Lenis lands an element below html's scroll-padding-top (the header) and its own
+      // scroll-margin-top; without Lenis (reduced motion) land in the same place (2026-12-02: it
+      // put Contact's eyebrow under the header).
+      const room = typeof dest === 'number' ? 0
+        : (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(dest).scrollMarginTop) || 0);
+      const y = typeof dest === 'number' ? dest : dest.getBoundingClientRect().top + window.scrollY + offset - room;
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
     }
     ScrollTrigger.update();

@@ -1,50 +1,57 @@
 'use client';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { Check, Mic, PenLine, Send, X } from 'lucide-react';
-import { getLenis } from '@/app/smooth';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { flushSync } from 'react-dom';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type RefObject } from 'react';
+import { ArrowUp, Check, LoaderCircle, Mic, PenLine, X } from 'lucide-react';
+import { OPEN_LETTER } from './open-letter';
 import { cleanDictation } from '@/lib/dictation';
-import { CONTACT, CONTACT_FORM, GITHUB, LINKEDIN } from '@/lib/site';
-import CopyEmail from '@/app/copy-email';
+import { CONTACT, CONTACT_FORM } from '@/lib/site';
 import { ThinkingIndicator } from '@/components/ui/thinking-indicator';
 import { PillFaces } from './pill-faces';
-import { OPEN_LETTER } from './open-letter';
 import { SignaturePad } from './signature-pad';
-import { SocialButton } from './social-button';
 import { useDictation } from './use-dictation';
 import './contact-form.css';
 
-// The contact form on the contact page. It POSTs { name, contact, about, message, signature, botcheck } to the
-// Worker's /contact route (worker/contact.js), which emails Andrew through Resend.
+// The contact form. It POSTs { name, contact, about, message, botcheck } to the Worker's /contact
+// route (worker/contact.js), which emails Andrew through Resend.
 //
 // The Worker URL is NEXT_PUBLIC_CHAT_URL, set at build time (the same Worker the chat uses).
-// Until 2026-10-20 the form hid itself without it; now that the page is built around this form
-// (Andrew 2026-10-20: "a quick way to send out an email to me") it always shows, and without a
-// Worker, Send opens the visitor's mail app with the message filled in. The hint under the button
-// says so before they press it, so the form never claims a "sent" that did not happen.
+// Without it, Send opens the visitor's mail app with the message filled in, and the hint beside the
+// button says so before they press it, so the form never claims a "sent" that did not happen.
 // Setup: worker/CONTACT.md.
 //
-// Shorter (Andrew 2026-11-11): the "A little about you" box is gone; the hint over the message asks
-// for it instead. In its place, "I'm looking for..." is a row of chips to press (any number), sent in
-// the Worker's `about` field as "Looking for: ...", so the Worker needed no new field for it. Under
-// the letter the visitor may sign by hand (signature-pad.tsx); the PNG goes as `signature` and the
-// Worker attaches it. A Worker from before the signature refuses the larger request (413), so that
-// one case is sent again without it and the sent line says the signature did not travel.
+// Simplified 2026-11-23 (Andrew: "way too packed. too many words ... like contact me's are usually
+// formatted"): the usual contact form. Name and a way to reach them side by side, the message, Send.
+// Gone: the placeholder letter with its Tab key, the word count and the route diagram.
 //
-// The message and a way to reach them are required (Andrew 2026-11-11; until then only the
-// message was). The contact rule is checked here only: the Worker still accepts a letter without
-// one. The Worker wants a name for the subject line, so an unsigned letter goes out as
-// CONTACT_FORM.anonName.
+// One form, on the page (2026-12-02, Andrew: "don't have the full screen button top right. instead
+// just make it wider depending on the screen, and include the questionnaire and the signature
+// option there"). The popup and its Open button are gone; the header's Contact me scrolls here
+// instead (header.tsx). Back from the popup, on the page now:
+//   "I'm looking for": a row of lettered chips, any number, sent in the Worker's `about` field as
+//     "Looking for: ...", so the Worker needed no new field for it. The last opens a box to say more.
+//   the signature: a dashed "Sign here (optional)" pill under the message opens the pad in place
+//     (signature-pad.tsx), no popup. The PNG goes as `signature` and the Worker attaches it. A Worker
+//     from before the signature refuses the larger request (413), so that one case is sent again
+//     without it and the sent line says so. Only through the Worker: a mail app cannot carry it.
+// A sheet of letter paper (2026-12-02, Andrew: "It should be long ways vertically. Your name and
+// email/phone on top, below it I'm looking for, and then below that the message with dictate bottom
+// right in the box lightly, and then sign here underneath, left aligned"). One portrait column at
+// every width, in that order, which is also the tab order. It replaced, the same day, a wide card
+// split in two. Send is a round green arrow at the end of the message box, beside Dictate, like
+// iMessage's composer ("have the send be like an iPhone messaging system ... with a green button,
+// white arrow"). Send in the card's top right was tried too: it read as a header control, and a
+// keyboard reached it before or after every field, never where the eye expects it.
 //
-// The message box starts as a letter, "Dear Andrew," and "Best,", all of it editable. A letter
-// left as it starts is not a message: check() measures what is written between the two.
+// A way to write back and a message are required; the name is not, and a blank one goes out as
+// CONTACT_FORM.anonName because the Worker wants one for the subject line.
 //
-// Validation runs twice: here for instant feedback (on blur, then live once a field has been
-// left), and in the Worker, which is the one that counts. The limits match worker/contact.js.
+// Validation runs twice: here for instant feedback, and in the Worker, which is the one that
+// counts. The limits match worker/contact.js. Nothing is marked wrong until Send is pressed; from
+// then on each message under a field updates as they fix it.
 //
 // Suspended (Andrew 2026-10-31): past the Worker's daily cap the form goes grey and unusable under
 // an "Email suspended" chip. It asks on load (GET /contact) and also believes a refused send, so
-// someone who had it open keeps what they typed. Email me stays: it is the visitor's own mail app.
+// someone who had it open keeps what they typed.
 //
 // Sending (Andrew 2026-10-31): CONTACT_FORM.steps name the Worker's checks in order. The Worker
 // answers all at once, so the steps run on a timer, describing the work and not reporting it. The
@@ -58,9 +65,7 @@ import './contact-form.css';
 // Inlined at build time, like the chat's ENDPOINT in components/chat/chat-panel.tsx.
 const ENDPOINT = process.env.NEXT_PUBLIC_CHAT_URL ?? '';
 const STEP_MS = 650; // long enough to read a step; the whole list always shows, however fast the Worker is
-const { steps: STEPS, greeting: GREETING, signoff: SIGNOFF, dictation: SAY } = CONTACT_FORM;
-const LETTER = `${GREETING}\n\n\n\n${SIGNOFF}\n`;
-const LETTER_START = GREETING.length + 2; // the empty line between the greeting and the sign-off
+const { steps: STEPS, dictation: SAY } = CONTACT_FORM;
 const LIVE_WORDS = 140; // characters of unsettled speech to show, the newest ones
 
 type Field = 'name' | 'contact' | 'message';
@@ -68,19 +73,7 @@ type Values = Record<Field, string>;
 type Errors = Partial<Record<Field, string>>;
 type Status = { kind: 'idle' | 'sending' | 'sent' | 'handoff' | 'error'; text: string };
 
-// The box starts empty (Andrew 2026-11-11): the letter shows as placeholder text, and Tab in the
-// empty box writes the greeting and the sign-off for real.
 const EMPTY: Values = { name: '', contact: '', message: '' };
-const PLACEHOLDER = `${GREETING}\n\n${CONTACT_FORM.format}\n\n${SIGNOFF}\n${CONTACT_FORM.yourName}`;
-// There is no name box any more (Andrew 2026-11-11): they sign under the sign-off, as in a letter.
-// The Worker still wants a name for the subject line, so it is read from there: the first line
-// written after the last "Best,".
-const signedName = (message: string) => {
-  const at = message.lastIndexOf(SIGNOFF);
-  if (at < 0) return '';
-  const line = message.slice(at + SIGNOFF.length).split('\n').map(l => l.trim()).find(Boolean) ?? '';
-  return line.slice(0, 100);
-};
 // A way to write back is required: an email address or a phone number (7 to 15 digits).
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_SHAPE = /^[+(]?\d[\d\s().-]*$/;
@@ -99,22 +92,20 @@ const OTHER = LOOKING.options[LOOKING.options.length - 1]; // the last answer op
 const lookingLine = (picked: readonly string[], more: string) =>
   picked.length ? `${LOOKING.sentAs} ${picked.map(o => (o === OTHER && more.trim() ? `${o} (${more.trim()})` : o)).join(', ')}` : '';
 const LETTERS = 'ABCDEFGHIJ';
-// The red asterisk on a required question (the field itself carries aria-required).
+// The red asterisk on a required field (the field itself carries aria-required).
 const REQ = <span className="cf-req" aria-hidden="true"> *</span>;
 const E = CONTACT_FORM.errors;
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
-/** What they wrote themselves: the letter without the greeting, the sign-off and the name under it. */
-const ownWords = (message: string) => message.trim().replace(GREETING, '').replace(SIGNOFF, '').replace(signedName(message), '').trim();
 
 function check(v: Values): Errors {
   const errors: Errors = {};
   const message = v.message.trim();
-  const written = message.replace(GREETING, '').replace(SIGNOFF, '').replace(signedName(message), '').trim();
   const contact = v.contact.trim();
+  if (v.name.trim().length > 100) errors.name = E.name;
   if (contact.length > 200) errors.contact = E.contact;
   else if (!reachable(contact)) errors.contact = E.contactNeeded;
-  if (written.length < 10) errors.message = E.messageShort(wordCount(written));
+  if (message.length < 10) errors.message = E.messageShort(wordCount(message));
   else if (message.length > 5000) errors.message = E.messageLong;
   return errors;
 }
@@ -144,16 +135,8 @@ function ding(audio: AudioContext) {
   window.setTimeout(() => void audio.close(), 900);
 }
 
-// Two places (Andrew 2026-11-19: "include everything in the popup on the actual page. vertically"):
-//   inline   the letter on the contact page, one column, top to bottom (contact.tsx)
-//   popup    the same letter in a popup, opened by Contact me in the header (header.tsx) and the
-//            chat; only this one listens for OPEN_LETTER
-// Each keeps its own state; ids come from useId so the two never share one.
-// Google Forms' manners (same day): a red "* Required" in the top right, a red asterisk on each
-// required question, and nothing marked wrong until Send is pressed; from then on each message
-// under a question updates as they fix it. The mailbox animation after a send is gone: a plain line
-// says it went.
-export function ContactForm({ inline = false }: { inline?: boolean }) {
+// The form on the contact page (contact.tsx). Ids come from useId, so they are unique on the page.
+export function ContactForm() {
   const uid = useId();
   const fid = (name: string) => `${uid}cf-${name}`;
   const [values, setValues] = useState<Values>(EMPTY);
@@ -173,17 +156,16 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
     // Ticking "Something else" opens its box and puts the caret in it.
     if (option === OTHER && on) requestAnimationFrame(() => moreRef.current?.focus());
   };
-  // The popup is open.
-  const [expanded, setExpanded] = useState(false);
+  // The pad is open (it stays open once opened, so a half-drawn name is never hidden), the drawn
+  // signature as a PNG data URL or null, and padKey, which wipes the pad after a send.
   const [signing, setSigning] = useState(false);
-  const signRef = useRef<HTMLButtonElement>(null);
-  // The drawn signature as a PNG data URL, or null; padKey wipes the pad after a send.
   const [signature, setSignature] = useState<string | null>(null);
   const [padKey, setPadKey] = useState(0);
   const botRef = useRef<HTMLInputElement>(null);
   // Pattern: a ref per field, kept in one object, so a failed submit can move focus to the first bad field.
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const refs = { name: useRef<HTMLInputElement>(null), contact: useRef<HTMLInputElement>(null), message: messageBox };
+  const { sheetRef, popped, ghost } = useLetterPopup(refs.name);
 
   // A dictated write that React has not put on screen yet. Speech events can outrun a render, so
   // this is the newest text until then, and it carries the caret, because setting a textarea's
@@ -199,7 +181,6 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
       const box = messageBox.current;
       if (!box) return null;
       const value = unpainted.current?.text ?? box.value;
-      if (value === LETTER) return { value, start: LETTER_START, end: LETTER_START };
       if (unpainted.current) return { value, start: unpainted.current.caret, end: unpainted.current.caret };
       return { value, start: box.selectionStart, end: box.selectionEnd };
     },
@@ -259,16 +240,6 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
     if (touched[field]) setErrors(prev => ({ ...prev, [field]: check(next)[field] }));
     if (status.kind === 'error' || status.kind === 'handoff') setStatus({ kind: 'idle', text: '' });
   };
-  // The first visit to an untouched letter lands between the greeting and the sign-off. It waits a
-  // frame because a click places the caret after focus, which would undo this.
-  const onLetterFocus = () => {
-    if (values.message !== LETTER) return;
-    requestAnimationFrame(() => {
-      const start = GREETING.length + 2;
-      refs.message.current?.setSelectionRange(start, start);
-    });
-  };
-
   const showFieldErrors = (found: Errors) => {
     setErrors(found);
     setTouched({ name: true, contact: true, message: true });
@@ -277,34 +248,6 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
     if (first) refs[first].current?.focus();
   };
 
-  // Contact me in the header and Email me on the contact page (open-letter.tsx) open the popup.
-  // After a send, it starts a new letter first.
-  useEffect(() => {
-    if (inline) return;
-    const open = () => {
-      setStatus(now => (now.kind === 'sent' ? { kind: 'idle', text: '' } : now));
-      setExpanded(true);
-    };
-    window.addEventListener(OPEN_LETTER, open);
-    return () => window.removeEventListener(OPEN_LETTER, open);
-  }, [inline]);
-
-  // Hold the smooth scroller still while a popup is up, so the wheel cannot move the page under it.
-  useEffect(() => {
-    const lenis = getLenis();
-    if (!expanded || !lenis) return;
-    lenis.stop();
-    return () => lenis.start();
-  }, [expanded]);
-
-  // Tab in the empty box takes the suggestion: the greeting and the sign-off become real text, with
-  // the caret between them. Only then; in a box with anything in it Tab moves on as usual.
-  const onLetterKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || values.message !== '') return;
-    event.preventDefault();
-    unpainted.current = { text: LETTER, caret: LETTER_START };
-    setValues(prev => ({ ...prev, message: LETTER }));
-  };
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); // no page reload: the browser would otherwise navigate to the form's action
     if (locked) return;
@@ -331,7 +274,7 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          ...letter, name: signedName(letter.message) || CONTACT_FORM.anonName, about: lookingLine(looking, more),
+          ...letter, name: letter.name.trim() || CONTACT_FORM.anonName, about: lookingLine(looking, more),
           ...(withSignature && signature ? { signature } : {}), botcheck: botRef.current?.value ?? '',
         }),
       });
@@ -360,7 +303,7 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
       const server: Errors = {};
       if (named.name) server.name = E.name;
       if (named.contact) server.contact = E.contact;
-      if (named.message) server.message = letter.message.trim().length > 5000 ? E.messageLong : E.messageShort(wordCount(ownWords(letter.message)));
+      if (named.message) server.message = letter.message.trim().length > 5000 ? E.messageLong : E.messageShort(wordCount(letter.message));
       if (res.status === 400 && Object.keys(server).length) { showFieldErrors(server); return; }
       setStatus({ kind: 'error', text: E.failed });
     } catch {
@@ -372,60 +315,30 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
 
   const again = () => {
     setStatus({ kind: 'idle', text: '' });
-    requestAnimationFrame(() => refs.message.current?.focus());
+    requestAnimationFrame(() => refs.name.current?.focus());
   };
 
-  const common = (id: Field, hinted = false) => ({
+  const common = (id: Field) => ({
     id: fid(id),
     name: id,
     value: values[id],
     onChange: onChange(id),
     disabled: locked,
     'aria-invalid': errors[id] ? true : undefined,
-    'aria-describedby': hinted ? `${fid(id)}-hint ${fid(id)}-error` : `${fid(id)}-error`,
+    'aria-describedby': `${fid(id)}-error`,
   });
-
-  // The letter itself. Empty, it shows the greeting, the suggested format and the sign-off as
-  // placeholder text, and a key cap saying Tab writes them in.
-  const blank = values.message === '';
-  const words = wordCount(ownWords(values.message));
-  const letterBox = (
-    <div className="cf-field cf-letter" data-invalid={errors.message ? '' : undefined}>
-      <label className="cf-label" htmlFor={fid('message')}>{CONTACT_FORM.message}{REQ}</label>
-      <div className="cf-letter-box">
-        <textarea
-          {...common('message', blank)} ref={refs.message} rows={5} maxLength={5000} aria-required="true"
-          placeholder={PLACEHOLDER} onFocus={onLetterFocus} onKeyDown={onLetterKey}
-        />
-        {/* The word count, in the box's bottom right corner: red, yellow from 10 words, green from
-            20 (Andrew 2026-11-11). It counts their own words, not the greeting, sign-off or name. */}
-        {!blank && (
-          <p className="cf-count" data-level={words >= 20 ? 'good' : words >= 10 ? 'some' : 'few'}>
-            <span aria-hidden="true">{words}</span>
-            <span className="sr-only">{CONTACT_FORM.words(words)}</span>
-          </p>
-        )}
-        {blank && (
-          <p className="cf-tab" id={`${fid('message')}-hint`}>
-            <span aria-hidden="true"><kbd>Tab</kbd> {CONTACT_FORM.tab}</span>
-            <span className="sr-only">{CONTACT_FORM.tabSpoken}</span>
-          </p>
-        )}
-      </div>
-      <p className="cf-error" id={`${fid('message')}-error`}>{errors.message ?? ''}</p>
-    </div>
-  );
 
   const mic = dictation.supported && (
     <>
       {/* Pressing keeps the caret in the letter: without this the box would blur, and leaving it
-          empty would flag it before a word is said. */}
+          empty would flag it before a word is said. Quiet until hovered, focused or listening
+          (Andrew 2026-12-02: "dictate bottom right in the box lightly"). */}
       <button
-        type="button" className="pill pill-light cf-mic" data-on={listening ? '' : undefined} disabled={locked}
+        type="button" className="cf-mic" data-on={listening ? '' : undefined} disabled={locked}
         aria-describedby={fid('dictate-privacy')}
         onMouseDown={event => event.preventDefault()} onClick={dictation.toggle}
       >
-        <PillFaces><Mic size={16} aria-hidden="true" />{dictation.state === 'off' ? SAY.start : SAY.stop}</PillFaces>
+        <Mic size={16} aria-hidden="true" />{dictation.state === 'off' ? SAY.start : SAY.stop}
       </button>
       {/* One steady line for screen readers: reading out each word into an open mic would dictate
           the screen reader, so the live words are not announced. */}
@@ -434,12 +347,11 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
       </output>
     </>
   );
-  // Where speech goes. Always in the full version; in the small card it shows while the mic is on,
-  // and is still read to a screen reader before that.
-  const micNote = (always: boolean) => dictation.supported && (
+  // Where speech goes: shown while the mic is on, and read to a screen reader before that.
+  const micNote = dictation.supported && (
     <div className="cf-dictate-notes">
       {live && <p className="cf-dictate-live">{live}</p>}
-      <p className={always || listening ? 'cf-field-hint cf-privacy' : 'sr-only'} id={fid('dictate-privacy')}>{SAY.privacy}</p>
+      <p className={listening ? 'cf-field-hint cf-privacy' : 'sr-only'} id={fid('dictate-privacy')}>{SAY.privacy}</p>
     </div>
   );
   const honeypot = (
@@ -449,31 +361,53 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
       <input ref={botRef} id={fid('botcheck')} name="botcheck" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
     </div>
   );
-  // Send carries a paper plane; on a press that passes the checks it flies off (.cf-fly, a copy
-  // laid over the button's own, which hides while the letter is on its way).
+  // iMessage's send: a green circle with a white up arrow, on the site's ink outline and lip
+  // (.press). Icon only, so the name is the label; while sending it spins (still under reduced
+  // motion) and says "Sending".
   const send = (
-    <span className="cf-send-wrap" data-flying={sending ? '' : undefined}>
-      <button className="pill pill-berry pill-big cf-send" type="submit" disabled={locked}>
-        <PillFaces>{sending ? CONTACT_FORM.sending : CONTACT_FORM.send} <Send className="cf-plane" size={18} aria-hidden="true" /></PillFaces>
-      </button>
-      {sending && <Send className="cf-fly" size={18} aria-hidden="true" />}
-    </span>
+    <button className="press cf-send" type="submit" disabled={locked} aria-label={sending ? CONTACT_FORM.sending : CONTACT_FORM.send} title={CONTACT_FORM.send}>
+      {sending ? <LoaderCircle className="cf-spin" size={22} strokeWidth={2.75} aria-hidden="true" /> : <ArrowUp size={24} strokeWidth={3} aria-hidden="true" />}
+    </button>
   );
-  // How to reach them, checked as they type: the chip says what the text looks like so far.
-  const kind = reachKind(values.contact);
-  const reach = (
-    <div className="cf-field cf-reach" data-invalid={errors.contact ? '' : undefined}>
-      <label className="cf-label" htmlFor={fid('contact')}>{CONTACT_FORM.contact}{REQ}</label>
-      <div className="cf-reach-box">
-        <input {...common('contact')} ref={refs.contact} type="text" inputMode="email" autoComplete="email" maxLength={200} aria-required="true" placeholder={CONTACT_FORM.contactPlaceholder} />
-        {values.contact.trim() !== '' && (
-          <output className="cf-verify" data-ok={kind ? '' : undefined}>
-            {kind && <Check size={14} aria-hidden="true" />}
-            {kind ? CONTACT_FORM.verify[kind] : CONTACT_FORM.verify.neither}
-          </output>
-        )}
+  // The message box is a composer: the textarea, then a bar inside the same outline with what
+  // the mic is doing on the left and Dictate and Send at the bottom right. A bar under the text,
+  // not buttons laid over it, so a long letter never runs underneath them.
+  const letterBox = (
+    <div className="cf-field cf-letter" data-invalid={errors.message ? '' : undefined}>
+      <label className="cf-label" htmlFor={fid('message')}>{CONTACT_FORM.message}{REQ}</label>
+      <div className="cf-compose">
+        <textarea {...common('message')} ref={refs.message} rows={8} maxLength={5000} aria-required="true" placeholder={CONTACT_FORM.format} />
+        <div className="cf-compose-bar">
+          {mic}
+          {send}
+        </div>
       </div>
-      <p className="cf-error" id={`${fid('contact')}-error`}>{errors.contact ?? ''}</p>
+      <p className="cf-error" id={`${fid('message')}-error`}>{errors.message ?? ''}</p>
+    </div>
+  );
+  // Who they are and how to reach them, side by side. A leaf chip confirms once the text is shaped
+  // like an email address or a phone number.
+  const kind = reachKind(values.contact);
+  const who = (
+    <div className="cf-pair">
+      <div className="cf-field" data-invalid={errors.name ? '' : undefined}>
+        <label className="cf-label" htmlFor={fid('name')}>{CONTACT_FORM.name}</label>
+        <input {...common('name')} ref={refs.name} type="text" autoComplete="name" maxLength={100} placeholder={CONTACT_FORM.namePlaceholder} />
+        <p className="cf-error" id={`${fid('name')}-error`}>{errors.name ?? ''}</p>
+      </div>
+      <div className="cf-field cf-reach" data-invalid={errors.contact ? '' : undefined}>
+        <label className="cf-label" htmlFor={fid('contact')}>{CONTACT_FORM.contact}{REQ}</label>
+        <div className="cf-reach-box">
+          <input {...common('contact')} ref={refs.contact} type="text" inputMode="email" autoComplete="email" maxLength={200} aria-required="true" placeholder={CONTACT_FORM.contactPlaceholder} />
+          {kind && (
+            <output className="cf-verify" data-ok="">
+              <Check size={14} aria-hidden="true" />
+              {CONTACT_FORM.verify[kind]}
+            </output>
+          )}
+        </div>
+        <p className="cf-error" id={`${fid('contact')}-error`}>{errors.contact ?? ''}</p>
+      </div>
     </div>
   );
   const progress = sending && <ThinkingIndicator className="cf-progress" words={[STEPS[step]]} />;
@@ -484,58 +418,56 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
     </p>
   );
 
-  // The full version: who they are and how to reach them, the one question, the letter, the
-  // signature. Two columns on a wide screen so all of it fits one screen without scrolling.
+  // "I'm looking for": one question, lettered like a quiz; any number of answers (real
+  // checkboxes, each label the whole chip). The last, "Something else", opens a box to say more.
+  const quiz = (
+    <fieldset className="cf-quiz" disabled={locked}>
+      <legend className="cf-label">{LOOKING.label}</legend>
+      <div className="cf-answers">
+        {LOOKING.options.map((option, i) => (
+          <label key={option} className="cf-answer">
+            <input className="cf-answer-box" type="checkbox" name="looking" value={option} checked={looking.includes(option)} onChange={() => toggleLooking(option)} />
+            <span className="cf-answer-key" aria-hidden="true">{LETTERS[i]}</span>
+            <span className="cf-answer-text">{option}</span>
+          </label>
+        ))}
+      </div>
+      {looking.includes(OTHER) && (
+        <input
+          ref={moreRef} className="cf-more" type="text" value={more} maxLength={120} disabled={locked}
+          aria-label={LOOKING.more} placeholder={LOOKING.more} onChange={event => setMore(event.target.value)}
+        />
+      )}
+    </fieldset>
+  );
+  // Sign it by hand, if they like: the pill opens the pad right here, under the message. Only
+  // through the Worker; without one, Send hands the letter to a mail app, which cannot carry it.
+  const sign = ENDPOINT && (
+    signing
+      ? <SignaturePad onChange={setSignature} disabled={locked} labels={CONTACT_FORM.sign} resetKey={padKey} />
+      : (
+        <button type="button" className="cf-sign" disabled={locked} onClick={() => setSigning(true)}>
+          <PenLine size={16} aria-hidden="true" />{CONTACT_FORM.sign.add}
+        </button>
+      )
+  );
+
+  // One column, top to bottom (2026-12-02): who, what they are after, the message with Dictate
+  // and Send in it, then the signature. The sending steps and the status line sit right under
+  // the message box, beside the Send they answer.
   const full = (
     <>
-      <div className="cf-cols">
-        <div className="cf-col">
-          {reach}
-          {/* One multiple choice question, lettered like a quiz; any number of answers (real
-              checkboxes). The last, "Something else", opens a box to say more. */}
-          <fieldset className="cf-quiz" disabled={locked}>
-            <legend className="cf-label">{LOOKING.label}</legend>
-            <div className="cf-answers">
-              {LOOKING.options.map((option, i) => (
-                <label key={option} className="cf-answer">
-                  <input className="cf-answer-radio" type="checkbox" name="looking" value={option} checked={looking.includes(option)} onChange={() => toggleLooking(option)} />
-                  <span className="cf-answer-key" aria-hidden="true">{LETTERS[i]}</span>
-                  <span className="cf-answer-text">{option}</span>
-                </label>
-              ))}
-            </div>
-            {looking.includes(OTHER) && (
-              <input
-                ref={moreRef} className="cf-more" type="text" value={more} maxLength={120} disabled={locked}
-                aria-label={LOOKING.more} placeholder={LOOKING.more} onChange={event => setMore(event.target.value)}
-              />
-            )}
-          </fieldset>
-        </div>
-        <div className="cf-col cf-col-letter">
-          {letterBox}
-          {micNote(true)}
-        </div>
-      </div>
-      {honeypot}
+      {who}
+      {quiz}
+      {letterBox}
+      {micNote}
       <div className="cf-foot">
-        {mic}
-        {/* Sign it by hand, if they like, in a popup of its own. Only sent through the Worker: a
-            mail app cannot carry it. */}
-        {ENDPOINT && (
-          <button ref={signRef} type="button" className="cf-sign" aria-haspopup="dialog" disabled={locked} onClick={() => setSigning(true)}>
-            {signature
-              // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn a moment ago
-              ? <><img className="cf-sign-ink" src={signature} alt={CONTACT_FORM.sign.preview} />{CONTACT_FORM.sign.change}</>
-              : <><PenLine size={16} aria-hidden="true" />{CONTACT_FORM.sign.add}</>}
-          </button>
-        )}
         {progress}
         {!ENDPOINT && <p className="cf-hint">{CONTACT_FORM.viaMail}</p>}
-        {/* In the row, not under it: the popup keeps its height when a line appears. */}
         {statusLine}
-        {send}
       </div>
+      {sign}
+      {honeypot}
     </>
   );
 
@@ -546,82 +478,102 @@ export function ContactForm({ inline = false }: { inline?: boolean }) {
       {suspended && <span className="cf-chip"><span className="cf-chip-dot" aria-hidden="true" />{CONTACT_FORM.suspended}</span>}
     </output>
   );
-  const body = (
-    <>
-      {status.kind === 'sent' ? (
-        <div className="cf-sent">
-          {/* Focus moves here when it mounts, so a keyboard user is not left on Send, which is gone. */}
-          <p className="display cf-sent-title" tabIndex={-1} ref={el => el?.focus()}>{CONTACT_FORM.sentTitle}</p>
-          {statusLine}
-          <button type="button" className="pill pill-light cf-again" onClick={again}><PillFaces>{CONTACT_FORM.again}</PillFaces></button>
-        </div>
-      ) : full}
-      {/* How a letter travels (Andrew 2026-11-12). Only when the Worker is the path it takes. */}
-      {ENDPOINT && (
-        <ol className="cf-route" aria-label={CONTACT_FORM.routeName}>
-          {CONTACT_FORM.route.map(([step, what]) => <li key={step}><b>{step}</b><span>{what}</span></li>)}
-        </ol>
-      )}
-    </>
-  );
+  const body = status.kind === 'sent' ? (
+    <div className="cf-sent">
+      {/* Focus moves here when it mounts, so a keyboard user is not left on Send, which is gone. */}
+      <p className="display cf-sent-title" tabIndex={-1} ref={el => el?.focus()}>{CONTACT_FORM.sentTitle}</p>
+      {statusLine}
+      <button type="button" className="pill pill-light cf-again" onClick={again}><PillFaces>{CONTACT_FORM.again}</PillFaces></button>
+    </div>
+  ) : full;
 
+  // The site's one card (.ink-card in app/globals.css), in paper, inside the <dialog> that lets
+  // the same card pop up (useLetterPopup, below). No stamp and no Open button (2026-12-02).
   return (
     <>
-      {inline ? (
-        // On the page: the site's one card (.ink-card in app/globals.css), in paper, one column.
-        <form className="cf cf-full cf-page ink-card" data-fill="paper" onSubmit={onSubmit} noValidate aria-labelledby={fid('title')} aria-busy={sending} data-suspended={suspended ? '' : undefined}>
+      <dialog
+        ref={sheetRef} className="cf-sheet" open aria-labelledby={fid('title')}
+        data-lenis-prevent={popped ? '' : undefined} onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      >
+        <form className="cf cf-page ink-card" data-fill="paper" onSubmit={onSubmit} noValidate aria-labelledby={fid('title')} aria-busy={sending} data-suspended={suspended ? '' : undefined}>
           <div className="cf-head">
             <h3 className="cf-title" id={fid('title')}>{CONTACT_FORM.heading.replace(/^Or w/, 'W')}</h3>
             {chip}
             {required}
+            {/* Only in the popup (contact-form.css): the visible way out besides Esc. */}
+            <button type="button" className="press cf-close" aria-label={CONTACT_FORM.close} onClick={() => sheetRef.current?.close()}>
+              <X size={20} strokeWidth={2.5} aria-hidden="true" />
+            </button>
           </div>
           {body}
         </form>
-      ) : (
-        // The popup: components/ui/dialog.tsx, Base UI. Focus is trapped inside; Esc, an outside
-        // press and the close button close it and keep what was typed; focus goes back to whatever
-        // opened it. After a send it stays open on the sent line.
-        <Dialog open={expanded} onOpenChange={setExpanded}>
-          <DialogContent className="cf-dialog" showCloseButton={false} initialFocus={refs.message}>
-            <form className="cf cf-full" onSubmit={onSubmit} noValidate aria-busy={sending} data-suspended={suspended ? '' : undefined}>
-              <div className="cf-head">
-                <DialogTitle className="cf-title">{CONTACT_FORM.heading.replace(/^Or w/, 'W')}</DialogTitle>
-                <DialogDescription className="sr-only">{CONTACT_FORM.fullNote}</DialogDescription>
-                {chip}
-                {required}
-              </div>
-              {/* The quick ways, as the footer and the menu show them: GitHub and LinkedIn open out
-                  on hover, and the address copies. */}
-              <div className="cf-elsewhere">
-                <SocialButton className="pill pill-light" href={GITHUB} label="GitHub" kind="github" extra={CONTACT.handles.github} />
-                <SocialButton className="pill pill-light" href={LINKEDIN} label="LinkedIn" kind="linkedin" />
-                <CopyEmail email={CONTACT.email} />
-              </div>
-              {body}
-              <DialogClose className="cf-x" aria-label={CONTACT_FORM.collapse}><X size={20} aria-hidden="true" /></DialogClose>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* The signature pad, a popup over the full version. Each stroke is kept as it ends; Done closes. */}
-      <Dialog open={signing} onOpenChange={setSigning}>
-        <DialogContent className="cf-dialog cf-sign-dialog" showCloseButton={false} finalFocus={signRef}>
-          <div className="cf cf-signing">
-            <div className="cf-head">
-              <DialogTitle className="cf-title">{CONTACT_FORM.sign.title}</DialogTitle>
-            </div>
-            <DialogDescription className="cf-field-hint">{CONTACT_FORM.sign.note}</DialogDescription>
-            <SignaturePad onChange={setSignature} disabled={locked} labels={CONTACT_FORM.sign} resetKey={padKey} />
-            <div className="cf-foot">
-              <DialogClose className="pill pill-berry cf-send"><PillFaces>{CONTACT_FORM.sign.done}</PillFaces></DialogClose>
-            </div>
-            <DialogClose className="cf-x" aria-label={CONTACT_FORM.sign.close}><X size={20} aria-hidden="true" /></DialogClose>
-          </div>
-        </DialogContent>
-      </Dialog>
+      </dialog>
+      {/* Holds the card's place on the page while it is up in the popup, so the section behind
+          keeps its height and the glide lands where the card will come back. */}
+      {ghost > 0 && <div className="cf-ghost" style={{ blockSize: ghost }} aria-hidden="true" />}
     </>
   );
+}
+
+// The letter as a popup (2026-12-02, Andrew: "Maybe the Contact me comes up as a popup and then in
+// the background the page scrolls down to Let's compare notes"). The header's Contact me and the
+// chat fire OPEN_LETTER; the header glides the page to #contact behind it (header.tsx), and this
+// lifts the card itself into a modal. Not a second copy: the card always sits in a <dialog>,
+// shown in place (the `open` attribute, laid out as if the dialog were not there), and
+// showModal() raises that same element into the top layer, so the name, the picks, the half
+// written message, the signature's canvas and a send in progress are simply the same ones on the
+// page when it closes, and a send counts once. showModal gives the rest: the page behind goes
+// inert, Esc closes. On close it drops back into the page; focus goes back to Contact me, or, if
+// that has stepped aside because Contact is on screen (header.tsx, data-here), to the field they
+// were in. The first form on the page answers (`handled`), so the header can tell a page with no
+// letter on it and go home to one instead.
+type LetterEvent = Event & { handled?: boolean };
+function useLetterPopup(first: RefObject<HTMLInputElement | null>) {
+  const sheetRef = useRef<HTMLDialogElement>(null);
+  const [popped, setPopped] = useState(false);
+  const [ghost, setGhost] = useState(0);
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    let last: HTMLElement | null = null;
+    const track = (event: FocusEvent) => { const el = event.target as HTMLElement; if (!el.matches('.cf-close')) last = el; };
+    const open = (event: Event) => {
+      const ask = event as LetterEvent;
+      if (ask.handled) return;
+      ask.handled = true;
+      if (sheet.matches(':modal')) return;
+      // The placeholder goes in before the card leaves, so the page never shortens under the
+      // header's jump (a shorter page clamped it short of the section).
+      const height = Math.round(sheet.firstElementChild?.getBoundingClientRect().height ?? 0);
+      flushSync(() => setGhost(height));
+      // showModal() refuses a dialog already open in place, so it closes quietly first.
+      sheet.removeAttribute('open');
+      sheet.showModal();
+      setPopped(true);
+      first.current?.focus({ preventScroll: true }); // the name, not the close button showModal picks
+    };
+    const closed = () => {
+      if (sheet.open) return; // a late close from the quiet one above, with the popup still up
+      sheet.setAttribute('open', ''); // back in place on the page
+      setPopped(false);
+      setGhost(0);
+      // The browser has put focus back on Contact me. If that pill has stepped aside, it is out of
+      // the tab order, so go back into the letter instead.
+      requestAnimationFrame(() => {
+        const back = document.activeElement;
+        if (!back || back === document.body || back.closest('[aria-hidden="true"]')) (last ?? first.current)?.focus({ preventScroll: true });
+      });
+    };
+    sheet.addEventListener('focusin', track);
+    sheet.addEventListener('close', closed);
+    window.addEventListener(OPEN_LETTER, open);
+    return () => {
+      sheet.removeEventListener('focusin', track);
+      sheet.removeEventListener('close', closed);
+      window.removeEventListener(OPEN_LETTER, open);
+    };
+  }, [first]);
+  return { sheetRef, popped, ghost };
 }
 
 

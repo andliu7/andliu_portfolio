@@ -89,25 +89,44 @@ html:not([data-motion="reduced"]) .experience .xp-crowd .cl-person:nth-child(3n)
 /* ---------- Pinned ---------- */
 .experience[data-pin] { height:calc(100svh + var(--run,0px)); }
 .experience[data-pin] .xp-frame { touch-action:pan-y; position:sticky; top:0; height:100svh; overflow:clip; align-content:center; padding:calc(var(--header-h) + 8px) 0 76px; gap:clamp(16px,4svh,40px); }
+/* The frame is as tall as what is in it, at most a screen (2026-12-02, Andrew: "the distance between
+   Along the way and Let's compare notes was never fixed"). A full-screen frame left the rest of the
+   screen empty under the cards, so the pin always ended on 230 to 320px of bare sky before Contact.
+   Pinned at the top of the screen instead, a phone showed that sky under the bar for the whole run
+   (review, same day). So it pins in the middle of the screen: its sticky top is half the room it
+   leaves (--frame-h, measured by use-horizontal-scroll.ts; 0 where the frame fills the screen). The
+   runway is unchanged, so the strip still starts and ends on the same scroll; the frame waits there
+   for half that room more, while Contact rises into the sky under it and meets the bar. */
+.experience[data-pin] .xp-frame { height:auto; max-height:100svh; top:max(0px, calc((100svh - var(--frame-h,100svh)) / 2)); }
 .experience[data-pin] .xp-head { padding-inline:var(--gutter); }
 .experience[data-pin] .xp-title { font-size:clamp(48px,min(8.4vw,13svh),136px); }
 .experience[data-pin] .xp-track { z-index:2; display:flex; align-items:flex-start; gap:var(--gap); width:max-content; justify-self:start; padding-inline:var(--gutter); will-change:transform; }
 .experience[data-pin] .xp-item { flex:none; width:clamp(480px,38vw,560px); grid-template-rows:var(--rail-h) auto; }
 .experience[data-pin] .xp-stop { height:var(--rail-h); }
 /* The line: each stop draws its stretch and the gap after it, so it reads as one line; it comes in
-   from the frame's left edge and stops at today's pin. */
-.experience[data-pin] .xp-stop::before { content:''; position:absolute; top:calc(var(--rail-y) - var(--line) / 2); left:0; right:calc(-1 * var(--gap)); height:var(--line); background:var(--ink); }
+   from the frame's left edge and stops at today's pin.
+   Since the clothesline (2026-12-02, Andrew: "now it's a solid horizontal line, still the same
+   style") it is a cord, --cord tall: a paper fill between ink edges top and bottom with the ink
+   ledge under it, like every sticker on the site. Only the top and bottom edges are drawn, so the
+   stretches meet with no seam. */
+.experience[data-pin] .xp-stop::before { content:''; position:absolute; top:calc(var(--rail-y) - var(--cord) / 2); left:0; right:calc(-1 * var(--gap)); height:var(--cord); box-sizing:border-box; border-block:1.5px solid var(--ink); background:var(--card); box-shadow:0 3px 0 var(--ink); }
 .experience[data-pin] .xp-item:first-child .xp-stop::before { left:calc(-1 * var(--gutter)); }
 .experience[data-pin] .xp-end .xp-stop::before { right:auto; width:var(--pin-x); }
 .experience[data-pin] .xp-pin { left:var(--pin-x); top:var(--rail-y); translate:-50% -50%; }
 .experience[data-pin] .xp-date { position:absolute; left:calc(var(--pin-x) - 12px); bottom:calc(var(--rail-h) - var(--rail-y) + 18px); }
 .experience[data-pin] .xp-year { position:absolute; left:calc(var(--gap) / -2); top:var(--rail-y); translate:-50% -50%; }
 /* The people stand on the line over the stop's right side */
-.experience[data-pin] .xp-crowd { position:absolute; right:28px; bottom:calc(var(--rail-h) - var(--rail-y) + var(--line) / 2); }
-/* The string: from the pin down to the card, drawn by the card so it swings with it (the card
-   turns about the pin, transform-origin). */
-.experience[data-pin] .xp-card { transform-origin:var(--pin-x) calc(var(--rail-y) - var(--rail-h)); }
-.experience[data-pin] .xp-card::before { content:''; position:absolute; left:calc(var(--pin-x) - 1.5px - var(--line) / 2); bottom:100%; width:var(--line); height:calc(var(--rail-h) - var(--rail-y) + 1.5px); background:var(--ink); }
+.experience[data-pin] .xp-crowd { position:absolute; right:28px; bottom:calc(var(--rail-h) - var(--rail-y) + var(--cord) / 2); }
+/* The peg and the card clipped under it (the clothesline, 2026-12-02). The pin is drawn as the
+   retired polaroid line's clothes peg (an outlined clip with a spring line), in the stop's colour,
+   standing on the cord with its foot over the card's top edge. The card no longer hangs on a
+   string: its top sits --clip below the cord's centre, just clear of the cord's ledge, and it turns
+   about the peg (transform-origin), for its tilt, its entrance and its swing (card-swing.ts writes
+   `transform`, which turns about the same point). Today's pin stays round: it is the line's end. */
+.experience[data-pin] { --cord:8px; --clip:10px; }
+.experience[data-pin] .xp-pin:not(.xp-pin-now) { top:calc(var(--rail-y) + var(--clip) / 2); width:16px; height:40px; border-width:1.5px; border-radius:4px; box-shadow:0 2px 0 var(--ink); }
+.experience[data-pin] .xp-pin:not(.xp-pin-now)::after { content:''; position:absolute; left:50%; top:11px; width:2px; height:11px; translate:-50% 0; border-radius:1px; background:var(--ink); }
+.experience[data-pin] .xp-card { margin-top:calc(var(--rail-y) + var(--clip) - var(--rail-h)); transform-origin:var(--pin-x) calc(var(--clip) / -2); }
 /* Today's string, and the pill hanging from it with the pin a little inside its left end */
 .experience[data-pin] .xp-end { width:auto; }
 .experience[data-pin] .xp-end .xp-stop::after { content:''; position:absolute; left:calc(var(--pin-x) - var(--line) / 2); top:var(--rail-y); height:calc(var(--rail-h) - var(--rail-y)); width:var(--line); background:var(--ink); }
@@ -115,10 +134,23 @@ html:not([data-motion="reduced"]) .experience .xp-crowd .cl-person:nth-child(3n)
 
 /* ---------- The foot: the progress bar, the key hint and Skip section ---------- */
 .experience .xp-progress { display:flex; align-items:center; gap:16px; position:absolute; z-index:3; left:var(--gutter); right:var(--gutter); bottom:max(14px,env(safe-area-inset-bottom)); }
+/* The bar is a scrubber (components/site/strip-scrub.tsx): the slider box is the 44px-tall hit
+   target, pulled back by negative margins so the foot keeps its height; the bar is drawn inside. */
+.experience .xp-scrub { flex:1 1 auto; display:flex; align-items:center; min-height:var(--hit,44px); margin-block:calc((var(--hit,44px) - 10px) / -2); cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.experience .xp-scrub:active { cursor:grabbing; }
+.experience .xp-scrub:focus-visible { outline:none; }
+.experience .xp-scrub:focus-visible .xp-bar { outline:3px solid var(--ink); outline-offset:3px; }
 .experience .xp-bar { display:block; flex:1 1 auto; height:10px; border-radius:5px; background:color-mix(in srgb,var(--card) 45%,transparent); box-shadow:inset 0 0 0 1.5px var(--ink); overflow:hidden; }
 .experience .xp-bar-fill { display:block; height:100%; border-radius:5px; background:var(--ink); transform-origin:0 50%; transform:scaleX(var(--p,0)); }
 .experience .xp-esc { color:var(--on); }
 .experience .xp-skip { --pill-pad:14px; flex:none; font-size:12px; }
+
+/* Grab the strip (use-horizontal-scroll.ts, Andrew 2026-12-02): a grab hand over the cards with a
+   mouse, a closed one while dragging. Links and buttons keep their own cursor until a drag starts.
+   overscroll-behavior-x keeps a sideways trackpad swipe from reading as the browser's Back. */
+.experience[data-pin] .xp-frame { overscroll-behavior-x:none; }
+@media (hover:hover) and (pointer:fine) { .experience[data-pin] .xp-track { cursor:grab; } }
+.experience[data-pin] .xp-frame[data-dragging], .experience[data-pin] .xp-frame[data-dragging] * { cursor:grabbing; user-select:none; }
 
 /* ---------- Short screens: the tallest card fits the frame ---------- */
 @media (min-width:700px) and (max-height:860px) {
@@ -148,6 +180,9 @@ html:not([data-motion="reduced"]) .experience .xp-crowd .cl-person:nth-child(3n)
   .experience .xp-year { height:26px; padding:0 9px; font-size:13px; }
   .experience .xp-pin { width:20px; height:20px; }
   .experience .xp-pin-now { width:28px; height:28px; }
+  .experience[data-pin] { --cord:7px; --clip:9px; }
+  .experience[data-pin] .xp-pin:not(.xp-pin-now) { width:12px; height:28px; }
+  .experience[data-pin] .xp-pin:not(.xp-pin-now)::after { top:7px; height:8px; }
   .experience[data-pin] .xp-crowd { right:16px; }
   .experience[data-pin] .xp-crowd .cl-person { height:42px; }
   .experience .xp-card { padding:16px 18px 18px; box-shadow:0 6px 0 var(--ink); }
@@ -176,7 +211,10 @@ html:not([data-motion="reduced"]) .experience .xp-crowd .cl-person:nth-child(3n)
    As a stop comes into the strip (.hs-in from the hook), its pin pops and its card swings down
    from a steeper angle to its resting tilt on the spring, turning about the pin like a tag on a
    nail. Cards are never hidden, only turned. Still under reduced motion (nothing pins there). */
-html.js:not([data-motion="reduced"]) .experience[data-pin] .xp-card { rotate:calc(var(--tilt) * -3); transition:rotate .9s var(--ease-spring); }
+/* Since the clothesline (2026-12-02) a card swings in from the right-side-down side, so the spring's
+   overshoot never lifts its far corner up through the cord. From 3deg past its tilt, not 6, since
+   the same day's "a little more subtle" (Andrew). */
+html.js:not([data-motion="reduced"]) .experience[data-pin] .xp-card { rotate:calc(var(--tilt) + 3deg); transition:rotate .9s var(--ease-spring); }
 html.js:not([data-motion="reduced"]) .experience[data-pin] .xp-item.hs-in .xp-card { rotate:var(--tilt); }
 html.js:not([data-motion="reduced"]) .experience[data-pin] .xp-pin { scale:0; transition:scale .5s var(--ease-spring) .1s; }
 html.js:not([data-motion="reduced"]) .experience[data-pin] .xp-item.hs-in .xp-pin { scale:1; }
@@ -198,6 +236,13 @@ html[data-motion="reduced"] .experience :is(.xp-card,.xp-pin) { transition:none;
 
 /* A little wider than a role card: the course pills want the room. */
 .experience[data-pin] .xp-umd { width:clamp(560px,42vw,640px); }
+/* Never narrower than its card (2026-12-02, Andrew: "Bring the 2025 a bit to the right so it's not
+   overlapping with the UMD card, and so the space between the first and next few cards stays
+   consistent"). The club pills keep to one line, so on a laptop the panel was 28 to 53px wider than
+   this stop and ran on into the gap after it: that gap looked short and the year chip, which sits
+   in the middle of the gap, landed on the card. min-content lets the stop grow to the panel, so
+   every gap is --gap again and the chip sits centred in clear air. */
+.experience[data-pin] .xp-umd { min-width:min-content; }
 
 /* The panel: the flag is its ground, clipped to its corners by .xp-umd-ground. A column: the card
    on top, the club pills at the foot. */

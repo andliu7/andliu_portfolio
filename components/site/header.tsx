@@ -1,10 +1,11 @@
 'use client';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { usePathname } from 'next/navigation';
-import { A11Y, HERO, MICROCOPY, SECTIONS } from '@/lib/site';
+import { getLenis } from '@/app/smooth';
+import { ArrowUpRight } from 'lucide-react';
+import { A11Y, HERO, MICROCOPY, RESUME, SECTIONS } from '@/lib/site';
 import { ChipMarquee } from './chip-marquee';
-import { ContactForm } from './contact-form';
-import { OpenLetter } from './open-letter';
+import { OPEN_LETTER } from './open-letter';
 import { Mark } from './mark';
 import { Menu } from './menu';
 import { PillFaces } from './pill-faces';
@@ -19,7 +20,8 @@ import { getSection, subscribeSection } from './section-state';
 //   centre  the current section's label in a pill (1200px and up), rolling when it changes; where
 //           a section has no label, the centre berry instead, a link back to the top that grows
 //           to "ANDLIU.DEV" on hover and keyboard focus
-//   right   Résumé (the PDF, a new tab; 720px and up, the menu has it on phones), Ask (an
+//   right   Résumé (the PDF, a new tab; 720px and up, the menu has it on phones), Contact me (every
+//           width, and it stays when the rest slide away; it scrolls to the contact form), Ask (an
 //           empty slot that the chat dock fills with its launcher through a portal) and the menu
 //           button (no "Visit Blueberry" pill, Andrew 2026-10-28: it did not need to be there)
 // Scrolling down sends the pills up out of the way (so they never sit on the heading you are
@@ -47,6 +49,7 @@ export function Header() {
   }, []);
 
   const { hidden, band } = useHideOnScroll();
+  const { contactRef, toContact, here } = useContactLink(home);
   const docked = useDocked(home);
   const markRef = useRef<HTMLAnchorElement>(null);
   useHello(markRef);
@@ -92,16 +95,23 @@ export function Header() {
       </div>
       <SectionLabel home={home} />
       <div className="header-right">
-        {/* Glides to the résumé preview (app/motion.tsx). With the menu open, the menu closes first,
-            then the same link is clicked again once scrolling is free. */}
-        <a ref={resumeRef} className="pill pill-berry header-resume" href={home ? '#resume' : '/#resume'}
-          onClick={event => { if (!open) return; event.preventDefault(); close(false); setTimeout(() => resumeRef.current?.click(), 600); }}>
-          <PillFaces>{MICROCOPY.resumeShort}</PillFaces>
+        {/* Opens the résumé PDF in a new tab (2026-12-02, Andrew: "The header résumé can open the
+            PDF"; it used to glide to the #resume preview, which is still there for anyone scrolling
+            and still reached by the Contents and timeline buttons). The label says PDF and the arrow
+            says it leaves the page, as the menu's own "Résumé (PDF)" does (DESIGN-RULES: say what a
+            control does). With the menu open, the menu closes too, so the page is tidy on return. */}
+        <a ref={resumeRef} className="pill pill-berry header-resume" href={RESUME} target="_blank" rel="noreferrer"
+          onClick={() => { if (open) close(false); }}>
+          <PillFaces>{MICROCOPY.resume} <ArrowUpRight size={16} aria-hidden="true" /></PillFaces>
         </a>
-        {/* Contact me (Andrew 2026-11-16): opens the letter popup (contact-form.tsx), which lives
-            here so it is on every page; it replaced the letter card on the contact page. */}
-        <OpenLetter className="pill pill-light header-contact"><PillFaces>{MICROCOPY.contactMe}</PillFaces></OpenLetter>
-        <ContactForm />
+        {/* Contact me, top right (Andrew 2026-12-02: "we never added the contact me button top right
+            of the sticky header"). It pops the letter up and glides the page to it behind the popup
+            (useContactLink, below). While Contact is on screen it steps aside (data-here,
+            globals.css), since the form is right there. */}
+        <a ref={contactRef} className="pill pill-light header-contact" href={home ? '#contact' : '/#contact'} onClick={toContact}
+          data-here={here ? '' : undefined} aria-hidden={here ? true : undefined} tabIndex={here ? -1 : undefined}>
+          <PillFaces>{MICROCOPY.contactMe}</PillFaces>
+        </a>
         {/* The chat launcher lands here (chat-dock.tsx, createPortal). display: contents, so the
             launcher is laid out as if it were a direct child of this row. */}
         <span id="hdr-ask" className="hdr-ask" />
@@ -120,6 +130,65 @@ export function Header() {
       {open && <Menu onClose={close} home={home} />}
     </header>
   );
+}
+
+// Contact me. The letter pops up at once and the page glides down to Let's compare notes behind
+// it (2026-12-02, Andrew: "Maybe the Contact me comes up as a popup and then in the background the
+// page scrolls down to Let's compare notes"), so closing it leaves them at the same letter on the
+// page, filled in (contact-form.tsx, useLetterPopup: it is one card, lifted into a modal). The
+// pill and the chat both fire OPEN_LETTER; the form opens the popup and marks the event handled,
+// and this glides, like Résumé's (app/motion.tsx): slow, then quick, so the sections on the way
+// flash past. Under reduced motion, or before Lenis starts, it jumps instead. On About the popup
+// opens and nothing scrolls (there is no #contact there); on a page with no letter at all it goes
+// home to the form. Ctrl or Cmd-click still opens /#contact as a link. `here` is true while Contact
+// is the current section (section-state.ts), so the pill can step aside.
+function useContactLink(home: boolean) {
+  const contactRef = useRef<HTMLAnchorElement>(null);
+  const [here, setHere] = useState(false);
+  useEffect(() => {
+    if (!home) { setHere(false); return; }
+    setHere(getSection() === 'contact');
+    return subscribeSection(id => setHere(id === 'contact'));
+  }, [home]);
+
+  const glide = useCallback(() => {
+    const target = document.getElementById('contact');
+    if (!target) return;
+    const lenis = getLenis();
+    // Land below the header (html's scroll-padding-top is its height), as every other jump does:
+    // the section has almost no top padding of its own (contact.css), so its top at 0 hid the
+    // eyebrow under the header.
+    const room = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const y = window.scrollY + target.getBoundingClientRect().top - room;
+    const distance = Math.abs(y - window.scrollY);
+    if (document.documentElement.getAttribute('data-motion') === 'reduced') {
+      if (lenis) lenis.scrollTo(y, { immediate: true });
+      else window.scrollTo({ top: y, behavior: 'instant' });
+    } else if (lenis) lenis.scrollTo(y, { duration: Math.min(3.2, 1.2 + distance / 4000), easing: t => t * t * t });
+    else window.scrollTo({ top: y, behavior: 'instant' });
+    history.pushState(null, '', '#contact');
+  }, []);
+
+  const toContact = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.dispatchEvent(new Event(OPEN_LETTER));
+  };
+
+  useEffect(() => {
+    const ask = (event: Event) => {
+      // After every listener has run, so the form has had its chance to open the popup.
+      queueMicrotask(() => {
+        const opened = (event as Event & { handled?: boolean }).handled;
+        if (home) glide();
+        else if (!opened) window.location.assign('/#contact'); // no letter on this page
+      });
+    };
+    window.addEventListener(OPEN_LETTER, ask);
+    return () => window.removeEventListener(OPEN_LETTER, ask);
+  }, [home, glide]);
+
+  return { contactRef, toContact, here };
 }
 
 // The mark says hello once: when the loader lifts (html.is-loaded), it borrows the director's tap

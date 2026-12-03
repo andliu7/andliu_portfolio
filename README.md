@@ -33,7 +33,7 @@ island/                a separate game with its own index.html, copied to public
 - **Frontend** is everything the browser runs: `app/`, `components/`, `lib/`, `public/`.
 - **Backend** is `worker/`. The site itself is static files on GitHub Pages, so anything in it is public. The chat needs a secret API key, so the browser asks the Worker, and the Worker, which holds the key, asks the model.
 - `.tsx` files with `'use client'` at the top run in the browser (buttons, animation). Files without it run once at build time and become plain HTML.
-- `.md` files are Markdown, notes for people. `SITE-PLAN.md` is the design plan the code comments refer to.
+- `.md` files are Markdown, notes for people. `SITE-PLAN.md` is the design plan the code comments refer to. `DESIGN-RULES.md` is the usability rulebook (from UMD CMSC434) every visible change is checked against.
 - `package.json` lists the libraries (`dependencies`) and the commands (`scripts`). `npm ci` installs exactly the versions in `package-lock.json`.
 
 ## Content
