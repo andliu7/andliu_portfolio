@@ -61,15 +61,15 @@ export function Terrapin({ label, className, children }: { label?: string; class
         {/* the bar at mid thigh, four plates a side, then the hands over it */}
         <g transform="translate(0 24)">
           <rect x="8" y="272" width="424" height="12" rx="6" fill="#B8B8C0" stroke="#000000" strokeWidth="4" />
-          {/* four plates a side, big to small going in, so he is lifting 4 plates (Andrew 2026-10-28) */}
+          {/* four plates a side, all the big size: 4 plates, so four 45s (Andrew 2026-12-03: "make the plates all that large size"; they used to step down going in) */}
           <rect x="14" y="226" width="19" height="104" rx="7" fill="#9A9AA4" stroke="#000000" strokeWidth="5" />
-          <rect x="36" y="234" width="17" height="88" rx="6" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
-          <rect x="56" y="242" width="15" height="72" rx="6" fill="#9A9AA4" stroke="#000000" strokeWidth="5" />
-          <rect x="74" y="250" width="13" height="56" rx="5" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
+          <rect x="35" y="226" width="19" height="104" rx="7" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
+          <rect x="56" y="226" width="19" height="104" rx="7" fill="#9A9AA4" stroke="#000000" strokeWidth="5" />
+          <rect x="77" y="226" width="19" height="104" rx="7" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
           <rect x="407" y="226" width="19" height="104" rx="7" fill="#9A9AA4" stroke="#000000" strokeWidth="5" />
-          <rect x="387" y="234" width="17" height="88" rx="6" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
-          <rect x="369" y="242" width="15" height="72" rx="6" fill="#9A9AA4" stroke="#000000" strokeWidth="5" />
-          <rect x="353" y="250" width="13" height="56" rx="5" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
+          <rect x="386" y="226" width="19" height="104" rx="7" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
+          <rect x="365" y="226" width="19" height="104" rx="7" fill="#9A9AA4" stroke="#000000" strokeWidth="5" />
+          <rect x="344" y="226" width="19" height="104" rx="7" fill="#B8B8C0" stroke="#000000" strokeWidth="5" />
           <circle cx="110" cy="278" r="16" fill="#B8844A" stroke="#000000" strokeWidth="5" />
           <circle cx="330" cy="278" r="16" fill="#B8844A" stroke="#000000" strokeWidth="5" />
         </g>
