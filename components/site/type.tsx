@@ -2,6 +2,14 @@ import type { CSSProperties } from 'react';
 
 // Display type helpers. All four are server components: plain markup, no state, no effects.
 // Motion (letters rising, words lighting) is CSS and the sections' client enhancers.
+//
+// Used by: menu.tsx (TwoVoice) and flip-heading.tsx (parseTwoVoice). Unused as of 2026-12-04:
+// nothing imports Letters, SplitHeading or FitHeading from here (app/sections/hero.tsx and work/rise.tsx
+// each have their own Letters). The CSS (.split, .two-voice, .fit) is in app/globals.css.
+//
+// Pattern: `as: Tag = 'h2'` in the props. The caller writes as="h1"; inside, the prop is renamed
+// to Tag (a JSX element name held in a variable must start with a capital) and defaults to 'h2'.
+// So <Tag> renders whichever element the caller asked for.
 
 /** The elements a display line may render as. A closed list, so TypeScript can check the props. */
 export type TextTag = 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span' | 'div';
@@ -75,6 +83,8 @@ export function FitHeading({ text, as: Tag = 'h2', max, id, className = '' }: { 
   </Tag>;
 }
 
+// The character count of the longest line (at least 1), which becomes --chars for .fit.
+// Array.from(line) counts whole characters, where line.length would count an emoji as two.
 function longestLine(text: string) {
   return Math.max(1, ...text.split('\n').map(line => Array.from(line).length));
 }

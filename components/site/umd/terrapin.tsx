@@ -12,6 +12,8 @@ import './terrapin.css';
 // The idle animation is CSS only (terrapin.css): everything above the legs (.tp-lift) rises a
 // few px and settles on the site's spring, once every 3.6s, like a slow rep. Reduced motion
 // stops it. A plain server component: no state, no effects.
+//
+// Used by: sweaty-terrapin.tsx, which wraps it in a button. CSS: terrapin.css (prefix tp-).
 
 // A chunky collegiate M, 60 wide and 44 tall: slab serifs at the top and foot of each leg, and a
 // short V, so the open space between the legs survives the outlines.
@@ -20,6 +22,8 @@ export const SLAB_M = 'M0 0 H18 L30 15 L42 0 H60 V8 H55 V36 H60 V44 H40 V36 H44 
 // `children` is drawn on top of the terrapin in its own coordinates (the sweat drops,
 // sweaty-terrapin.tsx). Inside a button the button carries the name, so `label` may be omitted
 // and the drawing is then hidden from screen readers.
+// Pattern: `{...(cond ? a : b)}` on an element spreads one of two sets of attributes onto it:
+// a role and a name when there is a label, aria-hidden when there is not.
 export function Terrapin({ label, className, children }: { label?: string; className?: string; children?: ReactNode }) {
   return (
     <svg className={`tp ${className ?? ''}`} viewBox="0 0 440 440" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
@@ -53,7 +57,7 @@ export function Terrapin({ label, className, children }: { label?: string; class
         <path d="M200 110 q20 16 40 0" fill="none" stroke="#000000" strokeWidth="5" strokeLinecap="round" />
         <ellipse cx="184" cy="104" rx="8" ry="5" fill="#F4A7B9" />
         <ellipse cx="256" cy="104" rx="8" ry="5" fill="#F4A7B9" />
-        {/* arms: an ink stroke under a green one, shoulder to hand */}
+        {/* arms: a black stroke under a narrower tan one (#B8844A, the head's colour), shoulder to hand */}
         <path d="M128 176 q-22 50 -18 120" fill="none" stroke="#000000" strokeWidth="30" strokeLinecap="round" />
         <path d="M128 176 q-22 50 -18 120" fill="none" stroke="#B8844A" strokeWidth="20" strokeLinecap="round" />
         <path d="M312 176 q22 50 18 120" fill="none" stroke="#000000" strokeWidth="30" strokeLinecap="round" />

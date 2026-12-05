@@ -11,13 +11,21 @@ import './pipeline.css';
 // tiles and arrows are decoration. `compact` is the index row's small hover picture: tiles and
 // arrows only. Steps run across on a wide card and down on a narrow one (a container query).
 // A server component: plain markup.
+//
+// Used by: art.tsx (as PROJECT_ART.studio) and app/sections/projects.tsx. Uses: STUDIO_FLOW
+// (lib/site.ts) for the steps, logos.tsx for the brand tiles. CSS: pipeline.css (prefix pl-).
 
+// Steps whose tile is a drawn lucide icon instead of a brand logo, by step id.
 const LUCIDE = { raster: Grid3x3, video: Clapperboard } as const;
 
+// One brand logo on its brand colour.
 function Tile({ logo }: { logo: LogoKey }) {
   return <span className="pl-tile" style={{ background: LOGOS[logo].bg }}><LogoMark logo={logo} /></span>;
 }
 
+// A step's row of tiles: one per tool, then the drawn icon if the step has one, and a small mic
+// on the compose step. `id as keyof typeof LUCIDE` tells TypeScript to allow the lookup; for
+// any other id it comes back undefined and nothing is drawn.
 function Icons({ id, tools }: { id: string; tools: readonly string[] }) {
   const Drawn = LUCIDE[id as keyof typeof LUCIDE];
   return (

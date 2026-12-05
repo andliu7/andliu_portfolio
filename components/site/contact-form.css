@@ -1,8 +1,10 @@
 /* The contact form (contact-form.tsx): the site's one card (.ink-card in app/globals.css: 1.5px ink
    outline, 28px radius, solid ink lip), in paper, on the twilight sky. Simplified 2026-11-23 to
    the usual shape: name and a way to reach them side by side, the message, Send. 2026-12-02: the
-   popup is gone and the card grows with the screen, so "I'm looking for" and the signature are
-   back on it; later that day it became one tall column, a sheet of letter paper (Andrew: "It
+   full-screen popup went and the card grows with the screen, so "I'm looking for" and the
+   signature are back on it (a popup returned the same day as this same card lifted into a
+   dialog, see "The popup" block below); later that day it became one tall column, a sheet of
+   letter paper (Andrew: "It
    should be long ways vertically"). Every selector starts with .cf.
 
    The card sits on a dark ground, whose tokens it would otherwise inherit (paper text, apricot

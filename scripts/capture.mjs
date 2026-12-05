@@ -14,6 +14,11 @@
 // Machine safety: ONE headless Chrome (the installed one, through puppeteer-core) and one tiny
 // node static server, both closed in a finally block; the Chrome process is killed by pid if a
 // polite close fails. Nothing here spawns python or any other server.
+//
+// Run by: hand only (no npm script), on Andrew's machine: two of its sources are sibling folders
+// of this repo (MOUNTS below). lib/site.ts points at what it writes (IMAGES and CREDITS).
+// Leans on puppeteer-core (drives Chrome) and sharp (crops and converts images). ES module
+// basics are explained in scripts/build-system-prompt.mjs.
 
 import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -30,6 +35,7 @@ const BB_LIVE = 'https://andliu7.github.io/blueberry/';
 const PORT = 4317;
 const LOCAL = `http://127.0.0.1:${PORT}`;
 
+// The command line: bare words are the steps to run (none means all), --flags are options.
 const args = process.argv.slice(2);
 const steps = args.filter(a => !a.startsWith('--'));
 const want = step => steps.length === 0 || steps.includes(step);
@@ -52,6 +58,9 @@ const MIME = {
   '.wav': 'audio/wav', '.pdf': 'application/pdf', '.txt': 'text/plain',
 };
 
+// A small read-only web server on 127.0.0.1:4317 for the three local sources. createServer
+// calls the function once per request. Wrapping listen() in a Promise lets the caller write
+// `await startServer()` and get the server once it is up.
 function startServer() {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, LOCAL).pathname);
@@ -80,6 +89,7 @@ const kb = bytes => `${Math.round(bytes / 1024)} KB`;
 const RATIO = 16 / 10;
 const DSF = 2;
 
+// Widens or heightens a box about its own centre until it is exactly 16:10. Called by shoot().
 function fitRatio({ x, y, w, h }) {
   if (w / h < RATIO) { const nw = h * RATIO; x -= (nw - w) / 2; w = nw; }
   else { const nh = w / RATIO; y -= (nh - h) / 2; h = nh; }
@@ -137,6 +147,9 @@ async function trainerUsable(page) {
 }
 
 // Subject boxes. Each runs inside the page and returns { x, y, w, h } in document pixels.
+// "Runs inside the page": shoot() hands the function to page.evaluate, which sends its source to
+// Chrome and runs it there. So `document`, `innerWidth` and `scrollY` below are the page's, and
+// these functions cannot see any variable of this script.
 
 // Home: the hero alone (wordmark, headline, call to action and the berry), boxed symmetric about
 // the page centre so the berry on the right is inside it, starting under the 56px header strip.
@@ -216,6 +229,7 @@ function boxGuide() {
   return { x: c.left + c.width / 2 - w / 2, y: top, w, h };
 }
 
+// The `work` step: the five project screenshots, each written at two sizes by writeWork.
 async function captureWork(browser) {
   console.log('work: Blueberry and project screens');
   const page = await browser.newPage();
@@ -335,6 +349,8 @@ async function captureCredits(browser) {
   writeFileSync(file, `[\n${list.map(e => `  ${JSON.stringify(e)}`).join(',\n')}\n]\n`);
 }
 
+// The `pending` step: copies one image out of the sibling second-brain folder for Andrew to
+// approve by hand. It throws if that file is not on this machine.
 function copyPending() {
   const from = join(projects, 'second-brain', 'rounds', 'P2b', 'crit3', 'grid-1440.png');
   const to = join(root, '_ref', 'pending', 'second-brain-grid-1440.png');
@@ -343,6 +359,8 @@ function copyPending() {
   console.log('pending: copied second-brain grid-1440.png to _ref/pending/ (not public/)');
 }
 
+// The script body: the steps asked for, with the server and Chrome shared by the three that
+// need a browser, and both shut down in `finally` whatever happens.
 if (want('pending')) copyPending();
 
 if (want('work') || want('island') || want('credits')) {

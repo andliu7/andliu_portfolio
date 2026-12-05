@@ -14,7 +14,8 @@ import './contents.css';
 // (globals.css, the same object as the project fan cards) holding a numbered row per section on
 // the page (CONTENTS.rows in lib/site.ts), two columns on a wide screen. The rows are lines inside
 // that card, never cards of their own. Each row is a plain in-page link; the director's link
-// delegate (app/motion.tsx) scrolls to it, and #island goes through the island's own delegate.
+// delegate (app/motion.tsx) scrolls to it, #island included (the island once had a delegate of
+// its own; no longer true as of 2026-12-04: nothing but the director routes in-page links).
 // The card tilts up into place as it scrolls in (Andrew 2026-10-06: "make the content page after
 // the flag scroll up like this"), now a CSS view timeline instead of the old dark ContainerScroll
 // frame, which put a card around a card.
@@ -23,6 +24,8 @@ import './contents.css';
 // short line over it. The compass sticker (top left) spins when pressed (CompassSpin); Maryland
 // (top right) tilts toward the pointer.
 // A server component: the roll on view and the compass are the client pieces; the rest is CSS.
+// Used by: app/page.tsx. Uses: contents.client.tsx (CompassSpin, FlipOnView), contents-icons.tsx
+// (ROW_ICONS), TiltFrame, FlipHeading and the copy in lib/site.ts (CONTENTS).
 
 export default function Contents() {
   return (
@@ -40,6 +43,8 @@ export default function Contents() {
       <nav className="toc-nav ink-card" aria-label={CONTENTS.label}>
         <ol className="toc-list">
           {CONTENTS.rows.map((row, i) => {
+            // A component is just a function, so it can be looked up in a table and rendered as
+            // <Icon />. A row with no icon in the table gets none. The number is "01", "02", ...
             const Icon = ROW_ICONS[row.href];
             return (
               <li key={row.href}>

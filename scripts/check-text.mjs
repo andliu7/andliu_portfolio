@@ -2,7 +2,7 @@
 // returning; integration runs it with no arguments, and it must pass.
 //
 //   node scripts/check-text.mjs                 the whole check
-//   node scripts/check-text.mjs --only app/sections/hero,components/ui/portfolio-hero.tsx
+//   node scripts/check-text.mjs --only app/sections/hero,components/ui/project-fan.tsx
 //                                               the same check, reporting only findings in files
 //                                               under those paths (for a piece checking its own
 //                                               files while others are mid-edit)
@@ -16,11 +16,17 @@
 //   island     no island image path outside app/sections/island* (the finale owns it)
 //   title      the Blueberry title is typed once, in lib/site.ts (BLUEBERRY_TITLE)
 //   garden     no "The garden" entry in lib/site.ts (gardening is not a hobby, plan A12)
-//   mit        glyph-portal keeps its MIT notice
+//   (mit)      removed 2026-11-12 with components/ui/glyph-portal.tsx; there is no such rule now
 //   images     every IMAGES file that exists is at least its declared width
 //   portraits  every PORTRAITS src and cutout exists
 //   impact     lib/impact.json and IMPACT list the same series, each with a source; size caps
 //   prompt     worker/system-prompt.txt is what scripts/build-system-prompt.mjs generates
+//
+// Run by: hand (no npm script, and the deploy workflow does not run it). It only reads; the one
+// thing it starts is scripts/build-system-prompt.mjs --check. Exit code 1 means findings.
+// How it is laid out: the rules run top to bottom as plain statements, each calling fail() to
+// add a finding; the Report block at the end prints them. ES module basics are explained in
+// scripts/build-system-prompt.mjs.
 
 import { existsSync, readFileSync, readdirSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
@@ -30,10 +36,13 @@ import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// A path as the repo writes it: relative to the root, forward slashes on every OS.
 const rel = file => relative(root, file).split(sep).join('/');
+// Every rule reports through fail(); nothing is printed until the Report block.
 const findings = [];
 const fail = (rule, file, line, message) => findings.push({ rule, file, line, message });
 
+// --only a,b: the path prefixes to report on, or null for everything.
 const onlyArg = process.argv.indexOf('--only');
 const only = onlyArg > -1 ? (process.argv[onlyArg + 1] ?? '').split(',').filter(Boolean) : null;
 
@@ -43,6 +52,9 @@ const only = onlyArg > -1 ? (process.argv[onlyArg + 1] ?? '').split(',').filter(
 
 const TEXT = /\.(tsx?|mjs|cjs|jsx?|css|json|md|txt|html|toml)$/;
 
+// Every text file under `dir` (or `dir` itself if it is a file), as absolute paths. It calls
+// itself for each subfolder and skips node_modules and dot folders. `out = []` is a default
+// argument: the first call starts the list and the inner calls pass it along.
 function walk(dir, out = []) {
   const abs = join(root, dir);
   if (!existsSync(abs)) return out;
@@ -56,10 +68,15 @@ function walk(dir, out = []) {
   return out;
 }
 
+// The files under several folders, once each (a Set drops repeats; [...set] makes an array again).
 const files = dirs => [...new Set(dirs.flatMap(dir => walk(dir)))];
 const read = file => readFileSync(file, 'utf8');
+// The 1-based line number of a character position: count the line breaks before it.
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
+// The plain-search rules: one finding for every place any of `needles` appears in `dirs`.
+// JavaScript: the last parameter is an options object destructured in the signature, with
+// defaults, so callers can pass { skip, message }, either one, or nothing.
 function grepRule(rule, dirs, needles, { skip = () => false, message } = {}) {
   for (const file of files(dirs)) {
     if (skip(rel(file))) continue;
@@ -80,11 +97,16 @@ function grepRule(rule, dirs, needles, { skip = () => false, message } = {}) {
 
 // A "word" is natural language: letters, maybe an apostrophe, maybe one closing punctuation mark.
 // Selectors, class lists, CSS values and paths ("a[href]", "var(--line)", "expo.out") are not.
+// The `words` count below is what the "more than 3 words" test uses.
 const WORD = /^[A-Za-z][A-Za-z'’]*[,.;:!?]?$/;
 const words = text => text.split(/\s+/).filter(token => WORD.test(token)).length;
 
+// Attributes whose strings are never copy, however many words they hold.
 const SKIP_ATTRS = new Set(['className', 'style', 'd', 'viewBox', 'points', 'transform', 'sizes', 'srcSet', 'media', 'aria-hidden']);
 
+// True when a string sits somewhere that cannot be copy: an import or export line, one of the
+// SKIP_ATTRS (as a JSX attribute or an object key), or a type. It walks up the syntax tree from
+// the node through its parents.
 function skipped(node) {
   for (let up = node.parent; up; up = up.parent) {
     if (ts.isImportDeclaration(up) || ts.isExportDeclaration(up)) return true;
@@ -95,6 +117,9 @@ function skipped(node) {
   return false;
 }
 
+// The copy rule for one file. The TypeScript compiler parses the file into a syntax tree (it is
+// used as a library here, nothing is compiled), `visit` walks every node, and each string
+// literal, template piece and run of JSX text is measured by `report`.
 function checkCopy(file) {
   const text = read(file);
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -123,7 +148,7 @@ for (const file of files(COPY_DIRS)) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// emdash, demo, banned, island, title, garden, mit
+// emdash, demo, banned, island, title, garden (the mit rule is gone, see the note further down)
 // ---------------------------------------------------------------------------------------------
 
 grepRule('emdash', ['app', 'components', 'lib', 'worker', 'scripts', 'SITE-PLAN.md'], [String.fromCharCode(0x2014)], { message: () => 'an em dash' });
@@ -166,6 +191,8 @@ if (siteText.includes('The garden')) fail('garden', 'lib/site.ts', lineOf(siteTe
 // images and portraits: lib/site.ts has no imports, so it transpiles and loads on its own
 // ---------------------------------------------------------------------------------------------
 
+// lib/site.ts as a loaded module. Same idea as loadSite in build-system-prompt.mjs, but through
+// a temp file instead of a data: URL; the file is removed as soon as the import has finished.
 async function loadSite() {
   const js = ts.transpileModule(siteText, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const dir = mkdtempSync(join(tmpdir(), 'check-text-'));
@@ -177,6 +204,10 @@ async function loadSite() {
 // The pixel width from the file header: PNG, JPEG, WebP (VP8, VP8L, VP8X) or SVG.
 function imageWidth(file) {
   const b = readFileSync(file);
+  // PNG: the file opens with the bytes 89 'P' 'N' 'G', and the width is a 4-byte number at 16.
+  // JPEG: opens with FF D8, then a chain of segments; the width is in the first "start of frame"
+  // segment (markers C0 to CF, except C4, C8 and CC, which are other things).
+  // WebP: 'RIFF' .... 'WEBP', then one of three chunk kinds, each storing the width its own way.
   if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return b.readUInt32BE(16);
   if (b[0] === 0xff && b[1] === 0xd8) {
     let i = 2;
@@ -206,6 +237,7 @@ function imageWidth(file) {
   return null;
 }
 
+// One images finding if a file in public/ is narrower than lib/site.ts says it is.
 function checkWidth(key, src, min) {
   const file = join(root, 'public', src);
   if (!existsSync(file)) return; // not produced yet (capture runs in batch 2)
@@ -214,6 +246,8 @@ function checkWidth(key, src, min) {
   else if (width < min) fail('images', `public${src}`, 0, `${key}: ${width}px wide, declared ${min}px`);
 }
 
+// JavaScript: Object.entries gives [key, value] pairs (Python's dict.items()), and
+// `const [key, image]` unpacks each pair.
 const site = await loadSite();
 for (const [key, image] of Object.entries(site.IMAGES)) {
   checkWidth(key, image.src, image.w);
@@ -246,6 +280,7 @@ if (existsSync(impactPath)) {
   for (const id of inCopy) if (!inJson.has(id)) fail('impact', 'lib/site.ts', 0, `IMPACT series ${id} is not in lib/impact.json`);
 }
 
+// lib/bb-deck.json is not in the repo today, so this size cap does nothing until it comes back.
 const deckPath = join(root, 'lib/bb-deck.json');
 if (existsSync(deckPath) && statSync(deckPath).size > 20 * 1024) fail('impact', 'lib/bb-deck.json', 0, 'over 20 KB');
 
@@ -254,6 +289,7 @@ if (existsSync(deckPath) && statSync(deckPath).size > 20 * 1024) fail('impact', 
 // ---------------------------------------------------------------------------------------------
 
 if (existsSync(join(root, 'scripts/build-system-prompt.mjs'))) {
+  // Runs the other script as a child process with this same node binary and reads its exit code.
   const run = spawnSync(process.execPath, ['scripts/build-system-prompt.mjs', '--check'], { cwd: root, encoding: 'utf8' });
   if (run.status !== 0) fail('prompt', 'worker/system-prompt.txt', 0, `not what scripts/build-system-prompt.mjs generates ${(run.stdout + run.stderr).trim().slice(0, 200)}`);
 }

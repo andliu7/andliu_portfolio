@@ -4,6 +4,8 @@ import { LoopVideo } from './loop-video';
 // A screenshot from IMAGES as a plain <img> with its 800 / full-size srcset (the site is a static
 // export, so no next/image). width and height reserve the 16:10 box before the file arrives.
 // A server component.
+//
+// Used by: app/sections/projects.tsx. Uses: IMAGES (lib/site.ts), LoopVideo for video entries.
 
 export function Shot({ image, sizes, className = '', eager = false }: {
   image: ImageKey;

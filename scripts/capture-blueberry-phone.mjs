@@ -11,6 +11,11 @@
 // Shoots the LIVE site, so rerunning it picks up whatever Blueberry has shipped since.
 // Machine safety: one headless Chrome (the installed one, through puppeteer-core), closed in a
 // finally block and killed by pid if a polite close fails.
+//
+// Run by: hand only (no npm script). lib/site.ts lists the files it writes (its phone-screen
+// list and IMAGES.bbSiteHome). Leans on puppeteer-core to drive Chrome and sharp
+// to convert PNG to WebP. ES module basics (imports, import.meta.url, top-level await) are
+// explained in scripts/build-system-prompt.mjs.
 
 import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,11 +29,15 @@ const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const BB_LIVE = 'https://andliu7.github.io/blueberry/';
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 
+// The command line after `node <script>`: --out=<dir> picks the folder (slice(6) cuts off the
+// six characters of "--out="), and any word without dashes is a shot name to keep.
 const args = process.argv.slice(2);
 const outArg = args.find(a => a.startsWith('--out='));
 const outDir = outArg ? outArg.slice(6) : join(root, 'public', 'work', 'blueberry-phone');
 const only = args.filter(a => !a.startsWith('--'));
 
+// Pattern: a promise that resolves after `ms`, so `await sleep(800)` is Python's time.sleep(0.8)
+// without blocking the process.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const kb = bytes => `${Math.round(bytes / 1024)} KB`;
 
@@ -53,6 +62,10 @@ const SHOTS = [
   { name: 'game-search', hash: '#/app/search' },
 ];
 
+// One screen: load the route, wait for it to settle, screenshot, convert, print its size and
+// where the app ended up (some routes redirect). Called once per shot by the loop below.
+// Note: page.evaluate(fn) runs `fn` inside the web page, not in this script, so `document` and
+// `location` in those functions are the page's.
 async function shoot(page, shot) {
   // A fresh document each time (about:blank first) so a hash change is a real load, not an
   // in-app navigation that could keep the last screen's scroll or sheet.
@@ -71,6 +84,8 @@ async function shoot(page, shot) {
   console.log(`  ${shot.name}.webp  ${kb(statSync(out).size)}  (landed on "${where}")`);
 }
 
+// The script body. Chrome gets a throwaway profile folder, and the `finally` block runs whether
+// the shots worked or threw, so Chrome is always closed and the folder always removed.
 mkdirSync(outDir, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'andliu-bbphone-'));
 let browser = null;
@@ -104,6 +119,8 @@ try {
     catch (e) { console.log(`  ${shot.name}: FAILED ${e.message}`); }
   }
 } finally {
+  // JavaScript: `browser?.process()?.pid` is optional chaining. If launch failed, browser is
+  // still null and the whole expression is undefined instead of an error.
   const pid = browser?.process()?.pid;
   await browser?.close().catch(() => {});
   if (pid) { try { process.kill(pid); } catch { /* already gone */ } }

@@ -24,11 +24,26 @@
 // rephrase" and "let me start over" come from its cue list. Its cues can rewrite ordinary sentences,
 // so every cue here that is also everyday English has a guard, and the sentences that break it
 // ("Hi John, sorry for the late reply") are tests.
+//
+// Used by: components/site/contact-form.tsx, which calls cleanDictation on what the microphone
+// heard (the listening itself is components/site/use-dictation.ts), and lib/dictation.test.mjs.
+// It imports nothing. The one export is cleanDictation, at the bottom; everything above is its
+// helpers. Read it bottom up: cleanDictation, then repair, then replaceFrom and replaceWeak.
+//
+// TypeScript: `(found: string)` and `tokens: string[]` are type annotations, like Java's
+// parameter types written after the name; `string[][]` is a list of lists. They are erased when
+// the file is built and change nothing at run time.
+// Regex: /.../ is a regular expression literal. The letters after the closing slash are flags:
+// g = every match and not just the first, i = ignore case, u = Unicode mode, which is what lets
+// \p{L} (any letter) and \p{N} (any digit) work. (?:...) groups without capturing and \b is a
+// word boundary, both as in Python's re.
 
 // "Uh huh" and "mm hmm" are answers, so they stay. A filler with a comma each side takes both commas.
 const FILLERS = /\b(?:uh[- ]huh|mm+[- ]hm+)\b|,\s*\b(?:um+|uh+|er+|erm+|hm+|mm+)\b,|\b(?:um+|uh+|er+|erm+|hm+|mm+)\b[,.]?/gi;
 // Capitals mean a name rather than a noise: "the ER", "UH Manoa".
 const dropFiller = (found: string) => (/[A-Z]{2}/.test(found) || /^(?:uh[- ]huh|mm+[- ]hm+)$/i.test(found) ? found : ' ');
+// Cues are lists of bare words so they can be matched word by word against the speech (matchAt).
+// These ones throw away what was said before them.
 const RESTARTS = [
   ['let', 'me', 'rephrase', 'that'], ['let', 'me', 'rephrase'], ['let', 'me', 'start', 'over'],
   ['no', 'scratch', 'that'], ['actually', 'scratch', 'that'], ['scratch', 'that'], ['strike', 'that'], ['never', 'mind'],
@@ -41,6 +56,9 @@ const CUES = [
 // Everyday words too, so these only correct a like-for-like swap: "at 2 actually 3".
 const WEAK_CUES = [['or', 'actually'], ['actually'], ['sorry'], ['wait']];
 
+// The word lists below are lookup tables for the rules. The ones that are only ever asked "is
+// this word in here?" are a Set (Python's set, .has() is `in`); the ones also looped over or
+// joined into a pattern are plain arrays.
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 // Not "tonight": "tomorrow morning | tonight" would keep the morning.
 const NEAR_DAYS = ['today', 'tomorrow', 'yesterday'];
@@ -136,10 +154,15 @@ const OPENER_LOOK_BACK = 5; // the same for an anchor as common as "the" or "to"
 const SHORT = 4; // the longest replacement accepted with no anchor to confirm it
 const SHORTEST = 2; // the same when the words it would replace already ended their sentence
 
+// A word as the rules compare it: lower case, with punctuation trimmed off both ends (an
+// apostrophe inside or at the end is kept, so "don't" stays whole).
 const bare = (word: string) => word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, '');
+// Splits on whitespace and drops empty pieces. filter(Boolean) keeps only truthy values.
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
+// True when the word closes a sentence: . ? or ! at its end, allowing a closing quote or bracket.
 const endsSentence = (word = '') => /[.?!]["')]*$/.test(word);
 
+// 'number', 'day', 'month' or null. This is what "like for like" means throughout the file.
 function kindOf(word: string) {
   const w = bare(word);
   if (NUMBERS.test(w)) return 'number';
@@ -155,12 +178,16 @@ function sentenceStart(tokens: string[]) {
   return Math.max(i, 0);
 }
 
+// A rough test for "this already has a subject or a verb": any pronoun, common verb, form of
+// "be" or auxiliary in it.
 const saysSomething = (sentence: string[]) => sentence.some(word => {
   const w = bare(word);
   return PRONOUNS.has(w) || COMMON_VERBS.has(w) || BE.test(w) || AUXILIARIES.test(w);
 });
 
 // The cue that starts at tokens[at], longest first so "sorry i mean" beats "sorry".
+// JavaScript: `a ?? b` is a, unless a is null or undefined, then b. Reading past the end of an
+// array gives undefined instead of an error, so `tokens[i] ?? ''` is the safe way to peek.
 function matchAt(tokens: string[], at: number, list: string[][]) {
   return list.find(cue => cue.every((word, i) => bare(tokens[at + i] ?? '') === word && (i === cue.length - 1 || !endsSentence(tokens[at + i]))));
 }
@@ -183,6 +210,7 @@ function anchorAt(before: string[], first: string) {
   return -1;
 }
 
+// True for the "i mean" and "i meant" cues. JavaScript: .at(-1) is the last item (Python's [-1]).
 const isMean = (cue: string[]) => /^mean/.test(cue.at(-1) ?? '');
 
 // The cue's words are being used as plain English.
@@ -207,6 +235,8 @@ function notACorrection(cue: string[], before: string[], after: string[]) {
 // "by may" is the month, and "we may" is not.
 const isMonthMay = (before: string[]) => bare(before.at(-1) ?? '') === 'may' && BEFORE_A_DATE.has(bare(before.at(-2) ?? ''));
 
+// The same question for a restart cue ("scratch that", "never mind", "let me rephrase"): is it
+// plain English here? `rest` is the speech from the cue onward, cue included. Called by repair.
 function notARestart(restart: string[], before: string[], rest: string[]) {
   const prev = bare(before.at(-1) ?? '');
   // These say what they are, so only being reported can make them plain: "she said let me rephrase".
@@ -253,6 +283,11 @@ function sharedTail(before: string[], spoken: string[]) {
   return n;
 }
 
+// What to do about one correction, counted in words from the end of what is kept so far:
+// drop the last `cut` words, but put the last `keep` of those back after the replacement, and
+// take the first `take` words of the replacement now (1 if not given). `guess` marks a plan made
+// with no evidence, which a restart cue only trusts when clearGuess agrees.
+// TypeScript: `type` names an object shape, and a `?` after a field name means it may be missing.
 type Plan = { cut: number; keep: number; take?: number; guess?: boolean };
 
 // Same-length stretches that share words and differ in one. `strict` wants more than one shared
@@ -336,6 +371,8 @@ function swapKind(before: string[], spoken: string[]) {
 
 // "add milk | oat milk": the last word is said again with a new word in front of it, so only the
 // phrase goes and the verb stays. "add the milk | oat milk" takes the article too.
+// TypeScript: `Plan | null` is a union type: the function returns a Plan or null, and callers
+// must check which before using it.
 function swapHead(before: string[], spoken: string[]): Plan | null {
   const first = bare(spoken[0] ?? '');
   if (spoken.length < 2 || bare(before.at(-1) ?? '') !== bare(spoken[1]) || COMMON_VERBS.has(first) || DETERMINERS.has(first)) return null;
@@ -472,6 +509,8 @@ function replaceWeak(before: string[], after: string[], cue: string[]): Plan | n
 
 // The replacement's opening goes in, then the words the swap kept, then the speech goes on. Returns
 // how many words of the replacement went in.
+// JavaScript: setting an array's length shortens it in place, so `out.length -= n` drops the
+// last n words. `push(...list)` appends every item of a list (Python's extend).
 function swapIn(out: string[], plan: Plan, after: string[]) {
   const take = plan.take ?? 1;
   const tail = plan.keep ? out.slice(out.length - plan.keep) : [];
@@ -482,6 +521,10 @@ function swapIn(out: string[], plan: Plan, after: string[]) {
 
 // Applies every correction in one stretch of speech; `earlier` is the stretch before this pause,
 // and a cue that reaches back into it takes those words over into this stretch.
+// The main loop walks the words once with `at`. At each position it asks: does a restart cue
+// start here, else a strong cue, else a weak one? If one does and its guards pass, the plan is
+// applied to `out` and `at` jumps past the cue; otherwise the word is copied to `out` as it is.
+// Called once per pause by cleanDictation.
 function repair(tokens: string[], earlier: string[] | null) {
   const out: string[] = [];
   const takeOverEarlier = () => {
@@ -542,6 +585,8 @@ function repair(tokens: string[], earlier: string[] | null) {
   return out;
 }
 
+// Drops a word said twice in a row ("the the"), unless both are meant: numbers and dates, and
+// the REAL_REPEATS words.
 function withoutStutters(tokens: string[]) {
   const out: string[] = [];
   for (const word of tokens) {
@@ -557,6 +602,8 @@ function withoutStutters(tokens: string[]) {
   return out;
 }
 
+// These are pieces of regex source text, glued into patterns with new RegExp(...) below. That is
+// why their backslashes are doubled: inside a string, '\\b' is the two characters \b.
 const QUANTIFIERS = 'one|no|any|another|each|every|some|complete|my|your|his|her|our|their|its';
 // Empty means nothing came before it: a mark with nothing to mark is just the word.
 const TALKED_ABOUT = new RegExp(`^(?:|the|a|an|this|that|${QUANTIFIERS})$`, 'i');
@@ -573,6 +620,8 @@ function mark(text: string, said: string, real: string, talkedAbout = TALKED_ABO
 }
 
 // Spoken punctuation, then the end of the stretch.
+// The two breaks are swapped for the placeholder characters \u0001 and \u0002 first, which no
+// one can say, then the text is split on them and each becomes a real line break.
 function punctuate(text: string) {
   let out = ` ${text}`;
   out = mark(out, 'new paragraph', '\u0001', BREAK_TALKED_ABOUT, NOT_A_BREAK);
@@ -593,6 +642,9 @@ function punctuate(text: string) {
     .join('');
 }
 
+// Capitals: the word "I", day and month names, "may" and "march" after a date word, and the
+// first letter of every sentence and line. JavaScript: replace() can take a function, which is
+// called for each match with the match and then its capture groups.
 function capitalize(text: string) {
   return text
     .replace(/\bi(?=\b|')/g, 'I')
@@ -616,6 +668,10 @@ const tidy = (piece: string) => piece
   .replace(/\s+([,.?!]+)(?=\s|$)/g, '$1')
   .replace(/^[\s,.?!]+/, '');
 
+// The one export. `said` is one string per pause, the whole dictation so far. Per pause: tidy,
+// split into words, drop stutters, apply corrections (repair, which may reach back into the
+// pause before). Then each surviving stretch is punctuated and joined, and the result is
+// capitalised. Returns '' when no letter or digit is left.
 export function cleanDictation(said: string[]) {
   const stretches: string[][] = [];
   for (const piece of said) {

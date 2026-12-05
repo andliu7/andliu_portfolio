@@ -29,6 +29,8 @@ import './hover-bubble.css';
 // Pattern: motion values, not state. The pointer handler writes x and y into useMotionValue and
 // the words straight into the DOM, so React never re-renders while the mouse moves; useSpring
 // follows those values for the trail and motion.div applies them as a transform.
+//
+// Used by: app/layout.tsx. Uses: hover-bubble.css (prefix hb-), useFinePointer, useReducedMotion.
 
 const SIZE = 128; // the disc's diameter, in px (hover-bubble.css --hb-size)
 const GAP = 30;   // from the cursor's hotspot to the disc's near edge: clears the 24px arrowhead
@@ -49,8 +51,10 @@ export function HoverBubble() {
     const root = rootRef.current, text = textRef.current;
     if (!fine || !root || !text) return;
     let on: Element | null = null;
-    let px = -1, py = -1, raf = 0;
+    let px = -1, py = -1, raf = 0; // the pointer's last position (-1 until it first moves)
 
+    // Works out where the disc goes for the pointer at (px, py) and writes it to the motion
+    // values. With `snap` the springs jump there at once instead of trailing.
     const place = (snap: boolean) => {
       const W = window.innerWidth, H = window.innerHeight;
       const x = px < W / 2 ? px + GAP : px - GAP - SIZE;
@@ -70,6 +74,8 @@ export function HoverBubble() {
       return ctl && ctl !== el && el.contains(ctl) ? null : el;
     };
 
+    // Shows the bubble for `el` (its words and icon go straight into the DOM), or hides it for
+    // null. Does nothing when it already shows that element with the same words.
     const show = (el: Element | null) => {
       if (el === on && (!el || text.textContent === el.getAttribute('data-bubble'))) return;
       const was = on;

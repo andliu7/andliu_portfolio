@@ -14,6 +14,10 @@
    Reduced motion is ALWAYS html[data-motion="reduced"], never the media query: the BOOT script
    in layout.tsx sets that attribute from the OS setting or the menu's Motion switch.
    ============================================================================================= */
+/* Loaded once, by app/layout.tsx (import './globals.css'), so it applies on every page.
+   Reading CSS variables: `--name:value` declares one (a custom property), `var(--name)` reads it,
+   and a child element sees its parent's unless it sets its own. The ones in :root below are the
+   site's constants; a few others are written from JavaScript while the page runs. */
 
 /* ---------- Tokens: the Stage dialect (andliu skill tokens.css) ---------- */
 :root {
@@ -556,6 +560,7 @@ html[data-motion="reduced"] .mq-track[data-clone] { display:none; }
 .chat-launcher { width:100%; gap:8px; }
 .chat-launcher > :is(.pill-face,.pill-back) { padding:0 16px 0 6px; }
 @media (max-width:760px) { .chat-launcher > :is(.pill-face,.pill-back) { padding:0; } .chat-launcher-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); } }
+/* Unused as of 2026-12-04: nothing sets data-island on <html> any more, so this never applies. */
 html[data-island="active"] .chat-launcher { display:none; }
 
 /* ---------- FlipHeading (components/site/flip-heading.tsx, plan 2.2, A3). Each letter is a cell

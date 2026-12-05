@@ -4,6 +4,13 @@
 //
 // The module is imported by URL at run time: node needs the ".ts" extension in the path, and
 // TypeScript (tsc --noEmit) refuses ".ts" in a static import without a config change.
+//
+// Pattern: node's built-in test runner, no test library. test(name, fn) registers one test, like
+// a pytest function or a JUnit @Test method, and the assert.* calls throw when a check fails.
+// `void test(...)` only says "I am not waiting for the promise test() returns".
+// Pattern: `await import(url)` loads a module while the program runs and gives back its exports.
+// The `import type` line above it brings in the types only, so the compiler still checks the
+// calls; the `as { ... }` after the import tells it what the loaded module contains.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,6 +21,8 @@ const { parseSSE, SSE_START } = mod;
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
+// Feeds the chunks through parseSSE one after another, passing the state along as the chat
+// panel does, and returns everything that came out.
 function run(chunks: string[]): SSEOut[] {
   let state: SSEState = SSE_START;
   const out: SSEOut[] = [];
@@ -25,6 +34,7 @@ function run(chunks: string[]): SSEOut[] {
   return out;
 }
 
+// All the text events joined into one string.
 const text = (out: SSEOut[]) => out.filter(o => o.type === 'text').map(o => (o as { text: string }).text).join('');
 
 void test('a normal stream yields its text and then done', () => {

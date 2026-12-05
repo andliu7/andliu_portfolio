@@ -16,6 +16,12 @@ import { cn } from '@/lib/utils';
 // NearViewport mounts the WebGL canvas only near the screen and unmounts it far away, so its
 // animation frame loop and GL context are freed once you have scrolled on. Reduced motion
 // passes speed 0: the shader draws one still frame of the same pattern.
+//
+// Used by: app/sections/experience.umd.tsx. The .umd-lava classes are styled in
+// app/sections/experience.css.
+// Pattern: useMemo(fn, deps) runs fn once and hands back the same result on later renders until
+// a value in deps changes. Without it, `{ preset: ... }` would be a brand new object every
+// render, and anything that compares it with the previous one would think it had changed.
 
 export function LavaCard({ children, className }: { children: ReactNode; className?: string }) {
   const reduced = useReducedMotion();

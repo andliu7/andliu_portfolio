@@ -1,6 +1,9 @@
 // Copies the island game into public/island so the site serves it at /island/index.html.
 // Only index.html and src/ go: _shots, _ref and _test are working files, never shipped.
 // Runs before dev and build (package.json). public/island/ is gitignored, island/ is the source.
+// Run by: `npm run dev` and `npm run build`, which both start with `node scripts/copy-island.mjs`.
+// The copy is the address ISLAND.src in lib/site.ts points at (/island/index.html).
+// (How `root` is found from import.meta.url is explained in scripts/build-system-prompt.mjs.)
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

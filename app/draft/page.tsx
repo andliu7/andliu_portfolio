@@ -7,6 +7,7 @@ import Motion from '../motion';
 // change my mind"). The live hero (app/sections/hero.tsx) uses icons A; this page shows the same
 // hero with icons D, the objects on the name's outer corners. Not linked from anywhere, not in
 // SECTIONS, noindex. To switch the live hero to D, change its HeroPanel icons="a" to "d".
+// A server component like app/page.tsx; the `metadata` export is explained in app/layout.tsx.
 
 export const metadata: Metadata = {
   title: DRAFT_HERO.title,

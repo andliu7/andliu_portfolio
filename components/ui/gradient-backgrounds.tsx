@@ -14,6 +14,9 @@ import type { Gradient } from '@/lib/site';
 // itself. Use GradientGround for a layer inside something else (About's portrait backdrop).
 // A server component, decorative, aria-hidden.
 
+// Used by: app/about/page.tsx only (behind the portrait).
+// TypeScript: `Gradient` is a union of the allowed gradient names, declared in lib/site.ts, so a
+// misspelt name fails the type check instead of silently drawing nothing.
 export function GradientGround({ gradient, className = '', style }: { gradient: Gradient; className?: string; style?: CSSProperties }) {
   return <div aria-hidden="true" className={`gradient-ground ${className}`} data-gradient={gradient} style={style} />;
 }

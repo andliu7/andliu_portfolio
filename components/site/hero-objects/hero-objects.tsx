@@ -10,6 +10,9 @@ import './hero-objects.css';
 // Each object is a real link to its project with a small visible label. Where each one sits,
 // its tilt and its timing live in hero-objects.css; the hero's own CSS supplies --fs (the name's
 // font size), which every position and size is measured in.
+//
+// Used by: app/sections/hero.tsx. Uses: HERO.objects (lib/site.ts) for each label and link.
+// CSS: hero-objects.css (prefix hob-). A server component: no state, no effects.
 
 const NS = 'non-scaling-stroke' as const;
 const INK = '#12142b'; // the site's --ink (an SVG attribute cannot read a CSS variable)
@@ -89,6 +92,8 @@ const OBJECTS = [
   { key: 'card', Art: NoteCard },
 ] as const;
 
+// Pattern: a component held in data. `Art` is a component stored as a value (capitalised so JSX
+// treats <Art /> as a component, not an HTML tag), so one loop draws four different pictures.
 export function HeroObjects() {
   return (
     <div className="hob-layer">

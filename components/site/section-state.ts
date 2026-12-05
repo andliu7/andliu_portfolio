@@ -11,6 +11,8 @@ import type { Ground, SectionId } from '@/lib/site';
 // Pattern: a plain module with module-level state. Every client component that imports this
 // file shares the same variables, so no React context is needed. Listeners subscribe for changes.
 
+// TypeScript: a function type. A Listener is any function taking these two arguments and
+// returning nothing. `SectionId | null` is a union: the value is a section id or null.
 type Listener = (id: SectionId | null, ground: Ground | null) => void;
 
 let current: SectionId | null = null;
@@ -22,15 +24,18 @@ function jumping() {
   return document.documentElement.hasAttribute('data-jumping');
 }
 
+// The current section's id, or null before the first trigger fires. Read by header.tsx.
 export function getSection(): SectionId | null {
   return current;
 }
 
+// Unused as of 2026-12-04: nothing imports or calls getGround.
 export function getGround(): Ground | null {
   return ground;
 }
 
 // Writes the attributes and tells the listeners, unless a long jump is in flight.
+// `typeof document === 'undefined'` is true when this runs on the server, where there is no page.
 function apply() {
   if (typeof document === 'undefined' || jumping()) return;
   const root = document.documentElement;

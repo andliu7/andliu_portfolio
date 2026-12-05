@@ -6,7 +6,9 @@ import './contour-bg.css';
 // One canvas for the whole page, drawn once (Andrew 2026-10-07: the lines never animate). It lives
 // in the one backdrop (components/site/ground.tsx), in a pane that sticks to the screen from the
 // foot of the hero down (he turned down lines on the hero), so it is one continuous sheet under
-// every dark section. The pane drifts it up slowly as the page scrolls (a CSS scroll timeline in
+// the sections. (It was written as one pane under every dark section; as of 2026-12-04 ground.tsx
+// renders two of these, a day pane and a night pane, each with its own canvas.) The pane drifts
+// it up slowly as the page scrolls (a CSS scroll timeline in
 // ground.css), so the terrain moves at its own speed under the content, never redrawn.
 //
 // How the frame is drawn: a grid of gradient-noise values (one every CELL px) is sampled over the
@@ -16,6 +18,10 @@ import './contour-bg.css';
 // changes. No animation loop and no pointer or scroll work, so reduced motion needs no branch.
 // The backing store is the device pixel ratio snapped to whole pixels, so 1px lines stay sharp
 // on Retina (a single still frame makes the full ratio cheap).
+//
+// Used by: ground.tsx, which renders two of these (a day pane and a night pane).
+// Uses: contour-bg.css for the size and the line colour (--contour). trace(), hash() and noise()
+// below are plain functions outside the component, called only from draw().
 
 const CELL = 10; // px between grid samples
 const SCALE = 520; // px across one noise feature (bigger = broader hills)
@@ -35,6 +41,9 @@ export function ContourCanvas() {
 
     const colour = getComputedStyle(canvas).getPropertyValue('--contour').trim() || 'rgba(201,209,244,.16)';
 
+    // Draws the whole frame: size the canvas, fill the noise grid, trace every level, stroke.
+    // Pattern: canvas 2D. beginPath() starts an empty path, moveTo/lineTo (in trace) add segments
+    // to it without drawing, and the one stroke() at the end paints them all at once.
     const draw = () => {
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -46,7 +55,7 @@ export function ContourCanvas() {
       const field = new Float32Array(cols * rows);
       // One field, one canvas (Andrew 2026-10-29: the lines "doesn't animate together"), so there is no
       // seam where one section meets the next.
-      const top = 0;
+      const top = 0; // always 0 as of 2026-12-04: left from when each section drew its own slice
       for (let j = 0; j < rows; j++) {
         const y = j * CELL;
         for (let i = 0; i < cols; i++) {
@@ -80,6 +89,8 @@ export function ContourCanvas() {
     // A DPR change (browser zoom, moving the window to another screen) need not resize the canvas
     // in CSS px, so watch the ratio itself; the query is rebuilt for the new ratio each time.
     let dprQuery: MediaQueryList | null = null;
+    // watchDpr and onDpr call each other. That works although onDpr is declared second, because
+    // neither runs until both exist (the first call to watchDpr is below them).
     const watchDpr = () => {
       dprQuery?.removeEventListener('change', onDpr);
       dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
@@ -115,6 +126,10 @@ function trace(ctx: CanvasRenderingContext2D, lv: number, x: number, y: number, 
 
 // 3D gradient (Perlin) noise in about 0..1. Each lattice corner gets a random direction rather than a
 // random height, which gives long flowing ridges instead of value noise's blobs and ring clusters.
+//
+// hash: the same pseudo-random number in 0..1 every time for a given lattice point (three whole
+// numbers), so the picture is identical on every draw. Math.imul is a 32-bit integer multiply,
+// `>>> 13` shifts the bits right, and `>>> 0` reads the result as an unsigned integer.
 function hash(x: number, y: number, z: number) {
   let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -124,6 +139,10 @@ function hash(x: number, y: number, z: number) {
 // The 12 edge directions of a cube, Perlin's standard gradient set.
 const GRAD = [[1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]];
 
+// The noise value at one point. It finds the lattice cube the point is in, takes the dot product
+// of each corner's direction with the offset from that corner (dot), and blends the eight results
+// with a smooth fade curve (fade, lerp). `(n * 12) | 0` drops the fraction, giving an index 0..11.
+// draw() always passes z = 0, so it reads one flat slice of the 3D noise.
 function noise(x: number, y: number, z: number) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const fx = x - xi, fy = y - yi, fz = z - zi;

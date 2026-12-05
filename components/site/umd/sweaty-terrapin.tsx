@@ -9,10 +9,16 @@ import { Terrapin } from './terrapin';
 // Each press adds a drop with its own id; the drop removes itself when its fall animation ends
 // (onAnimationEnd), so a few quick presses give a few drops in flight. useRef holds the next id:
 // it is a counter that never needs to show on screen, so changing it must not re-render.
+//
+// Used by: app/sections/experience.umd.tsx. Uses: Terrapin (terrapin.tsx), whose `children` slot
+// draws the drops inside the same SVG. The .tp-drop and .tp-splash animations are in terrapin.css.
 
 export function SweatyTerrapin({ label, className }: { label: string; className?: string }) {
   const [drops, setDrops] = useState<number[]>([]);
   const next = useRef(0);
+  // sweat: add a drop (keeping at most the last four before it, so five on screen at once).
+  // done: remove the drop whose animation just ended. Both use the updater form, setDrops(list => ...),
+  // so each works from the latest list (explained in components/chat/chat-panel.tsx).
   const sweat = () => setDrops(list => [...list.slice(-4), next.current++]);
   const done = (id: number) => setDrops(list => list.filter(d => d !== id));
 

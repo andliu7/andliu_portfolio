@@ -7,6 +7,8 @@
    --fs is the name's font size. hero.client.tsx measures the name in the display face once the
    fonts are loaded and sets --fs-js so the name fills the stage on one line, capped so the band
    and the room for the bar above the seam fit the first screen on a stage 640px and wider. */
+/* Imported by app/sections/hero.tsx, which renders the markup; hero.client.tsx is its script.
+   Class prefix hero-. The photo layout's extra rules are next door in hero-photo.css (prefix hp). */
 
 .hero {
   --elastic:cubic-bezier(.34,1.56,.64,1);

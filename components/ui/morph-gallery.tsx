@@ -22,6 +22,13 @@ import * as React from "react"
  * morphing. That is the difference between "no shader" and "black rectangle".
  */
 
+// Not imported anywhere at the moment. The only mention is an example line in a comment in
+// components/site/near-viewport.tsx. Kept as a spare part; nothing on the site draws it.
+// Vendored (the block comment above is the original author's), added in the commit "Rebuild the
+// portfolio in the Slush style with the updated resume".
+// Reading order: the two prop types, three small exported maths helpers, the two shaders (VERT
+// and FRAG, as strings), three WebGL/image helpers (compile, link, loadImage), then the component.
+// This file is written without semicolons; JavaScript allows that.
 export type MorphItem = {
   /** Full-size image. Must be served with CORS headers to be morphed. */
   src: string
@@ -82,6 +89,9 @@ export const coverScale = (
     : [canvasAspect / imgAspect, 1]
 // #endregion
 
+// The vertex shader. It passes each corner through and also hands the fragment shader `v_uv`,
+// the pixel's position as 0..1 across the canvas (a "varying": the GPU blends it between the
+// corners for every pixel in between).
 const VERT = `
 attribute vec2 a_position;
 varying vec2 v_uv;
@@ -91,6 +101,9 @@ void main() {
 }
 `
 
+// The fragment shader. The author's notes are inside the string as GLSL comments. permute and
+// snoise are a widely copied "simplex noise" routine; its long constants are part of that
+// recipe.
 const FRAG = `
 precision highp float;
 
@@ -199,6 +212,7 @@ void main() {
 }
 `
 
+// Compiles one shader from source, or throws with the compiler's message. Called by link().
 const compile = (gl: WebGLRenderingContext, type: number, src: string) => {
   const shader = gl.createShader(type)
   if (!shader) throw new Error("could not create shader")
@@ -212,6 +226,7 @@ const compile = (gl: WebGLRenderingContext, type: number, src: string) => {
   return shader
 }
 
+// Compiles both shaders and links them into one GPU program, or throws. Called by start().
 const link = (gl: WebGLRenderingContext, vertSrc: string, fragSrc: string) => {
   const vert = compile(gl, gl.VERTEX_SHADER, vertSrc)
   const frag = compile(gl, gl.FRAGMENT_SHADER, fragSrc)
@@ -232,6 +247,10 @@ const link = (gl: WebGLRenderingContext, vertSrc: string, fragSrc: string) => {
   return program
 }
 
+// Loads an image and returns a Promise for it.
+// Pattern: a Promise is a value that arrives later (like a Java Future). `new Promise((resolve,
+// reject) => ...)` wraps the old callback style: call resolve(img) when it loads, reject(err)
+// when it fails. Callers then write `await loadImage(src)` or `.then(onOk, onFail)`.
 const loadImage = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image()
@@ -261,12 +280,20 @@ export default function MorphGallery({
   onIndexChange,
   className = "",
 }: MorphGalleryProps) {
+  // Pattern: controlled or uncontrolled. If the parent passes `index`, the parent owns which slide
+  // shows ("controlled") and this component only reports requests through onIndexChange. If not,
+  // the component keeps its own copy in state (`uncontrolled`). `active` is whichever applies.
+  // useState(() => ...) with a function runs that function only once, for the starting value.
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const [uncontrolled, setUncontrolled] = React.useState(() =>
     wrapIndex(defaultIndex, items.length, loop),
   )
   const active = index === undefined ? uncontrolled : wrapIndex(index, items.length, loop)
 
+  // failed: no WebGL or no image could be used, so show plain <img> tags instead. ready: the first
+  // texture is in, fade the canvas in. generation: bumped to force the WebGL effect to rebuild
+  // after the GPU context was lost. reduced: the OS "reduce motion" setting (read directly here,
+  // not through the site's Motion switch). paused: autoplay is on hold.
   const [failed, setFailed] = React.useState(false)
   const [ready, setReady] = React.useState(false)
   const [generation, setGeneration] = React.useState(0)
@@ -281,6 +308,10 @@ export default function MorphGallery({
     return () => mq.removeEventListener("change", sync)
   }, [])
 
+  // Ask for slide `next` (wrapped or clamped). Called by the arrows, thumbnails, keys, swipe and
+  // autoplay. `onIndexChange?.(x)` calls the callback only if one was passed.
+  // Pattern: useCallback keeps the same function object between renders until a listed dependency
+  // changes, so effects that depend on `go` do not re-run on every render.
   const go = React.useCallback(
     (next: number) => {
       const wrapped = wrapIndex(next, items.length, loop)
@@ -335,6 +366,7 @@ export default function MorphGallery({
     let startedAt = 0
     let direction = 1
 
+    // The browser can take the GPU context away (too many tabs, a driver reset). Stop drawing then.
     const onLost = (e: Event) => {
       e.preventDefault()
       cancelAnimationFrame(raf)
@@ -345,6 +377,7 @@ export default function MorphGallery({
     canvas.addEventListener("webglcontextlost", onLost)
     canvas.addEventListener("webglcontextrestored", onRestored)
 
+    // Matches the canvas's pixel grid to its on-screen size (times the pixel ratio, at most 2).
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = Math.round(canvas.clientWidth * dpr)
@@ -363,6 +396,8 @@ export default function MorphGallery({
     // nearest texture that does exist beats binding null, which draws black.
     const pick = (i: number) => textures[i] ?? textures.find((t) => t) ?? null
 
+    // One frame: pick up a requested transition if there is one, advance `progress`, bind the two
+    // images as textures 0 and 1, set the uniforms, draw the rectangle.
     const draw = () => {
       if (disposed) return
       const t = tuning.current
@@ -415,11 +450,17 @@ export default function MorphGallery({
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
 
+    // Pattern: the requestAnimationFrame loop. It runs every frame for as long as the gallery is
+    // mounted, whether or not a dissolve is under way.
     const frame = () => {
       draw()
       raf = requestAnimationFrame(frame)
     }
 
+    // Sets everything up, then starts the loop when the first image lands.
+    // Pattern: `async` makes the function return a Promise and lets it use `await` to pause until
+    // another Promise finishes, without blocking the page. Promise.all waits for a list of them.
+    // `void start()` below calls it and deliberately ignores the returned Promise.
     const start = async () => {
       try {
         program = link(gl, VERT, FRAG)
@@ -523,6 +564,7 @@ export default function MorphGallery({
   }, [])
 
   // ---- pointer and keyboard ------------------------------------------------
+  // Swipe: remember where the pointer went down; on release, more than 48px sideways is a step.
   const swipe = React.useRef<number | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
     swipe.current = e.clientX

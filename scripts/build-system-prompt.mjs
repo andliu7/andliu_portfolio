@@ -13,16 +13,28 @@
 //
 // Andrew's Blueberry title comes only from BLUEBERRY_TITLE (and what lib/site.ts derives from
 // it); it is never typed here or in the header.
+//
+// Run by: hand, before a Worker deploy (step 1 in worker/wrangler.toml), and by
+// scripts/check-text.mjs with --check. No npm script runs it. Reads lib/site.ts and
+// worker/prompt-header.txt; worker/chat.js imports the file it writes.
+//
+// JavaScript: a .mjs file is an ES module. `import { a } from 'x'` is Python's `from x import a`,
+// and the 'node:' prefix marks Node's built-in modules. A module may also use `await` at the top
+// level, outside any function (the `const text = await build()` near the end).
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+// The repo root. JavaScript: a module has no __file__; import.meta.url is this file's address as a
+// file:// URL, fileURLToPath turns it into a path, and '..' steps up out of scripts/.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HEADER = join(root, 'worker/prompt-header.txt');
 const OUT = join(root, 'worker/system-prompt.txt');
 
+// Every export of lib/site.ts as one object (site.IDENTITY, site.PROJECTS, ...). `import(...)`
+// with brackets is the dynamic form: it loads a module at run time and returns a Promise.
 async function loadSite() {
   const source = readFileSync(join(root, 'lib/site.ts'), 'utf8');
   const js = ts.transpileModule(source, {
@@ -32,8 +44,11 @@ async function loadSite() {
 }
 
 const plain = text => text.replace(/\*/g, ''); // two-voice markers, never meant for reading
+// Joins the non-empty pieces with a space. filter(Boolean) drops '' and undefined.
 const join2 = list => list.filter(Boolean).join(' ');
 
+// The facts half of the prompt, as Markdown: one `## heading` block per subject, each line read
+// from a lib/site.ts constant. `s` is the module loadSite() returned. Called only by build().
 function facts(s) {
   const out = [];
   const section = (title, lines) => out.push(`## ${title}`, ...lines, '');
@@ -109,6 +124,8 @@ function facts(s) {
   return out.join('\n').trim();
 }
 
+// The whole prompt: the header with its {{FACTS}} marker replaced. Line endings are normalised to
+// \n so a Windows checkout and a Linux one produce the same text.
 export async function build() {
   const site = await loadSite();
   const header = readFileSync(HEADER, 'utf8').replace(/\r\n/g, '\n');
@@ -116,6 +133,8 @@ export async function build() {
   return header.replace('{{FACTS}}', facts(site)).trimEnd() + '\n';
 }
 
+// The script body. process.argv is the command line (Python's sys.argv); --check compares
+// instead of writing, and exit code 1 is how check-text.mjs learns the file is stale.
 const text = await build();
 if (process.argv.includes('--check')) {
   const onDisk = existsSync(OUT) ? readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') : null;

@@ -7,18 +7,31 @@ import './contribution-skyline.css';
 // play, no camera and no 2D / 3D switch any more. Moving the pointer across it (or dragging a
 // finger sideways) raises the weeks near the pointer into bars, a wave that follows the pointer and
 // settles back behind it. The header line reads out the week under the pointer and goes back to
-// the overall total when the pointer leaves. A click, a tap or Enter pins a week raised; the same
-// again, or Escape, lets it go. Arrow keys still walk the days, and the focused day's week rises
-// the same way. Reduced motion: nothing rises; the week is outlined, flat.
+// the overall total when the pointer leaves. There is no pin in the code today: a press only scrubs
+// to that spot, and lifting a finger ends the scrub (an earlier version pinned a week on a click,
+// a tap or Enter and let it go on Escape). Arrow keys still walk the days, and the focused day's
+// week rises the same way. Reduced motion: nothing rises; the week is outlined, flat.
 //
 // The bars rise straight up the screen and show their front face (a plain elevated front view),
 // so a column never leans over its neighbour and a day's place in the grid never moves sideways.
 //
 // Drawing is plain canvas 2D. Everything that changes every frame (each week's lift, the pointer's
 // place) lives in refs, not state, so React does not re-render sixty times a second; state holds
-// only what the DOM shows (the week read out, the active day, the pinned week). The loop stops
+// only what the DOM shows (the week read out, the active day, the line spoken to screen readers). The loop stops
 // itself once every week has reached its target.
 
+// Used by: components/site/work/commit-skyline.tsx, which loads this file lazily (React.lazy, a
+// separate download fetched only when the card nears the screen) and passes the days, the unit
+// word, the reduced-motion flag and the SKYLINE label functions from lib/site.ts. The data itself
+// is lib/impact.json, written by scripts/impact-data.mjs.
+// Leans on: the browser's canvas 2D API only; colours come from CSS variables (--sk-0..--sk-4,
+// --sk-edge, --ink, --muted) read off the canvas element; layout is contribution-skyline.css.
+// Its sibling contribution-skycity.tsx is the 3D version shown in the popup.
+
+// One day: x is the date as "YYYY-MM-DD", y the count. Labels are functions, so the wording
+// stays in lib/site.ts and this file only supplies the numbers.
+// TypeScript: `day: (n: number, unit: string, date: string) => string` is a function type:
+// "takes these three, returns a string".
 type Day = { x: string; y: number };
 type Labels = {
   day: (n: number, unit: string, date: string) => string;
@@ -33,20 +46,29 @@ const FOOT = 14; // px under the grid for the month names
 const REACH = 1.05; // the bump's width, in cells (the bell's sigma), across weeks and down days
 const RISE = 16; // how fast a week rises toward the pointer, per second
 const FALL = 5; // how fast it settles back behind it, per second
+// Date helpers. Every date is read and printed as UTC, so a visitor's time zone can never shift
+// a commit onto the day before. The three fmt* differ only in which parts they print.
 const utc = (x: string) => new Date(`${x}T00:00:00Z`);
 const fmtDate = (x: string) => utc(x).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const fmtShort = (x: string) => utc(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const fmtLong = (x: string) => utc(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
+// "#aabbcc" -> [170, 187, 204]. shade() multiplies each channel by k (below 1 is darker) and
+// returns a CSS rgb() string; draw() uses it for a bar's darker front face.
 const hexRgb = (hex: string) => {
   const h = hex.trim().replace('#', '');
   return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 };
 const shade = (rgb: number[], k: number) => `rgb(${rgb.map(v => Math.round(v * k)).join(',')})`;
 
+// The two functions the effect below hands out to the event handlers: kick wakes the draw loop,
+// at(x, y) says which week and day sit under a point on the canvas.
 type Engine = { kick: () => void; at: (x: number, y: number) => { pos: number; row: number; week: number; day: number | null } };
 
+// The component. `reduced` arrives as a prop (the parent reads the Motion setting once).
 export default function ContributionSkyline({ points, unit, reduced, labels, title }: Props) {
+  // Refs to the three DOM nodes, then three pieces of state. `said` is the sentence put in the
+  // hidden aria-live paragraph at the bottom, which a screen reader speaks when it changes.
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tip = useRef<HTMLDivElement>(null);
@@ -58,6 +80,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
   const ptrDay = useRef(3.5); // and down it, in days
   const activeRef = useRef<number | null>(null);
   const reducedRef = useRef(reduced);
+  // Unused as of 2026-12-04: `down` is written by the handlers below and never read.
   const down = useRef<{ x: number; y: number } | null>(null);
   const engine = useRef<Engine | null>(null);
 
@@ -89,6 +112,10 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
     return { cells, weeks, months, totals, total };
   }, [points]);
 
+  // Pattern: everything below is a set of nested functions (closures) that share the local
+  // variables declared at the top of the effect (w, h, pitch, lift ...), the way methods share
+  // fields in a class. Only kick and at are handed outside, through `engine.current`.
+  // `cv?.getContext('2d')` is optional chaining: undefined if cv is null, no exception.
   // The engine: canvas sizing, the wave loop, drawing and hit testing. Set up once per data set.
   useEffect(() => {
     const box = wrap.current;
@@ -96,6 +123,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
     const ctx = cv?.getContext('2d');
     if (!box || !cv || !ctx) return;
     const css = getComputedStyle(cv);
+    // Reads a CSS variable's value off the canvas, so the palette lives in CSS, not here.
     const tok = (name: string) => css.getPropertyValue(name).trim();
     const ramp = ['--sk-0', '--sk-1', '--sk-2', '--sk-3', '--sk-4'].map(n => hexRgb(tok(n)));
     const edge = tok('--sk-edge');
@@ -115,6 +143,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
     let frame = 0;
     let last = 0;
 
+    // Traces a rounded rectangle as a path; the caller then fills or strokes it.
     const rr = (x: number, y: number, bw: number, bh: number, r: number) => {
       const q = Math.max(0, Math.min(r, bw / 2, bh / 2));
       ctx.beginPath();
@@ -132,12 +161,16 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
       const a = activeRef.current;
       return a === null ? null : { w: Math.floor(a / 7) + 0.5, d: (a % 7) + 0.5 };
     };
+    // How far day i wants to be raised, 0 to 1: a bell curve (Gaussian) of its distance from the
+    // centre, so the day under the pointer is at 1 and days about a cell away (REACH) are well down.
     const goal = (i: number, c: { w: number; d: number } | null) => {
       if (reducedRef.current) return 0;
       const cell = cells[i];
       return c === null ? 0 : Math.exp(-(((cell.week + 0.5 - c.w) / REACH) ** 2 + ((cell.day + 0.5 - c.d) / REACH) ** 2));
     };
 
+    // Paints one frame from the current `lift` values. setTransform(dpr ...) scales the drawing so a
+    // 2x screen gets sharp pixels while the code keeps working in CSS pixels.
     const draw = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -151,6 +184,9 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
       // Flat highlight (reduced motion, where nothing rises): the week is outlined instead.
       if (reducedRef.current) {
         const c = centre();
+        // TypeScript: `as const` freezes the literal as an exact, read-only tuple, so wk and width keep
+        // their precise types. Unused as of 2026-12-04: the loop itself. The list has a single entry, so
+        // the body runs once, the same as with no loop.
         for (const [wk, width] of [[c === null ? null : Math.min(weeks - 1, Math.floor(c.w)), 1.5]] as const) {
           if (wk === null) continue;
           rr(gx + wk * pitch - 1, gy - 3, pitch + 2, row * 7 + 6, 5);
@@ -208,6 +244,9 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
       }
     };
 
+    // One tick of the wave. Each day's lift moves a fraction of the way to its goal, faster going up
+    // (RISE) than coming down (FALL); 1 - exp(-rate * dt) makes that fraction the same whatever the
+    // frame rate. dt is capped at 64ms. Within 0.004 of the goal it snaps, so the loop can end.
     const step = (now: number) => {
       const dt = Math.min(64, last ? now - last : 16);
       last = now;
@@ -225,6 +264,8 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
       frame = moving ? requestAnimationFrame(step) : 0;
       if (!frame) last = 0;
     };
+    // Starts the loop if it is not already running. Called whenever the pointer or the active day
+    // changes (the handlers below, and the small effect after this one).
     const kick = () => {
       if (reducedRef.current) { lift.fill(0); draw(); return; }
       if (!frame) frame = requestAnimationFrame(step);
@@ -240,6 +281,8 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
       return { pos, row: (py - HEADROOM) / row, week: wk, day: d >= 0 && d < 7 && i < cells.length ? i : null };
     };
 
+    // Fits the canvas to its box and works out the cell sizes. The canvas's pixel grid (cv.width) is
+    // the CSS size times the device pixel ratio, capped at 2.
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       w = box.clientWidth;
@@ -274,8 +317,10 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
     engine.current?.kick();
   }, [active, reduced]);
 
+  // The header line for one week: its first day's date, its total and the unit.
   const weekText = (wk: number) => labels.week(fmtShort(points[wk * 7].x), grid.totals[wk], unit);
 
+  // The pointer has gone: forget its place, and let every day settle back down.
   const clearScrub = () => {
     ptr.current = null;
     setWeek(null);
@@ -283,6 +328,8 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
     engine.current?.kick();
   };
 
+  // The pointer is at this spot: remember it (refs, for the loop) and show its week and day
+  // (state, for the readout and tooltip). Called on move, down and up.
   const scrub = (event: PointerEvent<HTMLCanvasElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
     const spot = engine.current?.at(event.clientX - r.left, event.clientY - r.top);
@@ -302,11 +349,14 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
 
   const onUp = (event: PointerEvent<HTMLCanvasElement>) => {
     down.current = null;
+    // Unused as of 2026-12-04: `spot` is never read (scrub is still called for its effects).
     const spot = scrub(event);
     // A finger has no hover: lifting it ends the scrub.
     if (event.pointerType !== 'mouse') clearScrub();
   };
 
+  // Arrow keys walk the days: left and right by a week (7 days), up and down by a day. The object
+  // literal indexed by event.key is a lookup table; any other key gives undefined and is ignored.
   const onKey = (event: KeyboardEvent<HTMLCanvasElement>) => {
     const move = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[event.key];
     if (move === undefined) return;
@@ -322,7 +372,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, tit
   const shown = active !== null ? points[active] : null;
   const first = points[0]?.x ?? '';
   const lastDay = points[points.length - 1]?.x ?? '';
-  // The readout follows the pointer's week, else the keys' week, else the pin, else the total.
+  // The readout follows the pointer's week, else the keys' week, else the total (no pin today).
   const readWeek = week ?? (active !== null ? Math.floor(active / 7) : null);
 
   return (

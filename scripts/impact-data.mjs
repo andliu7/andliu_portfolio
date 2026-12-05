@@ -9,6 +9,12 @@
 // Privacy: from the memory files only the heading dates and kinds are read into the output.
 // Titles, bodies and tags never are, and before writing, the script checks that no memory title
 // appears anywhere in the serialised JSON. Source strings are relative to Projects/.
+//
+// Run by: hand only. lib/impact.json is imported by app/sections/projects.tsx, and
+// scripts/check-text.mjs checks that its series match IMPACT in lib/site.ts.
+// Shape of the output: { generated, panels: [{ id, series: [{ id, kind, unit, source, ... }] }] }.
+// A 'stat' series has one `value`; the others have `points` of { x, y }.
+// ES module basics are explained in scripts/build-system-prompt.mjs.
 
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -21,6 +27,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const site = resolve(here, '..');
 const projects = resolve(site, '..');
 const outPath = join(site, 'lib/impact.json');
+// JavaScript: createRequire builds an old-style require() inside an ES module. It is used here
+// to load the TypeScript compiler as a library (loadTs below).
 const ts = createRequire(import.meta.url)('typescript');
 
 const BRAIN = join(projects, 'second-brain/second-brain');
@@ -29,6 +37,7 @@ const FF = join(projects, 'ff_technical_instructions');
 // The guide's local folder is not a git checkout, so its history comes from GitHub's public API.
 const FF_COMMITS_API = 'https://api.github.com/repos/andliu7/ff_technical_instructions/commits?per_page=100';
 
+// Says on the console that a series was left out, and why. Nothing is written for it.
 const skip = (id, why) => console.log(`omitted ${id}: ${why}`);
 
 // ---------- small helpers ----------
@@ -52,7 +61,9 @@ function cumulative(dates) {
   return [...perDay.keys()].sort().map(x => ({ x, y: (total += perDay.get(x)) }));
 }
 
-const DAY = 86400000;
+const DAY = 86400000; // one day in milliseconds
+// Dates here are 'YYYY-MM-DD' strings, which sort correctly as text. toMs and toDate go to and
+// from milliseconds for the arithmetic, always in UTC.
 const toMs = d => Date.parse(`${d}T00:00:00Z`);
 const toDate = ms => new Date(ms).toISOString().slice(0, 10);
 /** The Monday on or before a date (ISO weeks start on Monday). */
@@ -107,12 +118,19 @@ function loadTs(file, cache = new Map()) {
     if (hit.endsWith('.json')) return JSON.parse(readFileSync(hit, 'utf8'));
     return loadTs(hit, cache);
   };
+  // new Function(...) builds a function from source text and runs it with our own `require`, so
+  // the transpiled file's imports come back through requireTs above. This is what Node does itself
+  // for a CommonJS file. The cache is filled before running, so two files that import each other
+  // do not loop forever.
   new Function('exports', 'require', 'module', outputText)(module.exports, requireTs, module);
   return module.exports;
 }
 
 // ---------- the panels ----------
 
+// Each panel function returns { id, series } for one project and is called once, by build().
+// The second-brain panel: memories over time and by kind, the benchmark results, the index's
+// size, the wiki page count and commits per week.
 async function brainPanel(titles) {
   const series = [];
 
@@ -168,6 +186,8 @@ async function brainPanel(titles) {
     let declared = null;
     const paths = new Set();
     const lines = createInterface({ input: createReadStream(indexPath, 'utf8'), crlfDelay: Infinity });
+    // Pattern: `for await` loops over an async iterator: each line arrives when the stream has
+    // read that far, and the loop waits in between. That is why this function is `async`.
     for await (const line of lines) {
       if (line.startsWith('#')) { declared = Number(line.split('\t')[3]); continue; }
       if (!line) continue;
@@ -192,6 +212,8 @@ async function brainPanel(titles) {
   return { id: 'brain', series };
 }
 
+// The Blueberry panel: commits over time, content counts read from its own data files (loaded
+// with loadTs), workspace packages, test files and total commits.
 function blueberryPanel() {
   const series = [];
   const dates = commitDates(BB);
@@ -245,6 +267,8 @@ function blueberryPanel() {
   return { id: 'blueberry', series };
 }
 
+// The Focus Family guide panel: commit history from GitHub's API, plus word and section counts
+// from the guide's HTML.
 async function ffPanel() {
   const series = [];
   let dates = null;
@@ -325,6 +349,8 @@ function allPanel() {
 
 // ---------- build, guard, write or check ----------
 
+// All four panels (empty ones dropped), serialised, then checked by the guards. Throws rather
+// than return anything a guard objects to.
 async function build() {
   const titles = [];
   const panels = [await brainPanel(titles), blueberryPanel(), await ffPanel(), allPanel()].filter(p => p.series.length);
@@ -336,6 +362,7 @@ async function build() {
     if (title && json.includes(title)) throw new Error('a memory title appears in the output; refusing to write');
   }
   if (/[A-Za-z]:[\\/]/.test(json) || json.includes('Users')) throw new Error('an absolute path appears in the output');
+  // JSON.parse's second argument is called for every key and value; here it only collects strings.
   const strings = [];
   JSON.parse(json, (_k, v) => { if (typeof v === 'string') strings.push(v); return v; });
   const long = strings.find(s => s.length >= 200);
@@ -344,6 +371,8 @@ async function build() {
   return { data, json };
 }
 
+// The script body. --check compares everything but the `generated` timestamp (a key set to
+// undefined is left out by JSON.stringify) and names each series that differs.
 const { data, json } = await build();
 
 if (process.argv.includes('--check')) {

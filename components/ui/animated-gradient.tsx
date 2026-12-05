@@ -2,14 +2,42 @@
 
 import { useRef, useEffect, useMemo, useState, CSSProperties } from "react";
 
+// AnimatedGradient: a moving three-colour gradient drawn by a WebGL2 fragment shader, used as a
+// background layer (absolutely positioned, z-index -1, it takes no children).
+// Used by: components/site/umd/lava-card.tsx only, with the Lava preset (the card on the UMD part
+// of Experience). The other five presets and the custom config are not used at the moment.
+// Vendored: pasted in by Andrew (lava-card.tsx calls it "Andrew's AnimatedGradient"), added in the
+// commit "Rebuild the portfolio in the Slush style with the updated resume"; the file does not
+// name its source and arrived with no comments. Leans on: React and the browser's WebGL2 API,
+// nothing else.
+//
+// How it works, in the order the code runs:
+//   1. params     the preset name (or a custom config) becomes one flat set of numbers (useMemo).
+//   2. compile    a tiny vertex shader and the big FRAGMENT_SHADER at the bottom of this file are
+//                 compiled and linked into one GPU program. Nothing here checks for compile
+//                 errors; a bad shader would simply draw nothing.
+//   3. geometry   two triangles that cover the whole canvas are uploaded once.
+//   4. uniforms   handles to the shader's inputs are looked up once; animate() fills them in
+//                 every frame (time, size, colours, the pattern numbers).
+//   5. draw loop  requestAnimationFrame calls animate() before each repaint; the fragment shader
+//                 then runs once for every pixel and decides its colour.
+// cloudscape.tsx has the same stages with a longer plain-English note on each.
+
+// The three patterns the shader can draw. A union of string literals: a value of this type must
+// be exactly one of these three strings.
 type PatternShape = "Checks" | "Stripes" | "Edge";
 
+// The number the shader receives for each pattern (GLSL has no strings).
+// TypeScript: Record<K, V> is a dictionary type: every key in K must be present, each with a V.
 const PatternShapes: Record<PatternShape, number> = {
   Checks: 0,
   Stripes: 1,
   Edge: 2,
 };
 
+// The full set of knobs, all required. presets below fills one in per named look. The numbers
+// are on a designer's scale (mostly 0 to 100); animate() rescales each before handing it to the
+// shader.
 interface PresetParams {
   color1: string;
   color2: string;
@@ -27,6 +55,7 @@ interface PresetParams {
   shapeSize: number;
 }
 
+// The six named looks. Only Lava is used on the site.
 const presets: Record<PresetName, PresetParams> = {
   Prism: {
     color1: "#050505",
@@ -126,8 +155,12 @@ const presets: Record<PresetName, PresetParams> = {
   },
 };
 
+// TypeScript: types can be used above the line that declares them (presets does, just above);
+// they are worked out for the whole file before anything runs.
 type PresetName = "Prism" | "Lava" | "Plasma" | "Pulse" | "Vortex" | "Mist";
 
+// The two ways to configure the gradient: spell everything out (preset: "custom") or name a
+// preset and optionally override its speed.
 interface CustomConfig {
   preset: "custom";
   color1: string;
@@ -151,8 +184,12 @@ interface PresetConfig {
   speed?: number;
 }
 
+// TypeScript: a discriminated union. Both shapes have a `preset` field, and its value tells them
+// apart. After `if (config.preset === "custom")` TypeScript knows config is a CustomConfig and
+// lets the code read config.color1; outside that branch it knows it is a PresetConfig.
 type GradientConfig = CustomConfig | PresetConfig;
 
+// Optional film grain laid over the gradient (a tiny tiled PNG, see the JSX at the bottom).
 interface NoiseConfig {
   opacity: number;
   scale?: number;
@@ -166,6 +203,7 @@ interface AnimatedGradientProps {
   className?: string;
 }
 
+// The component.
 export default function AnimatedGradient({
   config = { preset: "Prism" },
   noise,
@@ -173,11 +211,15 @@ export default function AnimatedGradient({
   style,
   className,
 }: AnimatedGradientProps) {
+  // Refs: the canvas and its container (DOM elements), the id of the pending animation frame (so
+  // cleanup can cancel it), and the time the animation started.
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const frameIdRef = useRef<number | undefined>(undefined);
   const startTimeRef = useRef<number>(0);
 
+  // False during the first render and true after the component is on the page. The WebGL effect
+  // below waits for it, so it sets up one render after mounting.
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
@@ -185,6 +227,10 @@ export default function AnimatedGradient({
     return () => setIsMounted(false);
   }, []);
 
+  // Stage 1. Turns `config` into a complete PresetParams. `a ?? b` means "a, unless a is null or
+  // undefined, then b", so a speed of 0 is kept (lava-card.tsx passes 0 under reduced motion).
+  // useMemo recomputes only when `config` changes, which matters because the effect below depends
+  // on `params` and would otherwise rebuild the GPU program on every render.
   const params = useMemo((): PresetParams => {
     if (config.preset === "custom") {
       return {
@@ -216,6 +262,8 @@ export default function AnimatedGradient({
     const container = containerRef.current;
     if (!canvas || !container || !isMounted) return;
 
+    // Stage 2. Ask the canvas for a WebGL2 drawing context; `gl` is the object every GPU call goes
+    // through. If the browser has no WebGL2, give up quietly and leave the canvas empty.
     const gl = canvas.getContext("webgl2", {
       premultipliedAlpha: true,
       alpha: true,
@@ -229,6 +277,8 @@ export default function AnimatedGradient({
       gl_Position = a_position;
     }`;
 
+    // TypeScript: the trailing `!` says "I promise this is not null". createShader can return null;
+    // the `!` silences the check without adding one.
     const vertexShader = gl.createShader(gl.VERTEX_SHADER)!;
     gl.shaderSource(vertexShader, vertexShaderSource);
     gl.compileShader(vertexShader);
@@ -243,6 +293,9 @@ export default function AnimatedGradient({
     gl.linkProgram(program);
     gl.useProgram(program);
 
+    // Stage 3. Six corners (x, y pairs in WebGL's -1..1 screen space) making two triangles that
+    // together cover the canvas. vertexAttribPointer below says "read them two floats at a time
+    // into the shader's a_position input".
     const positionBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
     gl.bufferData(
@@ -255,6 +308,8 @@ export default function AnimatedGradient({
     gl.enableVertexAttribArray(positionLocation);
     gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
 
+    // Stage 4. A uniform is an input that is the same for every pixel. getUniformLocation returns a
+    // handle for each name declared in FRAGMENT_SHADER.
     const uniforms = {
       u_time: gl.getUniformLocation(program, "u_time"),
       u_resolution: gl.getUniformLocation(program, "u_resolution"),
@@ -273,6 +328,8 @@ export default function AnimatedGradient({
       u_swirlIterations: gl.getUniformLocation(program, "u_swirlIterations"),
     };
 
+    // Keeps the canvas's pixel grid equal to its container's size times the screen's pixel ratio
+    // (2 on a Retina display), so the gradient is sharp. Runs now and whenever the container resizes.
     const resize = () => {
       const width = container.clientWidth;
       const height = container.clientHeight;
@@ -290,6 +347,9 @@ export default function AnimatedGradient({
 
     startTimeRef.current = performance.now();
 
+    // Stage 5, one frame. `time` is the timestamp requestAnimationFrame supplies, in ms. Sets every
+    // uniform, draws the two triangles, then asks to be called again for the next frame.
+    // Note the loop keeps running at speed 0; it just draws the same picture each time.
     const animate = (time: number) => {
       const elapsed = (time - startTimeRef.current) / 1000;
       const speed = (params.speed / 100) * 5;
@@ -324,6 +384,7 @@ export default function AnimatedGradient({
 
     frameIdRef.current = requestAnimationFrame(animate);
 
+    // Cleanup: cancel the pending frame, stop watching the size, free the GPU objects.
     return () => {
       if (frameIdRef.current !== undefined) {
         cancelAnimationFrame(frameIdRef.current);
@@ -374,6 +435,11 @@ export default function AnimatedGradient({
   );
 }
 
+// Parses a CSS colour string into [r, g, b, a], each 0 to 1, which is what gl.uniform4f wants.
+// Accepts #rgb, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl() and hsla(); anything else gives opaque
+// black. Called by animate() for the three colours.
+// (Declared below the component that calls it: `function` declarations are available throughout
+// the file, wherever they are written.)
 function hexToRgba(hex: string): [number, number, number, number] {
   let r = 0,
     g = 0,
@@ -418,6 +484,8 @@ function hexToRgba(hex: string): [number, number, number, number] {
   return [r, g, b, a];
 }
 
+// The standard hue/saturation/lightness to red/green/blue conversion (all values 0 to 1).
+// Called by hexToRgba for hsl() colours.
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   let r: number, g: number, b: number;
 
@@ -443,6 +511,19 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   return [r, g, b];
 }
 
+// The fragment shader, in GLSL (the C-like language that runs on the graphics card). It is a
+// template string, so nothing can be commented inside it without changing the string. In words:
+//   rotate, random, noise   small helpers: turn a point by an angle; a repeatable pseudo-random
+//                           number for a grid cell; a smooth blend between the four cells around
+//                           a point.
+//   blend_colors            mixes colour 1 -> 2 -> 3 along a 0..1 "mixer" value, with softer or
+//                           harder edges between them.
+//   main                    for each pixel: scale and rotate its position, push it around with
+//                           noise (distortion), then bend it repeatedly with cosines (the swirl
+//                           loop, u_swirlIterations times). The bent position goes through one
+//                           of three patterns (checks, stripes or a single edge, picked by
+//                           u_shape) to get the mixer value, and blend_colors turns that into
+//                           the pixel's colour.
 const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 

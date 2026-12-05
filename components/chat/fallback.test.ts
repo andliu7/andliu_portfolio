@@ -10,6 +10,7 @@ import type * as Site from '@/lib/site';
 const { route } = await import(new URL('./fallback.ts', import.meta.url).href) as { route: typeof Route };
 const site = await import(new URL('../../lib/site.ts', import.meta.url).href) as typeof Site;
 
+// The topic the router picks for a question (null means the default answer).
 const intent = (question: string) => route(question, site.CHAT_FALLBACK).intent;
 
 void test('the four chips', () => {

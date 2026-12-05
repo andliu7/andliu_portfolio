@@ -11,6 +11,36 @@ import { useReducedMotion } from "@/components/site/use-reduced-motion";
 // context skips antialiasing, which a single full-canvas quad never uses. A fifth: the canvas
 // resolution is capped at 1x (see resize).
 
+// What this file is: a full-size sky with drifting clouds, painted by a WebGL fragment shader
+// onto one <canvas>, with any children laid on top.
+// Used by: app/sections/hero.tsx (the hero's ground). components/site/ground.tsx copies its sky
+// colour but does not import it.
+// Leans on: the browser's WebGL 1 API directly (no three.js), cn() in lib/utils.ts,
+// components/site/use-reduced-motion.ts.
+//
+// WebGL in four stages, in the order the effect below runs them:
+//   1. compile   two small programs written in GLSL (a C-like language that runs on the graphics
+//                card) are compiled and linked: the vertex shader says where the corners go,
+//                the fragment shader says what colour each pixel is.
+//   2. geometry  one rectangle that covers the whole canvas (four corners) is uploaded once.
+//   3. uniforms  values JavaScript hands to the shader each frame: canvas size, time, three
+//                colours, speed. A uniform is like a function argument that is the same for
+//                every pixel.
+//   4. draw loop requestAnimationFrame calls render() before each screen repaint; render sets
+//                the time and draws the rectangle, and the fragment shader runs once per pixel.
+//
+// The GLSL lives in template strings (backticks), so nothing can be commented inside them without
+// changing the string. In words:
+//   vertex shader    passes each corner through unchanged (the corners are already in WebGL's
+//                    own -1..1 screen coordinates).
+//   hash, noise      a repeatable pseudo-random number per grid cell, then a smooth blend between
+//                    the four cells around a point ("value noise").
+//   fbm              adds six layers of that noise, each at twice the detail and half the
+//                    strength of the one before, and nudges each by a small amount that changes
+//                    with time. Layering noise this way is what makes a cloud-like texture.
+//   main             turns the pixel position into centred coordinates corrected for the canvas
+//                    shape, slides the pattern sideways with time (the wind), then uses two
+//                    smoothstep thresholds to blend bottom colour -> mid colour -> top colour.
 const vertexShaderGLSL = `
 attribute vec2 position;
 void main() {
@@ -79,6 +109,8 @@ void main() {
 }
 `;
 
+// The props. TypeScript: `interface X extends HTMLAttributes<HTMLDivElement>` means "every
+// attribute a <div> takes, plus these", so a caller may also pass id, onClick and so on.
 interface CloudscapeProps extends React.HTMLAttributes<HTMLDivElement> {
   colorBottom?: string;
   colorMid?: string;
@@ -87,10 +119,12 @@ interface CloudscapeProps extends React.HTMLAttributes<HTMLDivElement> {
   height?: string;
 }
 
+// Used when a colour prop is not a six-digit hex string.
 const DEFAULT_COLOR = "#0d1117";
 
 const COLOR_HEX_PATTERN = /^#?[0-9a-fA-F]{6}$/;
 
+// Returns the colour with a leading #, or `fallback` if it is not six hex digits.
 function normalizeHexColor(value: string, fallback: string) {
   const trimmed = value.trim();
   if (!COLOR_HEX_PATTERN.test(trimmed)) {
@@ -99,6 +133,9 @@ function normalizeHexColor(value: string, fallback: string) {
   return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
 }
 
+// "#87ceeb" -> [0.53, 0.81, 0.92]: WebGL wants each colour channel as a number from 0 to 1.
+// TypeScript: `[number, number, number]` is a tuple, an array of exactly three numbers.
+// Called by render() once per colour per frame.
 function hexToRgbNormalized(hex: string): [number, number, number] {
   const normalized = normalizeHexColor(hex, DEFAULT_COLOR).replace("#", "");
   const r = parseInt(normalized.slice(0, 2), 16) / 255;
@@ -107,6 +144,8 @@ function hexToRgbNormalized(hex: string): [number, number, number] {
   return [r, g, b];
 }
 
+// The component. Everything after the named props lands in `...props` and goes onto the outer
+// <div> (see button.tsx for that pattern).
 const Cloudscape = ({
   colorBottom = "#87ceeb",
   colorMid = "#f8f8f8",
@@ -118,11 +157,18 @@ const Cloudscape = ({
   children,
   ...props
 }: CloudscapeProps) => {
+  // Pattern: useRef gives a box (`.current`) that React fills with the real DOM element once it
+  // exists (see `ref={canvasRef}` in the JSX at the bottom). Unlike useState, writing to a ref
+  // never re-renders the component. TypeScript: `<HTMLCanvasElement | null>` is a generic, as in
+  // Java; the box holds a canvas or null.
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   // site: html[data-motion="reduced"], read through a hook so the menu's Motion switch re-runs the effect
   const reduced = useReducedMotion();
 
+  // Pattern: useMemo keeps the same object between renders until one of the listed values changes.
+  // The effect below lists `settings` as a dependency, so without this it would see a brand new
+  // object on every render and rebuild the whole WebGL program each time.
   const settings = useMemo(
     () => ({
       colorBottom,
@@ -133,6 +179,10 @@ const Cloudscape = ({
     [colorBottom, colorMid, colorTop, speed],
   );
 
+  // Pattern: useEffect runs after the component is on the page, in the browser only. The function
+  // it returns (at the bottom) is the cleanup: React calls it before running the effect again and
+  // when the component leaves the page. The array at the end, [settings, reduced], lists what the
+  // effect depends on; it runs again only when one of those changes.
   useEffect(() => {
     const canvas = canvasRef.current;
     const host = hostRef.current;
@@ -149,6 +199,8 @@ const Cloudscape = ({
       return;
     }
 
+    // Stage 1, compile. Turns GLSL source text into a shader object, or null (with the compiler's
+    // message in the console) if the source has an error.
     const compileGLSLShader = (type: number, source: string) => {
       const shader = gl.createShader(type);
       if (!shader) {
@@ -176,6 +228,7 @@ const Cloudscape = ({
       return;
     }
 
+    // A "program" is the vertex and fragment shader linked together, like linking object files.
     const glProgram = gl.createProgram();
     if (!glProgram) {
       return;
@@ -195,6 +248,9 @@ const Cloudscape = ({
 
     gl.useProgram(glProgram);
 
+    // Stage 2, geometry. Four corners, two numbers each: (-1,-1) (1,-1) (-1,1) (1,1). Drawn as a
+    // triangle strip they make two triangles that cover the canvas. vertexAttribPointer tells WebGL
+    // to read them as pairs of floats into the shader's `position` input.
     const vertexPositionAttribLocation = gl.getAttribLocation(
       glProgram,
       "position",
@@ -216,6 +272,8 @@ const Cloudscape = ({
       0,
     );
 
+    // Stage 3, uniforms. Look up a handle for each `uniform` the fragment shader declares. If any
+    // is missing, free what was made and give up (the CSS gradient on the host still shows).
     const resolutionUniformLocation = gl.getUniformLocation(
       glProgram,
       "u_resolution",
@@ -253,6 +311,8 @@ const Cloudscape = ({
     // site: repaints a still frame after a resize clears the canvas while the loop is paused
     let redrawStill = () => {};
 
+    // Sizes the canvas's pixel grid to the host element and tells the shader the new size. Runs once
+    // now and again whenever the host changes size (the ResizeObserver below).
     const resize = () => {
       // site: drawn at one canvas pixel per CSS pixel at most (was up to 2). The clouds are soft
       // noise with no hard edges, so the browser's upscale looks the same, and a 3x phone shades
@@ -270,6 +330,8 @@ const Cloudscape = ({
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(host);
 
+    // Stage 4, the draw loop. `start` is the time the clock began; pausing shifts it forward by the
+    // length of the pause (see update), so elapsed time never jumps.
     let animationFrameId = 0;
     let start = performance.now();
     // site: the loop runs only while motion is allowed, the tab is visible and the canvas is on
@@ -278,6 +340,9 @@ const Cloudscape = ({
     let onScreen = true;
     let pausedAt = start;
 
+    // One frame. `now` is the timestamp requestAnimationFrame passes in, in milliseconds.
+    // Pattern: a requestAnimationFrame loop. render() asks the browser to call render() again before
+    // the next repaint (about 60 times a second), and stops asking when `running` is false.
     const render = (now: number) => {
       const elapsedSec = (now - start) / 1000;
 
@@ -316,12 +381,16 @@ const Cloudscape = ({
       if (running) animationFrameId = requestAnimationFrame(render);
     };
 
+    // Paints one frame at the paused time. Used while the loop is not running: after a resize, and
+    // for the single still frame under reduced motion.
     redrawStill = () => {
       if (running) return;
       cancelAnimationFrame(animationFrameId);
       animationFrameId = requestAnimationFrame(() => render(pausedAt));
     };
 
+    // Starts or stops the loop when one of its three conditions changes. Called by the
+    // IntersectionObserver (on/off screen), by `visibilitychange` (tab hidden/shown), and once below.
     const update = () => {
       const shouldRun = !reduced && onScreen && document.visibilityState === "visible";
       if (shouldRun === running) return;
@@ -336,6 +405,8 @@ const Cloudscape = ({
       }
     };
 
+    // IntersectionObserver calls back when the host scrolls into or out of view. `([entry])` unpacks
+    // the first item of the array it passes.
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
       update();
@@ -346,6 +417,7 @@ const Cloudscape = ({
     redrawStill();
     update();
 
+    // The cleanup: stop the loop, drop the observers and listener, free the GPU objects.
     return () => {
       cancelAnimationFrame(animationFrameId);
       resizeObserver.disconnect();

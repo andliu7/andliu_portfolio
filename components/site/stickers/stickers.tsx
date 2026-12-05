@@ -10,9 +10,16 @@ import './stickers.css';
 // caller positions and sizes them; width comes from the caller's CSS, height follows the viewBox.
 // The blueberry is the one character: its eyes blink (stickers.css, .st-eyes) unless motion is
 // reduced.
+//
+// Used by: app/sections/projects.tsx (BlueberrySticker, FlashcardSticker) and menu.tsx
+// (FlashcardSticker). Unused as of 2026-12-04: nothing imports BarbellSticker, PanSticker,
+// BerryMotif or SprigSticker. The .st base class here is also used by closing/stickers.tsx. CSS: stickers.css.
 
 type Props = { className?: string };
 
+// TypeScript: `as const`. Without it NS would have the type `string`. With it the type is the
+// exact text 'non-scaling-stroke', which is what the vectorEffect prop asks for. On an array or
+// object, `as const` also makes every item read-only and keeps each value's exact type.
 const NS = 'non-scaling-stroke' as const;
 
 // Blueberry's own mascot (grignard-app-source src/components/ui/blueberry-mark.tsx), redrawn
@@ -60,6 +67,7 @@ export function FlashcardSticker({ className = '' }: Props) {
   );
 }
 
+// A barbell, side on: the rod and two plates each end.
 export function BarbellSticker({ className = '' }: Props) {
   return (
     <svg className={`st st-bar ${className}`} viewBox="0 0 160 70" aria-hidden="true" focusable="false">

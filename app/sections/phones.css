@@ -7,6 +7,7 @@
    Contrast (WCAG 2.x, computed): ink #12142b on card #fbf8f1 17.06:1, on berry-soft #c9d1f4
    12.5:1; ink-2 #3b3a4f on card 10.9:1, on berry-soft 8.0:1; berry #3b4f9e on card 7.2:1, on
    berry-soft 5.0:1; white on berry 7.6:1. */
+/* Imported by app/sections/phones.tsx. Class prefix ph-. */
 
 .phones {
   --tile-line: 1.5px solid var(--ink);

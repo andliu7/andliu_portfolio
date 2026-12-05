@@ -4,6 +4,11 @@
 // Changes from the guide: the guide's purple is now the site's berry for the outer flame with
 // apricot for the hot core (uHot replaces the guide's mix toward white), and the intensity is
 // lower so the fire stays a frame round the card, never a cover over it.
+//
+// Used by: flame.tsx only, which compiles the two shaders and feeds FLAME's numbers in as uniforms.
+// A shader is a small program in GLSL (a C-like language) that the graphics card runs. Here it
+// is kept as a plain string and handed to WebGL at run time. The vertex shader places the corners
+// of the drawing area; the fragment shader runs once per pixel and returns that pixel's colour.
 
 /** Colours as 0..1 RGB. berry-2 #5b6fd6 (fills only, never text) and apricot #ffcf98. */
 export const FLAME = {
@@ -22,8 +27,12 @@ export const FLAME = {
   smoke: 1.2,
 } as const;
 
+// The vertex shader: passes each corner of one full-canvas rectangle straight through.
 export const FLAME_VERT = 'attribute vec2 aPos; void main () { gl_Position = vec4(aPos, 0.0, 1.0); }';
 
+// The fragment shader. hash, vnoise and fbm build smooth random noise; sdBox is the distance from
+// a pixel to the rounded card (negative inside); main turns noise and distance into fire.
+// The `uniform` names are the inputs flame.tsx sets every frame (its UNIFORMS list must match).
 export const FLAME_FRAG = `precision highp float;
 uniform vec2 uRes; uniform float uTime; uniform vec2 uCenter; uniform vec2 uHalf; uniform float uRadius;
 uniform vec3 uColor; uniform vec3 uHot; uniform float uIntensity; uniform float uHeight; uniform float uSpread; uniform float uScale;

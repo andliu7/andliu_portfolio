@@ -25,8 +25,10 @@ import './contact-form.css';
 //
 // One form, on the page (2026-12-02, Andrew: "don't have the full screen button top right. instead
 // just make it wider depending on the screen, and include the questionnaire and the signature
-// option there"). The popup and its Open button are gone; the header's Contact me scrolls here
-// instead (header.tsx). Back from the popup, on the page now:
+// option there"). The full-screen popup and its Open button went that day, and later the same day
+// a popup came back in another shape: the header's Contact me fires OPEN_LETTER, this same card
+// lifts into a modal (useLetterPopup, at the end of this file) and the page glides to #contact
+// behind it (header.tsx). What moved from the old popup onto the card itself:
 //   "I'm looking for": a row of lettered chips, any number, sent in the Worker's `about` field as
 //     "Looking for: ...", so the Worker needed no new field for it. The last opens a box to say more.
 //   the signature: a dashed "Sign here (optional)" pill under the message opens the pad in place
@@ -61,6 +63,12 @@ import './contact-form.css';
 // This file only says where the words go. The mic shows only where the browser has speech
 // recognition, so Firefox gets a form with no button, and typing always works. Setting a controlled
 // textarea's value clears the browser's undo history, so Ctrl+Z will not undo a dictation.
+//
+// Used by: app/sections/contact.tsx.
+// Uses: contact-form.css (prefix cf-), SignaturePad, PillFaces, useDictation and OPEN_LETTER (this
+// folder), cleanDictation (lib/dictation.ts), the words in CONTACT_FORM (lib/site.ts).
+// In this file: small helpers (reachKind, check, mailtoFor, ding), then ContactForm, then
+// useLetterPopup, the hook that lifts the card into a modal.
 
 // Inlined at build time, like the chat's ENDPOINT in components/chat/chat-panel.tsx.
 const ENDPOINT = process.env.NEXT_PUBLIC_CHAT_URL ?? '';
@@ -68,6 +76,9 @@ const STEP_MS = 650; // long enough to read a step; the whole list always shows,
 const { steps: STEPS, dictation: SAY } = CONTACT_FORM;
 const LIVE_WORDS = 140; // characters of unsettled speech to show, the newest ones
 
+// TypeScript: Record<Field, string> is an object with exactly these three keys, each a string.
+// Partial<...> makes every key optional, so Errors holds a message only for the fields that are
+// wrong. Status.kind is a union of string literals: one of these five words, nothing else.
 type Field = 'name' | 'contact' | 'message';
 type Values = Record<Field, string>;
 type Errors = Partial<Record<Field, string>>;
@@ -98,6 +109,8 @@ const E = CONTACT_FORM.errors;
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
+// Validates the three fields and returns a message for each one that fails (an empty object
+// means all good). Called on Send, and again per keystroke once a field has been marked.
 function check(v: Values): Errors {
   const errors: Errors = {};
   const message = v.message.trim();
@@ -119,6 +132,8 @@ function mailtoFor(v: Values, about: string) {
 }
 
 // A small bell, made here and not downloaded: a high sine and its octave, fading in 0.7 seconds.
+// Web Audio: each oscillator (the tone, in Hz) feeds a gain node (its volume), which feeds the
+// speakers. The pairs in the loop are [frequency, peak volume]. Called by onSubmit on a real yes.
 function ding(audio: AudioContext) {
   const now = audio.currentTime;
   for (const [frequency, peak] of [[1320, 0.16], [2640, 0.05]]) {
@@ -136,6 +151,11 @@ function ding(audio: AudioContext) {
 }
 
 // The form on the contact page (contact.tsx). Ids come from useId, so they are unique on the page.
+// Pattern: useId gives a string that is the same on the server and in the browser, which a
+// random id would not be; fid('name') builds each field's id from it.
+// How the body is laid out: state and refs first, then the effects, then the handlers (onChange,
+// onSubmit), then the JSX in named pieces (mic, send, letterBox, who, quiz, sign), put together
+// at the bottom.
 export function ContactForm() {
   const uid = useId();
   const fid = (name: string) => `${uid}cf-${name}`;
@@ -150,6 +170,7 @@ export function ContactForm() {
   const [looking, setLooking] = useState<string[]>([]);
   const [more, setMore] = useState('');
   const moreRef = useRef<HTMLInputElement>(null);
+  // Ticks or unticks one answer. Rebuilding the list from LOOKING.options keeps it in listed order.
   const toggleLooking = (option: string) => {
     const on = !looking.includes(option);
     setLooking(LOOKING.options.filter(o => (o === option ? on : looking.includes(o))));
@@ -175,6 +196,8 @@ export function ContactForm() {
   const sending = status.kind === 'sending';
   const locked = sending || suspended;
 
+  // The hook owns the speech session; these callbacks are how it reaches the message box. `read`
+  // gives it the current text and caret, `write` is called with the new text as words arrive.
   const dictation = useDictation({
     clean: cleanDictation,
     read: () => {
@@ -212,6 +235,8 @@ export function ContactForm() {
     box.scrollTop = (box.scrollHeight - box.clientHeight) * (wrote.caret / wrote.text.length);
   });
 
+  // On mount, ask the Worker whether email is suspended. The cleanup aborts the request if the
+  // form unmounts first (AbortController: see components/chat/chat-panel.tsx).
   useEffect(() => {
     if (!ENDPOINT) return;
     const ask = new AbortController();
@@ -230,6 +255,8 @@ export function ContactForm() {
   }, [sending]);
 
   // Pattern: controlled inputs. React state holds each value and the input shows what state says.
+  // onChange is a function that returns a function: onChange('name') makes the handler for the
+  // name field, so one definition serves all three (`[field]: value` sets the key named by field).
   const onChange = (field: Field) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     // Typing takes over from dictation, and what they typed stands.
     dictation.cancel();
@@ -240,6 +267,8 @@ export function ContactForm() {
     if (touched[field]) setErrors(prev => ({ ...prev, [field]: check(next)[field] }));
     if (status.kind === 'error' || status.kind === 'handoff') setStatus({ kind: 'idle', text: '' });
   };
+  // Marks every field as checked, shows the messages and moves focus to the first bad field.
+  // Called by onSubmit, for our own check and for fields the Worker refuses.
   const showFieldErrors = (found: Errors) => {
     setErrors(found);
     setTouched({ name: true, contact: true, message: true });
@@ -248,6 +277,9 @@ export function ContactForm() {
     if (first) refs[first].current?.focus();
   };
 
+  // Send. In order: validate; with no Worker, hand over to the mail app; otherwise POST the
+  // letter and wait for both the answer and the step list's timer (Promise.all), then show sent,
+  // suspended, rate limited, the Worker's field errors, or a plain failure.
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); // no page reload: the browser would otherwise navigate to the form's action
     if (locked) return;
@@ -313,11 +345,14 @@ export function ContactForm() {
     }
   };
 
+  // "Send another" on the sent screen: back to the empty form, caret in the name field.
   const again = () => {
     setStatus({ kind: 'idle', text: '' });
     requestAnimationFrame(() => refs.name.current?.focus());
   };
 
+  // The props all three fields share, as one object; `{...common('name')}` on an input spreads
+  // them on as if each had been written out.
   const common = (id: Field) => ({
     id: fid(id),
     name: id,
@@ -328,6 +363,9 @@ export function ContactForm() {
     'aria-describedby': `${fid(id)}-error`,
   });
 
+  // Pattern: JSX kept in variables. Each piece below is built here and placed in `full` further
+  // down. `cond && (<x />)` gives the element when cond is true and false otherwise, and React
+  // renders false as nothing, so this is the usual way to write "show this only if".
   const mic = dictation.supported && (
     <>
       {/* Pressing keeps the caret in the letter: without this the box would blur, and leaving it
@@ -527,6 +565,9 @@ export function ContactForm() {
 // that has stepped aside because Contact is on screen (header.tsx, data-here), to the field they
 // were in. The first form on the page answers (`handled`), so the header can tell a page with no
 // letter on it and go home to one instead.
+// Called once, by ContactForm, with the name field's ref. Returns the dialog's ref, whether it is
+// up as a popup (popped) and the placeholder's height in px (ghost, 0 when not needed).
+// flushSync makes React apply the state change before the next line runs (see chat-dock.tsx).
 type LetterEvent = Event & { handled?: boolean };
 function useLetterPopup(first: RefObject<HTMLInputElement | null>) {
   const sheetRef = useRef<HTMLDialogElement>(null);

@@ -25,8 +25,11 @@ import './chat.css';
 //    panel slides in (CSS in chat.css). Without view transitions, a dotted sweep instead; under
 //    reduced motion, a 150ms fade.
 //  - html[data-chat] is written only here ("open" or "docked"), so foundation CSS can react.
-//  - chat:open / chat:close are emitted for the mascot; chat:request (the menu's "Ask about
-//    Andrew") opens; island:active closes, because the game takes the whole screen.
+//  - chat:open / chat:close are emitted when the panel opens and closes. They were meant for the
+//    mascot; as of 2026-12-04 the only listener is the menu (menu.tsx closes itself on
+//    chat:open) and nothing listens for chat:close. chat:request opens the panel and
+//    island:active closes it, but as of 2026-12-04 nothing emits either (the menu's "Ask about
+//    Andrew" and the island game that took the whole screen are gone).
 //  - Phones: pulling down at the very top of the page, or swiping down on the header anywhere,
 //    opens the panel (Andrew, 2026-10-11). A pill follows the finger and reads "Let go to ask"
 //    once the pull is far enough. globals.css turns the browser's own pull-to-refresh off on
@@ -35,6 +38,11 @@ import './chat.css';
 //  - The launcher lives in the header's right group (an empty #hdr-ask slot that header.tsx
 //    renders), not floating over the page, so it never covers content; it hides and returns with
 //    the header's pills as you scroll.
+//
+// Used by: app/layout.tsx (one <ChatDock /> for the whole site).
+// Uses: chat-panel.tsx (loaded on demand, just below), chat-berry.tsx, copy.ts, chat.css;
+// emit / on / EVENTS from components/site/handoffs.ts; preserveAnchor from components/site/jump.ts;
+// freezeScroll from app/smooth.ts; PillFaces from components/site/pill-faces.tsx.
 
 // Pattern: next/dynamic with ssr: false. The panel's code is split into its own file that the
 // browser downloads only when asked, and it is never rendered on the server (it needs window).
@@ -52,6 +60,7 @@ function subscribeWide(onChange: () => void) {
 const readWide = () => window.matchMedia(WIDE).matches;
 const readWideOnServer = () => false;
 
+// True when the god's-eye opening can run: full motion, and a browser with view transitions.
 const canTransition = () => !isReducedMotion() && typeof document.startViewTransition === 'function';
 
 /** Records the launcher's centre on <html> so the transition and the sweep start from it. */
@@ -79,6 +88,8 @@ function usePullToAsk(pillRef: RefObject<HTMLDivElement | null>, open: () => voi
     const label = pill.querySelector<HTMLElement>('.chat-pull-label');
     let start: { x: number; y: number } | null = null;
     let pull = 0;
+    // Draws the pill for a pull of `px`: it rests 60px above its place, follows the finger at 0.8
+    // of its speed up to 1.4 * PULL, and fades in. At PULL it is marked ready and the label changes.
     const draw = (px: number) => {
       pull = px;
       const k = Math.min(1, px / PULL);
@@ -87,6 +98,7 @@ function usePullToAsk(pillRef: RefObject<HTMLDivElement | null>, open: () => voi
       pill.toggleAttribute('data-ready', px >= PULL);
       if (label) label.textContent = px >= PULL ? MICROCOPY.pullAskGo : MICROCOPY.pullAsk;
     };
+    // A touch begins: remember where, but only if a pull is allowed right now (see the rules above).
     const onStart = (event: TouchEvent) => {
       start = null;
       if (event.touches.length !== 1 || openRef.current || root.dataset.island || document.querySelector('.site-header[data-menu-open], [aria-modal="true"]')) return;
@@ -101,6 +113,7 @@ function usePullToAsk(pillRef: RefObject<HTMLDivElement | null>, open: () => voi
       event.preventDefault(); // the page must not scroll (or rubber-band) under the pull
       draw(Math.max(0, dy));
     };
+    // The finger lifts: open if it pulled far enough, then put the pill away.
     const onEnd = () => {
       if (start && pull >= PULL) open();
       start = null;
@@ -119,6 +132,8 @@ function usePullToAsk(pillRef: RefObject<HTMLDivElement | null>, open: () => voi
   }, [pillRef, open, openRef]);
 }
 
+// The component. State (useState) is what the markup depends on; the refs below hold values that
+// event handlers and async code need to read without causing a render.
 export default function ChatDock() {
   const wide = useSyncExternalStore(subscribeWide, readWide, readWideOnServer);
   const [mounted, setMounted] = useState(false); // the panel's code has been asked for
@@ -138,6 +153,12 @@ export default function ChatDock() {
   const ready = useRef(false); // the panel has mounted
   const waiters = useRef<Array<() => void>>([]);
 
+  // Pattern: useCallback(fn, deps) hands back the same function object on every render until a
+  // dependency changes. A plain `const f = () => ...` in a component is a new function each
+  // render, which would re-run every effect that lists it and re-subscribe every listener.
+  //
+  // Called by the panel once its code has mounted (chat-panel.tsx onReady): wakes up everyone
+  // waiting in panelReady.
   const onReady = useCallback(() => {
     ready.current = true;
     waiters.current.splice(0).forEach(resolve => resolve());
@@ -147,6 +168,8 @@ export default function ChatDock() {
   // renders nothing), so the first click usually finds the code already here.
   const prefetch = useCallback(() => setMounted(true), []);
 
+  // A promise that resolves once the panel has mounted. If it has not, the promise's resolve
+  // function is parked in `waiters` and onReady above calls it. Called by openChat.
   const panelReady = useCallback(() => {
     if (ready.current) return Promise.resolve();
     return new Promise<void>(resolve => {
@@ -155,6 +178,8 @@ export default function ChatDock() {
     });
   }, []);
 
+  // Opens the panel. Called by the launcher's click, a pull on a phone and the chat:request
+  // event. Waits for the panel's code, then either runs the view transition or just sets `open`.
   const openChat = useCallback(async () => {
     if (openRef.current || busy.current) return;
     busy.current = true;
@@ -178,11 +203,13 @@ export default function ChatDock() {
     }
   }, [panelReady]);
 
+  // Closes the panel. Called by the panel's close button and Esc (through closeFromPanel) and by
+  // island:active. `shut` is the state change; `after` is what follows it.
   const closeChat = useCallback((returnFocus: boolean) => {
     if (!openRef.current || busy.current) return;
     const shut = () => flushSync(() => { setOpen(false); setDocked(false); });
     const after = () => {
-      emit(EVENTS.chatClose);
+      emit(EVENTS.chatClose); // Unused as of 2026-12-04: nothing listens for chat:close
       if (returnFocus) launcherRef.current?.focus();
     };
     // A docked panel gives <main> its width back as it closes: keep the reader's place, and no
@@ -208,6 +235,8 @@ export default function ChatDock() {
   usePullToAsk(pullRef, useCallback(() => { setPulled(true); void openChat(); }, [openChat]), openRef);
   useEffect(() => { if (!open) setPulled(false); }, [open]);
 
+  // The panel's "Dock to the side" switch (passed down as onDock). preserveAnchor keeps the
+  // reader's place while <main> changes width.
   const toggleDock = useCallback((next: boolean) => {
     preserveAnchor(() => flushSync(() => setDocked(next)));
   }, []);
@@ -237,11 +266,15 @@ export default function ChatDock() {
 
   // Window events. Each on() returns its unsubscribe, which is the effect's cleanup.
   useEffect(() => {
+    // Unused as of 2026-12-04: nothing emits chat:request or island:active, so neither fires.
     const offRequest = on(EVENTS.chatRequest, () => { void openChat(); });
     const offIsland = on(EVENTS.islandActive, detail => { if (detail.active) closeChat(false); });
     return () => { offRequest(); offIsland(); };
   }, [openChat, closeChat]);
 
+  // Pattern: <> ... </> is a fragment, a wrapper that adds no element to the page (a component
+  // must return one root). `{cond && <X />}` renders X only when cond is true.
+  // `void openChat()` calls an async function without waiting for it, on purpose.
   return (
     <>
       {/* Pattern: createPortal. The button is rendered by this component (so its state and refs stay

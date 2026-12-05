@@ -6,6 +6,10 @@ import { Fragment, type CSSProperties } from 'react';
 //   Words    each word is its own span (.wk-cw) with --i, for the caption's rise on change.
 //            Real spaces sit between the spans, so the text wraps and reads as normal text.
 // The motion itself is CSS in app/sections/projects.css. A server component: plain markup.
+//
+// Used by: app/sections/projects.tsx.
+// Pattern: <Fragment key={w}> is the long form of <>...</>, needed when the group itself must
+// carry a `key` (React asks for a key on each item made in a loop so it can tell them apart).
 
 export function Letters({ text }: { text: string }) {
   let i = 0;
@@ -42,4 +46,6 @@ export function Words({ text, start = 0 }: { text: string; start?: number }) {
   );
 }
 
+// How many words Words will make of `text`.
+// Unused as of 2026-12-04: nothing imports wordCount (contact-form.tsx has its own).
 export const wordCount = (text: string) => text.split(' ').length;

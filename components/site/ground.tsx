@@ -22,13 +22,22 @@ import './ground.css';
 // costs no script and no repaint. JavaScript only measures where the sections are, on load and on
 // resize, to place the colour stops, glows, line panes and stars; with no script the CSS fallback shows.
 // Reduced motion: no scroll timelines and no twinkle; everything sits where it is meant to.
+//
+// Used by: app/page.tsx (the home page only), as <main>'s last child, after the footer.
+// Uses: ground.css (the layers' CSS), ContourCanvas (contour-bg.tsx) inside AfterLoad
+// (after-load.tsx). The file reads top to bottom as data (STOPS, GLOWS), then colour maths
+// (toLab, toRgb, resolve, easedRamp), then the component, whose one effect measures the page.
 
 // A colour stop, pinned to an element's edge (at: a selector for its top, 'selector/' for its
 // bottom, 'a|b' for the first that exists) plus dy px plus vh screens; dy 'title' is 60px above
 // Where to?'s title.
+// TypeScript: `number | 'title' | (() => number)` is a union type: dy is a number, or the exact
+// string 'title', or a function that returns a number. place() below checks which one it has.
+// `vh?: number` is an optional field.
 type Stop = { at: string; dy: number | 'title' | (() => number); vh?: number; colour: string };
 
-// True when the element exists and is laid out (not display:none).
+// True when the element exists and is laid out (not display:none). `!!` turns any value into a
+// plain true or false.
 const shown = (sel: string) => !!document.querySelector<HTMLElement>(sel)?.getClientRects().length;
 
 // Contrast (WCAG 2.x, computed): the text on each light ground is ink (#12142b) with --on-2 ink-2
@@ -105,9 +114,12 @@ const STOPS: Stop[] = [
 // every colour in between stays between its two neighbours, which keeps the contrast figures above
 // true. The curve is then sampled into many plain rgb() stops. Null (an unreadable colour) falls
 // back to the straight ramp.
+// TypeScript: a tuple type, an array of exactly three numbers (Oklab's L, a and b).
 type Lab = [number, number, number];
+// sRGB's transfer curve and its inverse, one channel at a time, 0..1 (`**` is "to the power of").
 const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const toGamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+// sRGB (0..1 per channel) to Oklab. The long decimals are Oklab's published matrix constants.
 function toLab([r, g, b]: number[]): Lab {
   const [lr, lg, lb] = [toLinear(r), toLinear(g), toLinear(b)];
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
@@ -115,6 +127,7 @@ function toLab([r, g, b]: number[]): Lab {
   const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
+// Oklab back to a CSS `rgb(r g b)` string, each channel clamped to 0..255.
 function toRgb([L, a, b]: Lab): string {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
@@ -131,6 +144,10 @@ function resolve(probe: HTMLElement, colour: string): number[] | null {
   if (text.startsWith('rgb')) return nums.map(v => v / 255);
   return text.startsWith('color(srgb') ? nums : null;
 }
+// The eased ramp described above. In: the placed stops (y in px, a CSS colour). Out: many
+// "rgb(...) Ypx" gradient stops sampled along the curve, or null if a colour could not be read
+// or there are fewer than three stops. Called by measure() in the component. `host` is only
+// somewhere to put the throwaway probe element that resolve() reads colours through.
 function easedRamp(host: HTMLElement, placed: { y: number; colour: string }[]): string[] | null {
   const probe = document.createElement('i');
   host.appendChild(probe);
@@ -146,6 +163,7 @@ function easedRamp(host: HTMLElement, placed: { y: number; colour: string }[]): 
   } finally { probe.remove(); }
   const n = pts.length;
   if (n < 3) return null;
+  // h[i]: the distance in px from stop i down to stop i + 1.
   const h = pts.slice(1).map((p, i) => p.y - pts[i].y);
   // The slope at each stop, per channel: flat at both ends and wherever the channel turns round,
   // else the weighted harmonic mean of the slopes either side.
@@ -157,6 +175,8 @@ function easedRamp(host: HTMLElement, placed: { y: number; colour: string }[]): 
       return (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
     });
   });
+  // Sample each span between two stops with the cubic Hermite formula: the two end colours and
+  // the two end slopes, weighted by the four polynomials in t (0 at stop i, 1 at stop i + 1).
   const parts: string[] = [];
   for (let i = 0; i < n - 1; i++) {
     const steps = Math.min(12, Math.max(1, Math.round(h[i] / 70))); // a sample about every 70px
@@ -188,6 +208,9 @@ const GLOWS: Glow[] = [
   { at: '#resume', f: 0.55, x: '76%', colour: 'rgb(91 111 214 / .18)', size: 'min(80vw, 1000px)', k: 0.26 },
 ];
 
+// Everything measure() works out, held in React state so the JSX at the bottom can place the
+// layers: the backdrop's height, the gradient string, each glow's top, how far the page scrolls
+// (travel), the two line panes' edges and where the stars start. All in px.
 type Layout = {
   height: number; ramp: string; glows: { top: number }[]; travel: number; reduced: boolean;
   day: { top: number; bottom: number }; night: { top: number }; stars: number;
@@ -196,10 +219,14 @@ type Layout = {
 // The line panes overlap by this much and cross-fade over it (ground.css masks).
 const FADE = 480;
 
+// The backdrop component. Before the first measure `layout` is null and only the bare div renders
+// (ground.css gives it a rough fallback gradient); after it, the glows, stars and line panes.
 export default function Ground() {
   const ref = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
 
+  // One effect, on mount: measure, and measure again whenever something that moves the sections
+  // changes. The returned function is the cleanup (effects and cleanup: see app/motion.tsx).
   useEffect(() => {
     const el = ref.current;
     const main = el?.parentElement;
@@ -208,10 +235,15 @@ export default function Ground() {
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
 
+    // Reads where the sections are and stores a new Layout. Every y here is in px from the top of
+    // <main> (`base` is main's top on screen, subtracted from each element's screen position).
     const measure = () => {
       frame = 0;
       const base = main.getBoundingClientRect().top;
       const vh = window.innerHeight;
+      // The y of an element's top edge, or its bottom when the selector ends in '/'; with 'a|b',
+      // the first that exists (it calls itself for each alternative). Null if nothing matches.
+      // `y != null` is true for anything but null and undefined, so a y of 0 still counts.
       const edge = (at: string): number | null => {
         if (at.includes('|')) {
           for (const alt of at.split('|')) { const y = edge(alt); if (y != null) return y; }
@@ -225,6 +257,8 @@ export default function Ground() {
       };
       const title = document.querySelector<HTMLElement>('#contents .toc-title');
       const titleTop = title ? title.getBoundingClientRect().top - base : null;
+      // A stop's final y: its anchor edge, plus dy (a number, a function's result, or the
+      // 'title' rule), plus vh screens.
       const place = (s: Stop) => {
         const y = edge(s.at);
         if (y == null) return null;
@@ -269,6 +303,7 @@ export default function Ground() {
         stars,
       });
     };
+    // At most one measure per frame, however many of the events below fire together.
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
 
     // Sections change height as pieces load (pins, images, the phones' stage): watch main itself.
@@ -287,6 +322,8 @@ export default function Ground() {
     };
   }, []);
 
+  // --travel, --fade, --c and --k are CSS variables that ground.css reads (CSS variables set from
+  // JS and the `as CSSProperties` cast they need: see tilt-frame.tsx).
   const style = layout ? ({ height: layout.height, backgroundImage: layout.ramp, '--travel': `${layout.travel}px`, '--fade': `${FADE}px` } as CSSProperties) : undefined;
 
   return (

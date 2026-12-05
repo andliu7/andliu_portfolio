@@ -21,7 +21,8 @@ import { getSection, subscribeSection } from './section-state';
 //           a section has no label, the centre berry instead, a link back to the top that grows
 //           to "ANDLIU.DEV" on hover and keyboard focus
 //   right   Résumé (the PDF, a new tab; 720px and up, the menu has it on phones), Contact me (every
-//           width, and it stays when the rest slide away; it scrolls to the contact form), Ask (an
+//           width, and it stays when the rest slide away; it pops the letter up as a dialog and
+//           glides the page to #contact behind it, see useContactLink below), Ask (an
 //           empty slot that the chat dock fills with its launcher through a portal) and the menu
 //           button (no "Visit Blueberry" pill, Andrew 2026-10-28: it did not need to be there)
 // Scrolling down sends the pills up out of the way (so they never sit on the heading you are
@@ -30,11 +31,23 @@ import { getSection, subscribeSection } from './section-state';
 // runs (html[data-hscroll="on"], set by use-horizontal-scroll.ts) only Ask and the menu button
 // stay. Both are CSS only (the header rules in app/globals.css).
 // It only renders hrefs: far in-page targets are routed by the director's link delegate
-// (app/motion.tsx), #island by the island's own delegate. On About the in-page targets do not
+// (app/motion.tsx), #island included (it once had its own delegate; no longer true as of
+// 2026-12-04, the director routes every in-page link). On About the in-page targets do not
 // exist, so the hrefs point at the home page instead.
+//
+// Used by: app/layout.tsx, once, so it is on every page.
+// Uses: Mark, ChipMarquee, PillFaces and Menu (this folder), section-state.ts for the current
+// section, getLenis (app/smooth.ts) and OPEN_LETTER (open-letter.tsx). Its CSS is in
+// app/globals.css. In this file: Header, then its four custom hooks (useContactLink, useHello,
+// useDocked, useHideOnScroll; custom hooks are explained in use-reduced-motion.ts), then
+// SectionLabel, the centre pill.
 
+// Section id to header label, built once from lib/site.ts (null where a section has no label).
 const LABELS = new Map<string, string | null>(SECTIONS.map(s => [s.id, s.label]));
 
+// The header. Its own state is only `open` (is the menu up); everything else comes from the hooks.
+// The data-* attributes on <header> are how that state reaches the CSS: `x ? '' : undefined`
+// writes the bare attribute when x is true and leaves it off when false.
 export function Header() {
   const home = usePathname() === '/';
   const [open, setOpen] = useState(false);
@@ -42,6 +55,8 @@ export function Header() {
 
   // useCallback keeps one stable function across renders, so the menu's key listener effect
   // (which lists onClose as a dependency) does not re-subscribe every time the header renders.
+  // Passed to <Menu onClose>. It uses resumeFrom and resumeRef, which are declared further down:
+  // fine, because this body only runs later, on a close, when they exist.
   const close = useCallback((returnFocus: boolean) => {
     resumeFrom.current = resumeRef.current?.getBoundingClientRect() ?? null;
     setOpen(false);
@@ -74,6 +89,7 @@ export function Header() {
     const to = el.getBoundingClientRect();
     if (!to.width) return;
     const spring = getComputedStyle(el).getPropertyValue('--ease-elastic').trim() || 'ease-out';
+    // el.animate is the browser's Web Animations API: keyframes in, an animation out, no CSS class.
     const frames = from.width
       ? [{ transform: `translateX(${from.left - to.left}px)` }, { transform: 'none' }]
       : [{ transform: 'translateX(-24px)', opacity: 0 }, { transform: 'none', opacity: 1 }];
@@ -151,6 +167,8 @@ function useContactLink(home: boolean) {
     return subscribeSection(id => setHere(id === 'contact'));
   }, [home]);
 
+  // Scrolls the page to #contact: eased by Lenis, or in one step under reduced motion or with no
+  // Lenis. Called by the OPEN_LETTER listener in the effect below.
   const glide = useCallback(() => {
     const target = document.getElementById('contact');
     if (!target) return;
@@ -169,6 +187,7 @@ function useContactLink(home: boolean) {
     history.pushState(null, '', '#contact');
   }, []);
 
+  // The pill's click handler: a plain left click fires OPEN_LETTER instead of following the link.
   const toContact = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -227,6 +246,7 @@ function useDocked(home: boolean) {
   useEffect(() => {
     const chip = home ? document.querySelector('.hp-degree') : null;
     if (!chip) { setDocked(false); return; }
+    // The header's height in px, read from the CSS variable --header-h (76 if it cannot be read).
     const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 76;
     const io = new IntersectionObserver(([entry]) => {
       setDocked(!entry.isIntersecting && entry.boundingClientRect.top < top);
@@ -249,6 +269,8 @@ function useHideOnScroll() {
     let last = window.scrollY;
     let frame = 0;
     let isHidden = false, isBand = false;
+    // isHidden and isBand mirror the two states as plain variables, so the scroll handler can
+    // compare against them without waiting for a render.
     const hide = (next: boolean) => { if (next !== isHidden) { isHidden = next; setHidden(next); } };
     const check = () => {
       frame = 0;

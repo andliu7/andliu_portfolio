@@ -17,6 +17,10 @@ import './phones.css';
 // The chapter's stack strip hangs over this section's top edge (phones.css).
 // The head is server rendered and handed to the stage as children, so it sits in the stage's
 // grid (over the list on a wide screen) without becoming client code.
+// Used by: app/page.tsx. Uses: PhoneStage (phones.client.tsx), FlipHeading, PillFaces and the
+// copy in lib/site.ts (PHONES).
+// Pattern: children as a slot. What sits between <PhoneStage> and </PhoneStage> arrives in the
+// component as its `children` prop, already rendered, and the component decides where to put it.
 
 export default function Phones() {
   return (

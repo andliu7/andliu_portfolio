@@ -23,7 +23,17 @@ import { EVENTS } from './handoffs';
 // unmount observer unmounts when it leaves `unmountMargin`, and remounts if it comes back
 // within it while still inside `margin`. Every callback is ignored while html[data-jumping] is
 // set (a long jump is passing through), and both observers re-check once the jump lands.
+//
+// Used by: umd/lava-card.tsx (the lava background) and work/commit-skyline.tsx (the commit strip).
+// Uses: EVENTS.jumpEnd from handoffs.ts (fired by jump.ts), and gsap's ScrollTrigger to re-measure.
+//
+// Pattern: IntersectionObserver. The browser calls the function you give it whenever a watched
+// element starts or stops overlapping a box, here the viewport grown by `rootMargin`. It is the
+// cheap way to ask "is this near the screen?" without listening to every scroll event.
+// Pattern: dynamic import(). `import('./x')` is a call that returns a promise for the module, so
+// the bundler puts that module in its own file and the browser fetches it only when the call runs.
 
+// TypeScript: a `?` after a name makes the prop optional (it may be left out, and is then undefined).
 type Props = {
   children: ReactNode;
   placeholder: ReactNode;
@@ -33,8 +43,11 @@ type Props = {
   style?: CSSProperties;
 };
 
+// True while jump.ts is carrying the page a long way (it sets and removes the attribute).
 const jumping = () => document.documentElement.hasAttribute('data-jumping');
 
+// `shown` is state because flipping it must re-render (placeholder or real content). inMount and
+// inOut are plain variables inside the effect: the observers only need to remember them.
 export function NearViewport({ children, placeholder, margin = '100%', unmountMargin, className, style }: Props) {
   // A ref holds the wrapper element; reading it does not cause a re-render.
   const ref = useRef<HTMLDivElement>(null);
@@ -46,6 +59,8 @@ export function NearViewport({ children, placeholder, margin = '100%', unmountMa
     let inMount = false;
     let inOut = false;
 
+    // The callback gets a list of entries, one per watched element. Only one element is watched,
+    // so `([entry])` unpacks the first (like `entry, = entries` in Python).
     const mountObserver = new IntersectionObserver(([entry]) => {
       if (jumping()) return;
       inMount = entry.isIntersecting;
@@ -109,4 +124,5 @@ function RefreshTriggers() {
   return null;
 }
 
+// Unused as of 2026-12-04: nothing imports the default export (both callers import by name).
 export default NearViewport;

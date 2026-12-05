@@ -36,6 +36,15 @@ import './projects.css';
 // Pictures sit in a fixed 16:10 window and are cropped by object-fit, never stretched.
 //
 // A server component: the cards and captions are plain markup handed to the client parts.
+//
+// Used by: app/page.tsx. Uses: ProjectFan (components/ui/project-fan.tsx, the client carousel
+// that receives FAN_ITEMS), CommitSkyline, the pieces in components/site/work/, StackChip, and
+// the data in lib/site.ts and lib/impact.json.
+// Everything outside the components (FAN, SERIES, ALL_TOTAL, FAN_ITEMS, ...) is module-level
+// code: it runs once when the file is loaded, like top-level statements in a Python module.
+
+// TypeScript: `(typeof PROJECTS)[number]` is "the type of one item of the PROJECTS array", read
+// off the data in lib/site.ts, so there is no separate Project interface to keep in step.
 
 type Project = (typeof PROJECTS)[number];
 
@@ -46,14 +55,20 @@ const FAN = PROJECTS.filter(p => p.id !== 'island');
 const FILL: Record<string, string> = { blueberry: 'berry-soft', flashcards: 'tile-gold', brain: 'tile-pink', trainer: 'tile-leaf', studio: 'tile-apricot', guide: 'tile-teal' };
 // The corner sticker on a card's picture. The mechanism trainer and the animation pipeline have
 // none: theirs was the molecule, removed 2026-10-06 (Andrew: no chemistry art).
+// TypeScript: Partial<...> makes every key optional, so STICKER[id] may be undefined and the code
+// has to check before using it.
 const STICKER: Partial<Record<string, (props: { className?: string }) => JSX.Element>> = { blueberry: BlueberrySticker, flashcards: FlashcardSticker, brain: CheckSticker, guide: FlashcardSticker };
 
 // Measured numbers (lib/impact.json, written by scripts/impact-data.mjs from disk and git). A stat
 // series is its value; a running total (line) is its last point; `point` picks one bar.
 type Series = { id: string; kind: string; value?: number; points?: { x: string | number; y: number }[] };
+// SERIES: every series of every panel in the JSON, as a Map from series id to series. The `as`
+// cast tells TypeScript the JSON's shape; nothing checks it at run time.
 const SERIES = new Map((impact as { panels: { series: Series[] }[] }).panels.flatMap(p => p.series).map(s => [s.id, s]));
 const fmt = (n: number) => n.toLocaleString('en-US');
 
+// The one number for a series id, or null when the JSON does not have it. Called by resolve()
+// and for ALL_STREAK. `a?.b ?? c` reads: a.b if a exists, and c when the result is null or undefined.
 function valueOf(id: string, point?: string): number | null {
   const s = SERIES.get(id);
   if (!s) return null;
@@ -64,6 +79,8 @@ function valueOf(id: string, point?: string): number | null {
 }
 
 type StatRef = { series: string; point?: string; label: string };
+// Turns stat references (from lib/site.ts) into { n, label, key } with the measured number filled
+// in, dropping any whose series is missing. Called by cardStatsOf, statsOf and Skim.
 const resolve = (refs: readonly StatRef[]) =>
   refs.flatMap(st => {
     const n = valueOf(st.series, st.point);
@@ -74,7 +91,9 @@ const resolve = (refs: readonly StatRef[]) =>
 // project's running-total series drawn as an inline SVG path, computed here on the server: x is
 // the date (so a quiet week reads as a flat stretch), y runs from 0 to the last total. Null when
 // the JSON lacks the series or it has fewer than two points; nothing is ever estimated.
-const GRAPH = { w: 96, h: 36, pad: 3 };
+// Returns two SVG path strings (`line`, and `area`, which is the line closed down to the bottom
+// edge) and the last point, for the end dot. Called by Impact.
+const GRAPH = { w: 96, h: 36, pad: 3 }; // the graph's viewBox in SVG units, and its inner margin
 function graphOf(id: string): { line: string; area: string; end: [number, number] } | null {
   const pts = SERIES.get(id)?.points ?? [];
   if (pts.length < 2) return null;
@@ -89,6 +108,7 @@ function graphOf(id: string): { line: string; area: string; end: [number, number
   return { line, area: `${line}L${xy[xy.length - 1][0]} ${h}L${xy[0][0]} ${h}Z`, end: xy[xy.length - 1] };
 }
 
+// The numbers shown on a card's face. Called by Impact and statsOf.
 const cardStatsOf = (id: string) => resolve(WORK_CARD[id]?.stats ?? []);
 // The caption's numbers: the project's measured numbers less the ones its card already shows.
 const statsOf = (id: string) => {
@@ -154,6 +174,8 @@ function Media({ project, sizes }: { project: Project; sizes: string }) {
 // two of them anyway, so eager costs little extra.
 const CARD_PHONES = [IMAGES.bbSiteHome, ...['Pathway', 'Lesson'].map(title => PHONES.shots.find(s => s.title === title)!)];
 
+// The `!` after find(...) above is TypeScript's non-null assertion: "this is never undefined,
+// trust me". It is not checked at run time.
 function PhoneTrio() {
   return (
     <div className="wk-phones">
@@ -170,6 +192,8 @@ function PhoneTrio() {
 function Card({ project }: { project: Project }) {
   const textLed = !imageOf(project) && project.id === 'studio';
   const Sticker = STICKER[project.id];
+  // Impact is called as a plain function here, not rendered as <Impact />, so its result can be
+  // tested: data-impact is set only when there is a block to show.
   const impactBlock = textLed ? null : Impact({ project });
   return (
     <div className="wk-fc ink-card" data-ground="paper" data-fill={FILL[project.id]} data-led={textLed ? 'text' : 'picture'} data-impact={impactBlock ? '' : undefined}>
@@ -201,6 +225,7 @@ function Card({ project }: { project: Project }) {
   );
 }
 
+// The project's outbound links as pills: "see it live" in berry, source in light. Used by Caption.
 function Links({ project }: { project: Project }) {
   if (!project.links.length) return null;
   return (
@@ -310,6 +335,9 @@ function Skim() {
 // The carousel has no hover bubble and its centre card does not open a link (Andrew 2026-10-21:
 // "Get rid of the hover icon thing during the carousel ... keep it the way it was"); the caption
 // under the fan carries the project's links.
+// One FanItem per project: an id, a label, and the card and caption as already-built JSX.
+// Pattern: JSX is a value. `<Card project={project} />` can be stored in an object and passed as a
+// prop; ProjectFan (a client component) places it without knowing what is inside.
 const FAN_ITEMS: FanItem[] = FAN.map((project, i) => ({
   id: `work-${project.id}`,
   label: `${project.title}, ${WORK_HEAD.slideOf(i + 1, FAN.length)}`,
@@ -317,6 +345,7 @@ const FAN_ITEMS: FanItem[] = FAN.map((project, i) => ({
   caption: <Caption project={project} />,
 }));
 
+// The section: the head (eyebrow, title, the commits strip), the skim list, then the fan.
 export default function Projects() {
   return (
     <section {...sectionAttrs('work')} className="work" aria-labelledby="work-title">

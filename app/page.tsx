@@ -14,9 +14,20 @@ import Ground from '@/components/site/ground';
 // (lib/site.ts), then the one site footer, which the page slides up off (components/site/footer.tsx). Each section is its own file under app/sections/ with its own CSS, so pieces
 // can be built and debugged one at a time. This file is a server component: plain HTML with the
 // real copy, readable with JavaScript off; motion layers on after hydration.
+// Rendered inside app/layout.tsx, which passes this page in as its `children`.
+//
+// Pattern: server and client components. A file with no 'use client' on its first line is a server
+// component: its function runs on the server (or at build time) and only its HTML is sent, so it
+// cannot use state, effects or event handlers. A file that starts with 'use client' also runs in
+// the browser, where React "hydrates" it: attaches its handlers and effects to that HTML. A server
+// component may render client ones (Motion below is one), which is how the two halves meet.
+// Pattern: the file's place is its URL. app/page.tsx is "/", app/about/page.tsx is "/about", and
+// the framework renders whatever function the file marks `export default`.
 
 export default function Home() {
   return (
+    // Pattern: <> ... </> is a fragment. A component returns one element, and a fragment groups
+    // several without adding a wrapper <div> to the page.
     <>
       <Motion />
       <Hero />

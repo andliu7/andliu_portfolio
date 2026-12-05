@@ -40,6 +40,13 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 // Lenis: no wiring here. app/motion.tsx already calls ScrollTrigger.update on every Lenis scroll,
 // and Experience's pin is a CSS sticky runway, so trigger positions are plain document offsets.
 
+// Used by: TextBlockAnimation in app/sections/contact.tsx, contents.tsx, experience.tsx and
+// phones.tsx; FlipReveal in components/site/flip-heading.tsx. Its CSS (.tba-*) is in
+// app/globals.css. Leans on: gsap with its ScrollTrigger and SplitText plugins,
+// components/site/use-reduced-motion.ts.
+
+// Registers the two gsap plugins once per page load, however many reveals mount. `registered`
+// lives at module scope: one copy for the whole page, like a static field in Java.
 let registered = false;
 function ensurePlugins() {
   if (registered) return;
@@ -47,6 +54,8 @@ function ensurePlugins() {
   registered = true;
 }
 
+// What sweep() needs to know. `onStart: () => void` is a function that takes nothing and returns
+// nothing (a callback).
 type SweepOptions = {
   animateOnScroll: boolean;
   delay: number;
@@ -88,6 +97,9 @@ function sweep(trigger: Element, blocks: HTMLElement[], lines: Element[][], opts
   return tl;
 }
 
+// Builds one colour block: a <span class="tba-block"> hidden from screen readers. Made with the
+// plain DOM API, not JSX, because gsap owns these nodes and React never hears about them.
+// Called by both components below.
 function makeBlock(color: string) {
   const block = document.createElement('span');
   block.className = 'tba-block';
@@ -96,6 +108,8 @@ function makeBlock(color: string) {
   return block;
 }
 
+// The options both components accept. Every field is optional (the ?), with defaults given
+// where each component unpacks its props.
 type Shared = {
   /** Play when scrolled into view (true) or on mount. */
   animateOnScroll?: boolean;
@@ -109,6 +123,7 @@ type Shared = {
   duration?: number;
 };
 
+// The HTML tags TextBlockAnimation may render as (its `as` prop).
 type Tag = 'p' | 'span' | 'div' | 'h2' | 'h3';
 
 /**
@@ -120,6 +135,10 @@ export function TextBlockAnimation({
   children, as: As = 'div', id, className, animateOnScroll = true, delay = 0,
   blockColor = 'var(--reveal)', stagger = 0.1, duration = 0.6,
 }: Shared & { children: ReactNode; as?: Tag; id?: string; className?: string }) {
+  // Pattern: `as: As = 'div'` in the parameter list renames the prop while unpacking it (`as` is
+  // awkward as a variable name, and JSX needs a capital letter to treat `<As>` as a variable tag
+  // instead of a literal HTML tag called "as"). useId gives a string that is stable for this
+  // component instance; it is the key into `revealed` above.
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const key = useId();
@@ -159,6 +178,8 @@ export function TextBlockAnimation({
     return () => ctx.revert();
   }, [key, reduced, animateOnScroll, delay, blockColor, stagger, duration]);
 
+  // TypeScript: `ref as never` silences the type checker. `As` could be any of five tags, each
+  // wanting a differently typed ref, and one ref object cannot be typed for all five.
   return <As ref={ref as never} id={id} className={className}>{children}</As>;
 }
 
@@ -183,8 +204,13 @@ export function FlipReveal({
     let signature = '';
     let frame = 0;
 
+    // Undoes one build: reverts everything gsap did and empties the block layer.
+    // `ctx?.revert()` calls revert only if ctx is not null (optional chaining).
     const teardown = () => { ctx?.revert(); ctx = null; layer.replaceChildren(); };
 
+    // Measures the heading's letter cells, groups them into lines, and builds one block per line plus
+    // the timeline. Called once on mount and again from the ResizeObserver below; `signature` is a
+    // string summary of the layout, so a resize that moved nothing returns early.
     const build = () => {
       const cells = Array.from(head.querySelectorAll<HTMLElement>('.fh-stage .fh-cell'));
       if (!cells.length) return;
@@ -227,6 +253,8 @@ export function FlipReveal({
       });
     };
 
+    // If anything throws, undo and leave the text as it was. `catch {` without a variable is allowed
+    // when the error itself is not needed.
     try { build(); } catch { teardown(); return; }
     head.classList.add('tba-on');
     const ro = new ResizeObserver(() => {

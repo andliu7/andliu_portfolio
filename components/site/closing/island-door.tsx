@@ -15,6 +15,9 @@ import { useReducedMotion } from '../use-reduced-motion';
 // onOpenChange and the "stay" button sets it false, so this component stays the one source of truth.
 // Pattern: children as a slot. The caller passes the stage in as children, so this stays a door;
 // `label` names the link when the children are pictures with no text (the island reel).
+//
+// Used by: app/sections/island.tsx, which renders <IslandDoor><IslandReel /></IslandDoor>.
+// Uses: ISLAND (lib/site.ts), getLenis (app/smooth.ts), the AlertDialog parts, useReducedMotion.
 
 export function IslandDoor({ children, label }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
@@ -62,6 +65,9 @@ export function IslandReel() {
   const [chapter, setChapter] = useState(0);
   const { reel, chapters } = ISLAND;
 
+  // Effect 1: wait until the video is within one screen of view, then set `near` once and stop
+  // watching. `near` is what lets the <source> tags below render, so the download starts then.
+  // (IntersectionObserver is explained in components/site/near-viewport.tsx.)
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
@@ -70,6 +76,7 @@ export function IslandReel() {
     return () => loader.disconnect();
   }, []);
 
+  // Effect 2: once near (and motion is on), play while on screen and pause while off it.
   useEffect(() => {
     const video = ref.current;
     if (!video || !near || reduced) return; // reduced: the poster is all they see, so fetch nothing
@@ -79,6 +86,8 @@ export function IslandReel() {
     return () => { player.disconnect(); video.pause(); };
   }, [near, reduced]);
 
+  // Fires as the video plays. Finds the last chapter whose start time (`at`, seconds) has passed
+  // and stores its index, only when it changed, so the caption re-renders once per shot.
   const onTime = () => {
     const t = ref.current?.currentTime ?? 0;
     let i = 0; chapters.forEach((c, k) => { if (t >= c.at) i = k; });

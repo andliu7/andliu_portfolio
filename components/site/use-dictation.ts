@@ -17,6 +17,12 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 //     said, as the same words or as those words plus more. See collapseRepeats. On Android only, so
 //     someone on a laptop who says "yes", pauses and says "yes please" keeps both.
 //   - stop() may deliver one more final, and on some browsers may never fire end. See DRAIN_MS.
+//
+// Used by: contact-form.tsx only (useDictation; it passes the cleanup rule in as `clean`).
+// How the session's functions chain: toggle calls start or stop. start calls begin, which makes a
+// recogniser and wires its events to onResult, onError and onEnd. Those call render (write the
+// text into the field) and emit (tell React what to show). halt, finish and cancel are the three
+// ways it ends.
 
 const QUIET_MS = 60_000; // no words for this long, so the mic turns off rather than staying open
 const QUICK_MS = 1_000; // a session this short heard nothing and something is refusing it
@@ -29,6 +35,9 @@ export type DictationView = { state: DictationState; interim: string; note: Dict
 // The field's text and selection when dictation starts.
 export type DictationField = { value: string; start: number; end: number };
 
+// TypeScript: the browser's speech API has no types in every setup, so the few parts used here
+// are described by hand. A type is only a shape: any object with these fields fits, which is
+// also what lets a test pass in a fake recogniser.
 type SpeechResult = { isFinal: boolean; 0: { transcript: string; confidence: number } };
 type ResultEvent = { resultIndex: number; results: ArrayLike<SpeechResult> };
 type Recognizer = {
@@ -43,7 +52,12 @@ type Recognizer = {
   stop(): void;
   abort(): void;
 };
+// TypeScript: `new () => Recognizer` is the type of a class itself: something you can call with
+// `new` and no arguments to get a Recognizer.
 type RecognizerClass = new () => Recognizer;
+
+// Everything the session needs from outside, passed in (dependency injection) so nothing in
+// createDictation reaches for the browser or React on its own.
 
 type Deps = {
   Recognition: RecognizerClass;
@@ -56,7 +70,10 @@ type Deps = {
   now?: () => number;
 };
 
+// Lower-case words with punctuation dropped, for comparing two phrases (\p{L} is any letter,
+// \p{N} any digit, in any alphabet).
 const wordsOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, ' ').split(/\s+/).filter(Boolean);
+// Does the word list `all` begin with every word of `start`, in order?
 const opensWith = (all: string[], start: string[]) => start.length <= all.length && start.every((word, i) => all[i] === word);
 
 // Android's repeats, as a pure rule over the list of finals. Scanning from the oldest piece finds
@@ -86,6 +103,8 @@ export function collapseRepeats(finals: string[]) {
 }
 
 // One space between the dictation and whatever it lands against, and none before punctuation.
+// Pattern: a function that returns a function. The outer call remembers the field's two sides
+// (a closure); the inner one is called on every render with the cleaned words so far.
 function placeBetween({ value, start, end }: DictationField) {
   const before = value.slice(0, start);
   const after = value.slice(end);
@@ -96,6 +115,9 @@ function placeBetween({ value, start, end }: DictationField) {
     : { text: value, caret: end }; // nothing said yet, or "never mind": the field goes back as it was
 }
 
+// The session. Pattern: a closure used as an object. The `let` variables below are its private
+// fields and the inner functions its methods; only toggle, finish and cancel are handed out.
+// Called once by useDictation (below), on the first press of the mic button.
 export function createDictation({ Recognition, clean, read, write, onChange, android = false, lang = '', now = Date.now }: Deps) {
   let live: Recognizer | null = null; // the recogniser running now; a stopped one may still be draining
   let state: DictationState = 'off';
@@ -110,10 +132,14 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
   let heardAt = 0;
   let quickEnds = 0;
   let restarted = false;
+  // TypeScript: ReturnType<typeof setTimeout> means "whatever setTimeout returns" (a number in
+  // the browser, an object in Node), so the same code type checks in both.
   let drainTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // Tells the hook what to show: the state, the unconfirmed words and any note.
   const emit = () => onChange({ state, interim, note });
 
+  // Rebuilds the field's text from every phrase heard so far and writes it, if it changed.
   const render = () => {
     const pieces = [...settled, ...finals.filter(Boolean)];
     const { text, caret } = place(clean(android ? collapseRepeats(pieces) : pieces));
@@ -142,6 +168,7 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
     live = null;
   };
 
+  // Ends the session for a reason the form shows (`why`), keeping what was heard.
   const halt = (why: DictationNote) => {
     wanted = false;
     settle();
@@ -152,6 +179,8 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
     emit();
   };
 
+  // The recogniser heard something. Results from resultIndex on are new or revised: confirmed
+  // ones go into `finals` at their index, the rest become the interim words.
   const onResult = ({ resultIndex, results }: ResultEvent) => {
     heardAt = now();
     quickEnds = 0;
@@ -174,6 +203,7 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
     emit();
   };
 
+  // Maps the browser's error codes to the notes the form knows how to show.
   const onError = ({ error }: { error: string }) => {
     if (error === 'no-speech') return; // silence: the end event that follows restarts it
     if (error === 'not-allowed' || error === 'service-not-allowed') {
@@ -184,6 +214,8 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
     else halt('failed'); // network, language-not-supported, and browsers with no speech service
   };
 
+  // The browser ended this recogniser. If the visitor did not ask for that, start a new one,
+  // unless it has been quiet too long or the sessions keep ending at once.
   const onEnd = () => {
     settle();
     render();
@@ -204,6 +236,7 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
     emit();
   };
 
+  // Makes a recogniser, wires its four events and starts it. Called by start and by onEnd.
   const begin = () => {
     startedAt = now();
     try {
@@ -225,6 +258,9 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
     }
   };
 
+  // The mic button, pressed while off: note where the caret is and begin listening.
+  // (finish and cancel are `function` declarations further down. Those are hoisted, so they can
+  // be called from here; a `const` arrow function cannot be used above its own line.)
   const start = () => {
     finish(); // anything still draining goes in first, so the caret below lands after it
     const field = read();
@@ -283,12 +319,17 @@ export function createDictation({ Recognition, clean, read, write, onChange, and
   return { toggle: () => (state === 'off' ? start() : stop()), finish, cancel };
 }
 
+// The browser's recogniser class, under either of its two names, or null if it has none.
+// `window as unknown as {...}` is a double cast: it tells TypeScript to treat window as this shape.
 function recognizerClass(): RecognizerClass | null {
   const w = window as unknown as { SpeechRecognition?: RecognizerClass; webkitSpeechRecognition?: RecognizerClass };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+// A subscribe function for useSyncExternalStore that never calls back: support cannot change.
 const neverChanges = () => () => {};
+
+// TypeScript: Deps['clean'] is the type of the `clean` field of Deps, reused instead of retyped.
 
 type Options = {
   clean: Deps['clean'];
@@ -296,6 +337,8 @@ type Options = {
   write: Deps['write'];
 };
 
+// The hook contact-form.tsx calls. Returns `supported`, the current view (state, interim, note)
+// and the three controls (toggle, finish, cancel).
 export function useDictation(options: Options) {
   // Pattern: useSyncExternalStore reads something outside React. The server snapshot is false, and
   // React uses it for hydration too before re-rendering with the real answer, so the mic appears
@@ -316,6 +359,7 @@ export function useDictation(options: Options) {
       toggle: () => {
         const Recognition = recognizerClass();
         if (!Recognition) return;
+        // `??=` assigns only if session is still null: the session is built once, on first use.
         session ??= createDictation({
           Recognition,
           clean: said => latest.current.clean(said),

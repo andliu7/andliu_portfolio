@@ -18,6 +18,10 @@ import './commit-skyline.css';
 // button: the button opens the same strip, larger, in a dialog (components/ui/dialog.tsx, Base
 // UI): focus is trapped inside, Esc, an outside press and the close button all close it, and
 // focus goes back to the button. `open` lives here, as in closing/island-door.tsx.
+//
+// Used by: app/sections/projects.tsx. Uses: NearViewport, the Dialog parts, getLenis, SKYLINE
+// (lib/site.ts), and the two lazy charts below. CSS: commit-skyline.css (prefix skc-).
+// lazy(() => import(...)) is explained in near-viewport.tsx and components/mascot/mascot-slot.tsx.
 
 const Skyline = lazy(() => import('@/components/ui/contribution-skyline'));
 // The popup's chart: the same days as a flat grid that folds up into a city as it opens (the 2D to

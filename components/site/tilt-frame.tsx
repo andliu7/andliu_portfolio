@@ -16,6 +16,12 @@ import { useReducedMotion } from './use-reduced-motion';
 // (the pointer as -1 to 1) on the frame element once per animation frame; CSS turns them into
 // rotateX/rotateY and each layer's translate. React never re-renders while the pointer moves.
 // The CSS is the .tilt rules in app/globals.css.
+//
+// Used by: portrait.tsx and app/sections/contents.tsx.
+// Uses: useFinePointer and useReducedMotion (both must allow it, or the frame stays flat).
+//
+// TypeScript: `{ '--depth': 0.5 } as CSSProperties`. React's style type lists only real CSS
+// properties, so an object holding a custom property (a `--name`) is cast with `as` to be allowed.
 
 export type TiltLayer = { node: ReactNode; depth: number };
 
@@ -38,11 +44,13 @@ export function TiltFrame({ layers, max = 6, shift = 14, className = '', style }
     let px = 0;
     let py = 0;
 
+    // Runs at most once per frame: onMove only books it when none is pending (`frame` is 0).
     const write = () => {
       frame = 0;
       el.style.setProperty('--px', px.toFixed(3));
       el.style.setProperty('--py', py.toFixed(3));
     };
+    // The pointer's place in the frame, mapped to -1 (left or top edge) through 1 (right or bottom).
     const onMove = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
       const box = el.getBoundingClientRect();
@@ -85,4 +93,5 @@ export function TiltFrame({ layers, max = 6, shift = 14, className = '', style }
   );
 }
 
+// Unused as of 2026-12-04: nothing imports the default export (contents.tsx imports TiltFrame by name).
 export default TiltFrame;

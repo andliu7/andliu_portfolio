@@ -6,24 +6,52 @@
 //   [P]       the previous app/page.tsx
 //   [R]       public/andrew-liu-resume.pdf
 //   [S]       grignard/grignard-app-source/src/data/site.ts (Blueberry's own copy)
-//   [B]       a real card from Blueberry's decks, via lib/bb-deck.json
+//   [B]       a real card from Blueberry's decks, via lib/bb-deck.json (that file is gone from the repo)
 //   [D]       a number derived from disk and git by scripts/impact-data.mjs (lib/impact.json)
 //   [plan]    a structural value from SITE-PLAN.md (ids, budgets, paths), not visitor copy
 //   [UI]      a label from the MICROCOPY table, which Andrew signs off (APPROVALS.microcopy)
 //
 // This file has no imports on purpose: scripts/build-system-prompt.mjs transpiles it on its own
 // and builds the chatbot's system prompt from it, so it must stand alone.
+//
+// How to read it: this is the site's data file, much like a Python module of constants or a Java
+// class of `static final` fields. It holds no layout and almost no logic. Each `export const` is
+// one block of copy, and the note over it says which section or component reads it.
+// Used by: the sections under app/sections/, app/layout.tsx, app/motion.tsx, app/about/page.tsx,
+// app/draft/page.tsx, most of components/site/, components/chat/ and
+// components/ui/gradient-backgrounds.tsx, all through `import { NAME } from '@/lib/site'`.
+// Outside the browser: scripts/build-system-prompt.mjs and scripts/check-text.mjs load the whole
+// file, and worker/chat.js imports EMAIL straight from it.
+// "The prompt builder" in the notes below is scripts/build-system-prompt.mjs, which turns these
+// constants into worker/system-prompt.txt, the facts the chatbot is allowed to know.
+// Numbers like 4.1 and 4.4 are section numbers in SITE-PLAN.md.
+//
+// TypeScript: `export` makes a name importable from other files; a name without it (BB_LIVE,
+// titleCase, PHONE_SHOT) is private to this file. An `export type` line is a type only: the
+// compiler checks it and then erases it, so it adds nothing to the JavaScript the browser gets.
 
 // ---------------------------------------------------------------------------------------------
 // Links
 // ---------------------------------------------------------------------------------------------
 
+// The four addresses. EMAIL: worker/chat.js imports it, the prompt builder prints it, and CONTACT
+// and FOOTER_SKIP below reuse it. GITHUB and LINKEDIN: components/site/menu.tsx and
+// components/site/social-button.tsx. RESUME (the PDF's path under public/): the contact and
+// résumé sections, the header and the footer.
 export const EMAIL = 'zeus.andrewliu@gmail.com'; // [P][R][Z contact]
 export const GITHUB = 'https://github.com/andliu7'; // [P][R][S][Z]
 export const LINKEDIN = 'https://www.linkedin.com/in/andrew-liu-06154225b/'; // [P][S]
 export const RESUME = '/andrew-liu-resume.pdf'; // [P][Z contact]
 
+// Blueberry's live address, private to this file; the exports below build their links from it.
+// TypeScript: backticks make a template string, and `${BB_LIVE}#/app` drops the value in, the
+// same as a Python f-string.
 const BB_LIVE = 'https://andliu7.github.io/blueberry/'; // [P][S][Z blueberry]
+// Blueberry's addresses. Read by components/chat/chat-panel.tsx and the prompt builder.
+// TypeScript: `as const` after a literal (see the closing line) freezes it for the type checker:
+// every field becomes read-only and keeps its exact value as its type ('live', not just string),
+// a little like declaring a whole object `final` in Java. It changes nothing at run time. Nearly
+// every block in this file ends with it.
 export const BLUEBERRY = {
   live: BB_LIVE,
   source: 'https://github.com/andliu7/blueberry', // [P][S][Z blueberry]
@@ -42,11 +70,18 @@ export const BLUEBERRY = {
 // the chatbot all follow. scripts/check-text.mjs fails if the title is typed anywhere else.
 // ---------------------------------------------------------------------------------------------
 
+// No component imports it directly: they read the constants below that are built from it (TICKET,
+// PROJECTS, JOBS, CHAT_FALLBACK). The prompt builder reads it, and scripts/check-text.mjs checks
+// that it is typed only here.
 export const BLUEBERRY_TITLE = 'Founder and product lead'; // [P]
 
+// Used only inside this file (IDENTITY.short and CHAT_FALLBACK); nothing imports it.
 /** The part before " and ", for the short identity line. */
 export const BLUEBERRY_ROLE = BLUEBERRY_TITLE.split(' and ')[0]; // derived
 
+// Private helper; its one caller is JOBS below (the Blueberry role).
+// Pattern: `word => ...` is an arrow function, the same idea as a Python lambda, and .map() does
+// the work of a list comprehension.
 /** "word word and word" to "Word Word and Word", capitalising after a hyphen too. */
 function titleCase(text: string): string {
   return text.split(' ').map(word => (
@@ -58,6 +93,9 @@ function titleCase(text: string): string {
 // Identity
 // ---------------------------------------------------------------------------------------------
 
+// Who he is, in short lines. Read by app/sections/hero.tsx, app/about/page.tsx,
+// components/chat/chat-panel.tsx, components/site/portrait.tsx and the prompt builder. META,
+// HERO_BAR, MARK, EDUCATION and UMD below are built from it.
 export const IDENTITY = {
   name: 'Andrew Liu', // [P][R]
   first: 'ANDREW', // [P]
@@ -87,6 +125,8 @@ export const META = {
 // ---------------------------------------------------------------------------------------------
 
 // 4.1 Hero
+// Read by app/sections/hero.tsx, components/site/header.tsx and
+// components/site/hero-objects/hero-objects.tsx.
 export const HERO = {
   chip: 'B.S. Computer Science | UMD 2027', // [R] pre-dental dropped 2026-11-23; Andrew's wording 2026-10-06 (B.S. instead of "Major"); 2026-10-28: UMD 2027, no month and no @, then the UMD logo
   first: 'ANDREW', // [P]
@@ -113,6 +153,7 @@ export const HERO = {
 // more of him since 2026-11-23 (Andrew: "the marquee can be more personalized too"): the same
 // résumé facts said the way he would say them, plus where he is from and what he does off the
 // clock. Nothing new is claimed; each line restates one elsewhere in this file (needs sign-off).
+// Read by app/sections/hero.tsx.
 export const HERO_BAR = [
   `${IDENTITY.degree}, ${IDENTITY.schoolShort} 2027`, // [R] derived from IDENTITY; no month (Andrew 2026-10-28)
   'Blueberry started as flashcards for my classmates', // [P] BLUEBERRY_CHAPTER.story
@@ -128,6 +169,7 @@ export const HERO_BAR = [
 // 2026-10-07: "give the white marquee a caution border and include the try catch and warning and
 // the schedule the interview and shorten the recruiters one to just may cause interviews"). Set
 // in caps; `code: true` keeps a line's own case, because it is code. All [UI], his wording.
+// Read by app/sections/hero.tsx.
 export const HERO_CAUTION = [
   { text: 'try { interview(andrew) } catch { /* unreachable */ }', code: true }, // [UI] signed off 2026-10-06
   { text: 'WARNING: MERGES CLEANLY' }, // [UI] signed off 2026-10-06
@@ -137,6 +179,7 @@ export const HERO_CAUTION = [
 
 // 4.1 The rotating "currently:" line (prefix MICROCOPY.currently). Assembled from inventory
 // phrases; needs Andrew's sign-off (plan 2.4).
+// Read by app/about/page.tsx and the prompt builder. The home page's hero does not import it.
 export const CURRENTLY = [
   'building Blueberry with a team of four', // [Andrew 2026-10-06] team size from Andrew; the résumé PDF still says five
   'computer science at UMD, expected May 2027', // [R]
@@ -147,6 +190,8 @@ export const CURRENTLY = [
 // 4.1 The NOW BUILDING ticket (eyebrow is MICROCOPY.nowBuilding, the arrow MICROCOPY.visitBlueberry)
 // `role` and `when` are the two halves of `line`, set on their own lines in the card so the
 // dates never break apart; `line` is the same words as one sentence.
+// Only scripts/build-system-prompt.mjs reads TICKET (TICKET.when, for the chatbot's prompt); no
+// component imports it.
 const TICKET_WHEN = 'Aug 2026 to now'; // [P]
 export const TICKET = {
   title: 'Blueberry', // [P]
@@ -161,6 +206,8 @@ export const TICKET = {
 // into the from flashcards to a platform page"); its sentence still runs in the hero's marquee.
 
 // 4.4 The Blueberry chapter (the dive section before it was removed 2026-10-06 at Andrew's request)
+// Only scripts/build-system-prompt.mjs reads this (headlinePlain, sell and story, for the chatbot's
+// prompt); no component imports it, because the chapter is off the page (see app/page.tsx).
 export const BLUEBERRY_CHAPTER = {
   eyebrow: `01 / ${BLUEBERRY_TITLE} / Aug 2026 to now`, // [P] derived from BLUEBERRY_TITLE
   headline: 'ORGANIC CHEMISTRY THAT *actually sticks.*', // [S] HERO.headline
@@ -180,20 +227,25 @@ export const BLUEBERRY_CHAPTER = {
 // 4.4 Facts that count up. `value` absent means the blueberry piece fills it from
 // lib/bb-deck.json (`count`): the résumé's "4 packages" is gone because disk now says 6, and
 // Impact shows the measured count instead (plan open question 5).
+// Only scripts/build-system-prompt.mjs reads this (the chatbot's prompt): it prints the entries that
+// have a value. lib/bb-deck.json is gone from the repo, so nothing fills the missing one today.
+// TypeScript: the part between the colon and the = is the type, written by hand: a read-only list
+// of objects. The question mark in `value?` means that field may be left out.
 export const BB_FACTS: readonly { id: string; value?: number; label: string }[] = [
   { id: 'team', value: 4, label: 'people on the team' }, // [R] corrected to four by Andrew 2026-10-06
   { id: 'deck', value: 19, label: 'slides in the investor deck' }, // [R] "Authored the 19-slide investor deck"
   { id: 'seats', value: 100, label: 'founding seats' }, // [S] FOUNDING_SEATS
-  { id: 'deckCards', label: 'cards in his first deck' }, // [B] value = lib/bb-deck.json count
+  { id: 'deckCards', label: 'cards in his first deck' }, // [B] value = lib/bb-deck.json count (file gone, so no value today)
 ] as const;
 
 // 4.4 The screens. Four from the app hang as prints on a string (Andrew, 2026-10-07: "i wanted to
 // keep it four ... the main part would be the app ... also yeah include the animations of the
-// arrow pushing"), in components/ui/polaroid-line-carousel.tsx. Since 2026-10-21 the line stands
+// arrow pushing"), in components/ui/polaroid-line-carousel.tsx (that file is gone from the repo). Since 2026-10-21 the line stands
 // alone: FOR REAL! and the small website carousel beside it were removed (Andrew: "it just feels
 // cluttery and distracting from the other projects").
 // `route` is the literal route each capture was taken on; `title` is the feature's own name in
 // the app; `caption` restates what the capture shows (its IMAGES alt), nothing more.
+// Unused as of 2026-12-04: nothing imports this.
 export const BB_SCREENS = [
   { image: 'bbAldol', title: 'Arrow pushing', caption: 'The aldol addition in two steps: hydroxide makes the enolate, then its carbon attacks formaldehyde. Six curved arrows, drawn in the trainer.', route: '#/app/trainer?sequence=seq-aldol', href: `${BB_LIVE}#/app/trainer?sequence=seq-aldol` }, // [S] game demo/sequences.ts seq-aldol, recorded 2026-10-07 (title needs sign-off)
   { image: 'bbFlashcards', title: 'Flashcards', caption: 'A card flipped to its answer, then rated Again, Hard, Good or Easy.', route: '#/app/cards', href: `${BB_LIVE}#/app/cards` }, // [S] game routes.ts tab "cards"
@@ -202,6 +254,7 @@ export const BB_SCREENS = [
 ] as const;
 
 // The carousel's own labels (screen readers and the arrow buttons).
+// Unused as of 2026-12-04: nothing imports this.
 export const BB_CAROUSEL = {
   label: 'Blueberry screens', // [UI] (needs sign-off)
   prev: 'Previous screen', // [UI] (needs sign-off)
@@ -209,6 +262,8 @@ export const BB_CAROUSEL = {
 } as const;
 
 // 4.4 The engineering claims, one sentence each, and the stack as tags.
+// Only scripts/build-system-prompt.mjs reads this (claims, architecture and stack, for the chatbot's
+// prompt); no component imports it.
 export const BB_ENGINEERING = {
   claims: [
     'A custom SVG molecule renderer.', // [R]
@@ -221,6 +276,8 @@ export const BB_ENGINEERING = {
 
 // 4.4 The chapter's own head and its small section labels (the blueberry piece, style pass
 // 2026-10-06). This headline tells the story's arc; the product slogan's own section was removed.
+// Read by components/site/stack-band.tsx (the strip of stack chips in the Contact section), which
+// uses only `stack`, as the strip's name for screen readers. `headline` is not read anywhere.
 export const BB_HEAD = {
   headline: 'FROM FLASHCARDS\nTO A *platform.*', // [P] BLUEBERRY_CHAPTER.story, "What began as flashcards ... learning platform"
   stack: 'The stack', // [UI] label over BB_ENGINEERING.stack (needs sign-off)
@@ -238,8 +295,15 @@ export const BB_HEAD = {
 // phone's caption tag; `alt` says what the screen shows; `why` is the one line under the
 // feature's name in the list (rebuild 2026-11-03: "a feature list driving ONE phone"), why
 // Andrew built it, drawn only from what the screen and the copy above show (needs sign-off).
+// PHONE_SHOT is a private helper that builds one entry of PHONES.shots, so the path and the
+// 780x1688 size are typed once.
+// TypeScript: `where: 'Site' | 'Game'` is a union of string literals, an enum written inline: only
+// those two exact strings pass the type checker. The returned object is wrapped in ( ) because a
+// bare { straight after => would be read as the start of a function body.
 const PHONE_SHOT = (file: string, where: 'Site' | 'Game', title: string, alt: string, why: string) =>
   ({ src: `/work/blueberry-phone/${file}.webp`, w: 780, h: 1688, where, title, alt, why });
+// Read by app/sections/phones.tsx and app/sections/phones.client.tsx (the section itself), and
+// by app/sections/projects.tsx.
 export const PHONES = {
   eyebrow: '01 / UI and UX I shipped', // [Andrew 2026-10-29] the screens show real, deployed work (needs sign-off)
   headline: 'DESIGNED,\nBUILT, *live.*', // [Andrew 2026-10-29] (needs sign-off)
@@ -279,6 +343,9 @@ export const PHONES = {
     PHONE_SHOT('site-lesson-aldol', 'Site', 'Draw the product', "Blueberry's aldol addition page on a phone: two acetaldehyde molecules drawn, hydroxide as the reagent, and a Draw the product button", 'Every reaction asks you to draw what comes out before it shows you the answer.'), // [S] live #/lessons/enolate/aldol-addition (needs sign-off)
   ],
 } as const;
+// The type of one PHONES.shots entry, imported by app/sections/phones.client.tsx.
+// TypeScript: `typeof X` asks the compiler for the type of a value, and `[number]` means "any
+// element of that list". The type is worked out from the data, so the two cannot drift apart.
 export type PhoneShot = (typeof PHONES.shots)[number];
 
 // The hover bubble (components/site/hover-bubble.tsx): the round label that follows a mouse over
@@ -286,6 +353,13 @@ export type PhoneShot = (typeof PHONES.shots)[number];
 // mouse ... say a few words about the image but focus on what the user can DO with it"). Each
 // `text` is an action, two to five words, and it must stay true: a click on that picture does
 // exactly this. `icon` picks the bubble's small glyph: open (a link), flip, enlarge (a full-size view). `href` is where a phone screen's click goes.
+// HoverIcon is used only by HOVER below; nothing imports it. HOVER is read by
+// app/sections/phones.client.tsx and app/sections/resume.client.tsx (hover-bubble.tsx itself does
+// not import it).
+// TypeScript: `as Record<string, ...>` on `phones` is a type assertion, a cast the compiler takes
+// on trust. Record<K, V> is a dictionary type, like Dict[str, V] in Python or Map<String, V> in
+// Java. Widening the keys to any string lets the caller look a title up without proving first that
+// it is one of the eight.
 export type HoverIcon = 'open' | 'flip' | 'enlarge';
 export const HOVER = {
   // #phones: each phone opens its own screen on the live site, at the route it was captured on
@@ -304,7 +378,9 @@ export const HOVER = {
   resume: 'Read it full size', // [Andrew 2026-10-20] the résumé page card, which opens the PDF (needs sign-off)
 } as const;
 
-// 4.9 The footer marquee
+// 4.9 The stack list. The plan called it the footer marquee; today it is the strip of chips in the
+// Contact section, not the footer.
+// Read by components/site/stack-band.tsx, the strip of stack chips in the Contact section.
 export const STACK = [
   'Python', 'TypeScript', 'React', 'Vite', 'Tailwind', 'Supabase', 'PostgreSQL', 'RDKit.js',
   'Google Apps Script', 'Claude and Gemini APIs',
@@ -314,6 +390,8 @@ export const STACK = [
 // Projects (4.5) and roles (4.7)
 // ---------------------------------------------------------------------------------------------
 
+// The shape of one project link. Unused as of 2026-12-04: nothing imports this pair of
+// types, and PROJECTS below does not use them either (its types come from `as const`).
 export type LinkKind = 'live' | 'source';
 export type ProjectLink = { kind: LinkKind; href: string };
 
@@ -321,6 +399,8 @@ export type ProjectLink = { kind: LinkKind; href: string };
 // also has its own chapter, since 2026-10-20), 07 the one island teaser line. `image` is an IMAGES key, or null where the spread draws an illustration
 // (Second Brain until approved, the Chemistry pipeline) or has none (the island teaser).
 // `imageApproved` is the image used once APPROVALS.secondBrainShot is true.
+// Read by app/sections/projects.tsx, components/site/menu.tsx and the prompt builder. CONTENTS
+// and MICROCOPY.forkCounts below count its entries.
 export const PROJECTS = [
   {
     id: 'blueberry', num: '01', title: 'Blueberry', year: '2026 to now', // [P][R]
@@ -417,6 +497,7 @@ export const PROJECTS = [
 // (Andrew 2026-10-06: "more detailed on what it actually does with logos"). Every step restates
 // the studio lines above and its kind (Python, cairosvg, ffmpeg); `tools` name logos in
 // components/site/work/logos.tsx.
+// Read by components/site/work/pipeline.tsx.
 export const STUDIO_FLOW = {
   label: 'How the pipeline works', // [UI]
   steps: [
@@ -429,6 +510,9 @@ export const STUDIO_FLOW = {
 } as const;
 
 // `dot` names the role's .ink-card fill on the timeline (globals.css .ink-card[data-fill]), also its pin. Ink text on every one.
+// The roles on the Experience timeline. Read by app/sections/experience.tsx,
+// components/site/menu.tsx and the prompt builder. `sort` is the start as a yyyymm number
+// (202608 is Aug 2026); experience.tsx orders the cards by it and takes the year chips from it.
 export const JOBS = [
   {
     id: 'blueberry', when: 'Aug 2026 to now', role: titleCase(BLUEBERRY_TITLE), org: 'Blueberry', place: 'College Park, MD', // [P][R] role derived from BLUEBERRY_TITLE
@@ -455,6 +539,7 @@ export const JOBS = [
 
 // A logo on a role card's top right (Andrew 2026-10-28), by job id. `href` makes it a link (new tab);
 // a logo with none is only a picture. KCM's goes to its Instagram; the other two have no link yet.
+// Read by app/sections/experience.tsx.
 export const JOB_LOGOS: Record<string, { src: string; label: string; href?: string }> = {
   kcm: { src: '/images/umd/kcm.webp', label: 'Kharis Campus Ministry on Instagram', href: 'https://www.instagram.com/umdkcm/' },
   blueberry: { src: '/images/umd/blueberry-badge.svg', label: 'Blueberry' }, // the berry badge: N's ring, J2's berry, O's shadow (Andrew 2026-10-29)
@@ -462,6 +547,10 @@ export const JOB_LOGOS: Record<string, { src: string; label: string; href?: stri
   educationone: { src: '/images/umd/education-one.webp', label: 'Education One' },
 };
 
+// The Projects section's headings and labels. Read by app/sections/projects.tsx and
+// components/site/menu.tsx.
+// Pattern: some fields are small functions (`stack`, `stats`, `slideOf`): a sentence with a
+// blank in it, filled in by the caller. WORK_HEAD.slideOf(2, 6) gives "2 of 6".
 export const WORK_HEAD = {
   eyebrow: '02 / Selected work', // [P] renumbered after On a phone took Contents row 02 (2026-10-20)
   headline: 'SELECTED *work.*', // [P]
@@ -488,6 +577,7 @@ export const WORK_HEAD = {
 // Each entry names a series in lib/impact.json (and IMPACT below) and the word printed after its
 // number; `point` picks one bar of a per-item series. The number is always read from the JSON,
 // never written here, and a series the JSON lacks is simply not shown.
+// Read by app/sections/projects.tsx.
 export const WORK_STATS: Record<string, readonly { series: string; point?: string; label: string }[]> = {
   blueberry: [
     { series: 'bb.commitsTotal', label: 'commits' }, // [D]
@@ -513,6 +603,7 @@ export const WORK_STATS: Record<string, readonly { series: string; point?: strin
 // are the two numbers beside it, read from the JSON like WORK_STATS. What a card shows is left out
 // of its caption (app/sections/projects.tsx), so no number is said twice. A project with no series
 // in lib/impact.json has no entry and its card gets nothing extra.
+// Read by app/sections/projects.tsx.
 export const WORK_CARD: Record<string, { chart: string; stats: readonly { series: string; point?: string; label: string }[] }> = {
   blueberry: {
     chart: 'bb.commits', // [D]
@@ -533,6 +624,7 @@ export const WORK_CARD: Record<string, { chart: string; stats: readonly { series
 // `what` only shortens the project's own PROJECTS lines (no new claims). `stat` names a series in
 // lib/impact.json like WORK_STATS and is read from it, never typed; Flashcards, the Mechanism
 // Trainer and the pipeline have no measured series, so their lines carry no number.
+// Read by app/sections/projects.tsx.
 export const WORK_SKIM = {
   label: 'Every project in one line each', // [UI] the list's accessible name (needs sign-off)
   rows: {
@@ -545,6 +637,8 @@ export const WORK_SKIM = {
   } as Record<string, { what: string; stat: { series: string; point?: string; label: string } | null }>,
 } as const;
 
+// The timeline's heading and hints. Read by app/sections/experience.tsx and
+// components/site/menu.tsx.
 export const EXPERIENCE_HEAD = {
   eyebrow: '03 / Along the way', // [P] renumbered after Impact, then after On a phone (2026-10-20)
   headline: 'ALONG THE *way*', // [P]
@@ -558,6 +652,7 @@ export const EXPERIENCE_HEAD = {
 // Every label here needs Andrew's sign-off.
 // ---------------------------------------------------------------------------------------------
 
+// Read by components/site/menu.tsx only; the Impact section itself is gone (see WORK_STATS).
 export const IMPACT_HEAD = {
   eyebrow: '04 / Impact', // [plan 4.6] (needs sign-off); renumbered after On a phone (2026-10-20)
   headline: 'MEASURED *impact.*', // [plan 4.6] (needs sign-off)
@@ -566,8 +661,15 @@ export const IMPACT_HEAD = {
 /** What a panel's one-line summary is built from: its primary series' total and date range. */
 export type ImpactSummary = { total: number; first: string; last: string };
 
+// One series' words: its id in lib/impact.json, a title, a unit and an optional caption. Both of
+// these types are used only by IMPACT below; nothing imports them.
 export type ImpactSeriesCopy = { id: string; title: string; unit: string; caption?: string };
 
+// One entry per panel of the old Impact section. Read by components/site/menu.tsx;
+// scripts/check-text.mjs checks its series ids against lib/impact.json.
+// TypeScript: the block between the colon and the = is the entry's type, written inline. `id` is
+// a union of four exact strings, and `summary: (s: ImpactSummary) => string` is a function type:
+// a field that holds a function taking a summary and returning a string.
 export const IMPACT: readonly {
   id: 'brain' | 'blueberry' | 'guide' | 'all';
   title: string;
@@ -626,6 +728,8 @@ export const IMPACT: readonly {
 ];
 
 /** The contribution skyline's controls and spoken lines (components/ui/contribution-skyline.tsx). */
+// Imported by components/site/work/commit-skyline.tsx, which passes the whole object to the two
+// charts in components/ui/ as their `labels`.
 export const SKYLINE = {
   open: 'Open', // [UI] the card's button that opens the chart in a popup (Andrew 2026-11-11) (needs sign-off)
   // The popup's chart (components/ui/contribution-skycity.tsx): it opens flat and stands up into a city.
@@ -637,7 +741,7 @@ export const SKYLINE = {
   drag: 'Drag to turn', // [UI] the hint in the popup's bar while the city stands (needs sign-off)
   close: 'Close the commit chart', // [UI] the popup's close button name (needs sign-off)
   day: (n: number, unit: string, date: string) => `${n} ${unit} on ${date}`, // [D] tooltip and live line
-  week: (date: string, n: number, unit: string) => `Week of ${date}: ${n} ${unit}`, // [D] the header readout while a week is scrubbed, focused or pinned (needs sign-off)
+  week: (date: string, n: number, unit: string) => `Week of ${date}: ${n} ${unit}`, // [D] the header readout while a week is scrubbed or focused (the pin is gone from the code) (needs sign-off)
   total: (n: number, unit: string, weeks: number) => `${n} ${unit} in ${weeks} weeks`, // [D] the header readout at rest: the sum of all.days and its week count (needs sign-off)
   label: (total: number, unit: string, first: string, last: string) => `${total} ${unit} from ${first} to ${last}, one block per day. Arrow keys move between days.`, // [D][UI] the chart's accessible name (needs sign-off)
 } as const;
@@ -648,9 +752,11 @@ export const SKYLINE = {
 // Andrew will add lines here; this is the one file he edits.
 // ---------------------------------------------------------------------------------------------
 
+// Two lines that are used more than once below, so each is typed once. Private to this file.
 const GARDEN_LINE = 'I love the UMD garden. Someday, a garden of my own, with spices on hand.'; // [Z yard]
 const FAITH_LINE = 'It is why the guides I write for my campus community matter to me as much as the code.'; // [P]
 
+// Read by app/about/page.tsx and the prompt builder; CONTENTS below takes its title.
 export const OFF_CLOCK = {
   eyebrow: '07 / The rest of the week', // [P][Z yard] renumbered after Impact, then after Contact moved up (2026-10-07), then after On a phone (2026-10-20)
   title: 'OFF THE CLOCK', // [P][Z yard]
@@ -674,13 +780,15 @@ export const OFF_CLOCK = {
   sky: 'skyCloudSea', // IMAGES key
 } as const;
 
-// The evening reel in the island finale (components/site/closing/evening-reel.tsx; the pinned
+// The evening reel in the island finale (components/site/closing/evening-reel.tsx, a file that is
+// gone from the repo; the pinned
 // strip it replaced was removed 2026-10-07): Andrew's evening in the
 // order he gave it ("usually I like to get work done in the morning ... after work or classes gym
 // and then cook and then eat and then I lead bible studies"). No clock times on purpose: he gave
 // an order, not times. `big` is the scene's display word, `voice` its line with keywords in
 // *asterisks*, `sub` a smaller line or null. COOK carries the garden (it fuels the cooking,
 // [Andrew 2026-10-06]) and SOMEDAY keeps landscape design. All of it needs Andrew's sign-off.
+// Unused as of 2026-12-04: nothing imports this.
 export const EVENING = {
   label: 'My evening', // [UI] the carousel's accessible name (needs sign-off)
   prev: 'Previous scene', // [UI] (needs sign-off)
@@ -699,6 +807,9 @@ export const EVENING = {
 // The footer card (4.9) and the island finale (4.10)
 // ---------------------------------------------------------------------------------------------
 
+// The Contact section's words. Read by app/sections/contact.tsx,
+// components/site/contact-form.tsx, components/site/footer.tsx, components/site/menu.tsx,
+// components/chat/chat-panel.tsx and the prompt builder.
 export const CONTACT = {
   eyebrow: '04 / Contact me', // renumbered after On a phone (2026-10-20); [UI] Andrew 2026-10-07 ("make it more of a contact me"; was 'Say hi') (needs sign-off)
   headline: "LET'S COMPARE *notes.*", // [P]
@@ -725,13 +836,16 @@ export const CONTACT = {
 // (2026-10-20): with the Worker URL set at build time it sends through the Worker
 // (worker/CONTACT.md); without it, Send opens the visitor's mail app with the message filled in.
 // All new [UI] wording: NEEDS ANDREW'S SIGN-OFF. Limits match worker/contact.js.
+// Read by components/site/contact-form.tsx only.
 export const CONTACT_FORM = {
   heading: 'Or write me a letter', // [UI] 2026-11-03, the form is a letter card now; the heading's full reading (needs sign-off)
   headingLead: 'Or write me', // [UI] the part that stays (needs sign-off)
   headingFlip: ['a letter', 'an email'], // [Andrew 2026-11-11] "a letter" flips to "an email", like LIU in the hero (needs sign-off)
-  // The Open button, the popup and its close button went 2026-12-02 (Andrew: "don't have the full
-  // screen button top right"); the form is only on the page now, so expand, expandName, collapse
-  // and fullNote went with them.
+  // The Open button went 2026-12-02 (Andrew: "don't have the full screen button top right"), and
+  // expand, expandName, collapse and fullNote went with it. The popup itself came back later that
+  // day as the same card lifted off the page (components/site/contact-form.tsx, useLetterPopup;
+  // opened by the header's Contact me and by the chat, see components/site/open-letter.tsx), so
+  // `close` below is still read: it names that popup's X.
   required: 'Required', // [UI] Google Forms' red note in the form's top right (Andrew 2026-11-19)
   close: 'Close the letter', // [UI] the popup's X; the letter stays on the page, filled in (2026-12-02) (needs sign-off)
   // The usual contact form (Andrew 2026-11-23): two boxes side by side, then the message.
@@ -804,6 +918,7 @@ export const CONTACT_FORM = {
 // a "skip ahead" list of the questions a visitor arrives with, each answered by a link, and a
 // brand column. The questions and answers are new [UI] wording: NEEDS ANDREW'S SIGN-OFF.
 // `icon` names an icon in footer.tsx; `external` opens a new tab.
+// Read by components/site/footer.tsx; CONTENTS below reuses its first two answers as row titles.
 export const FOOTER_SKIP = {
   heading: 'In a hurry? Skip ahead.', // [UI] after the Focus Family guide's footer (needs sign-off)
   note: 'Pick the one thing you came for.', // [UI] (needs sign-off)
@@ -824,10 +939,12 @@ export const FOOTER_SKIP = {
 } as const;
 
 // The AND/LIU mark (header and footer): his handle, andliu, set over two lines.
+// Read by components/site/mark.tsx, which the header and the footer both draw.
 export const MARK = { top: IDENTITY.first.slice(0, 3), bottom: IDENTITY.last } as const; // [P] derived: "AND" over "LIU"
 
 // The résumé preview between Contact and the island (app/sections/resume.tsx). The image is page
 // one of RESUME, rendered offline (the command is in resume.tsx).
+// Read by app/sections/resume.tsx and app/sections/resume.client.tsx.
 export const RESUME_PREVIEW = {
   title: 'Résumé', // [P] same word as MICROCOPY.resumeShort
   line: 'Everything above on one page: Blueberry, my internship and tutoring, two projects, and UMD.', // [R] (needs sign-off)
@@ -841,7 +958,7 @@ export const RESUME_PREVIEW = {
   // from his Golden Gate photo at full resolution (700) and lightly sharpened, so the tilt has
   // detail to resample; the caption sits in the frame's foot, the place as an Instagram-style tag
   photo: { src: '/images/me/golden-gate.webp', srcSm: '/images/me/golden-gate-sm.webp', w: 700, h: 700, alt: 'Andrew at the Golden Gate Bridge, smiling with two thumbs up', caption: '(me)', place: '@Golden Gate', enlarge: 'Open the photo full size',
-    // Opened, the photo takes the light of the visitor's time of day (lib/sun.ts, Andrew 2026-10-25). Night is queued: it shows plain.
+    // Opened, the photo takes the light of the visitor's time of day (lib/sun.ts, Andrew 2026-10-25). Night is queued: it shows plain. lib/sun.ts is gone from the repo and nothing reads `light` today.
     light: { dawn: 'at dawn', day: 'in the midday sun', dusk: 'at dusk' },
     // him alone (hero.tsx's cut-out), laid back over the sky effects so they never tint his face; it sits at 148,235 of the 700 frame
     cutout: '/images/me/golden-gate-cutout.webp' }, // [Andrew 2026-10-17]
@@ -856,13 +973,16 @@ export const RESUME_PREVIEW = {
 } as const;
 
 // The island, project 07: the page's finale (app/sections/island.tsx).
+// Read by app/sections/island.tsx, components/site/closing/island-door.tsx,
+// components/site/menu.tsx and the prompt builder (also by
+// components/site/island3d/island-stage.tsx, which nothing imports any more).
 export const ISLAND = {
   eyebrow: '05 / The island', // [P] renumbered after On a phone (2026-10-20); numbered as its Contents row, like every other eyebrow (calibrate F1, 2026-10-08)
   titleTop: 'THE RÉSUMÉ', // [inventory 2.4]
   titleBottom: 'ISLAND', // [inventory 2.4]
   tagline: 'Every place on the island is one line of the résumé.', // [Z]
   previewTitle: 'The résumé island', // [plan 4.10] iframe title in preview
-  gameTitle: "Andrew Liu's island, a small driving game", // [P] app/island-section.tsx iframe title
+  gameTitle: "Andrew Liu's island, a small driving game", // [P] app/island-section.tsx iframe title (file gone; nothing reads gameTitle today)
   src: '/island/index.html', // [plan 4.10]
   poster: 'islandS3', // IMAGES key
   door: 'The résumé island: open the game', // [UI] the island reel's link name, since the video has no text (needs sign-off)
@@ -892,6 +1012,8 @@ export const ISLAND = {
 // About (5)
 // ---------------------------------------------------------------------------------------------
 
+// The /about page's words. Read by app/about/page.tsx, components/site/menu.tsx and the prompt
+// builder.
 export const ABOUT = {
   eyebrow: 'Frederick, MD. College Park, MD.', // [R]
   title: 'ABOUT *andrew.*', // [plan 5] two voices
@@ -914,6 +1036,7 @@ export const ABOUT = {
   offTitle: 'Off the clock', // [P][Z yard]
 } as const;
 
+// Read by app/about/page.tsx and the prompt builder; UMD below reuses its coursework.
 export const EDUCATION = {
   school: 'University of Maryland, College Park', // [R]
   degree: IDENTITY.degree, // [R][Z umd]
@@ -927,6 +1050,7 @@ export const EDUCATION = {
 } as const;
 
 // The inventory (2.6) has five groups, in inventory order.
+// Read by app/about/page.tsx and the prompt builder.
 export const SKILLS = [
   { group: 'Languages', items: ['Python', 'TypeScript', 'JavaScript', 'Kotlin', 'Java', 'SQL'] }, // [R][Z skills]
   { group: 'Frameworks and tools', items: ['React', 'Vite', 'Tailwind', 'Node/Express', 'Supabase', 'PostgreSQL', 'Firebase', 'MongoDB', 'NumPy', 'Google Apps Script', 'Git', 'GitHub Actions'] }, // [R][Z skills]
@@ -935,6 +1059,7 @@ export const SKILLS = [
   { group: 'Teaching and writing', items: ['STEM tutoring', 'Technical guides', 'Procedure docs', 'An investor deck'] }, // [R]
 ] as const;
 
+// Read by app/about/page.tsx and the prompt builder.
 export const CERTS = [
   { name: 'AI Fluency and Claude 101', issuer: 'Anthropic' }, // [R]
   { name: 'Career Essentials in Generative AI', issuer: 'Microsoft and LinkedIn' }, // [R]
@@ -944,10 +1069,15 @@ export const CERTS = [
 // Chat (6.2 to 6.4). Answers from research 3.5, built only from the inventory.
 // ---------------------------------------------------------------------------------------------
 
+// The questions the chat offers before a visitor types. Read by components/chat/chat-panel.tsx.
 export const CHAT_SUGGESTIONS = [
   'What is Blueberry?', 'What has he built?', 'What is his experience?', 'How do I reach him?',
 ] as const; // [research 3.5]; the third was 'Why pre-dental?' until 2026-11-23
 
+// The offline answers. components/chat/chat-panel.tsx imports this and hands it to the keyword
+// router in components/chat/fallback.ts: the rule with the most `keywords` found in the question
+// gives its `answer`, and `default` is the reply when no rule matches. The prompt builder also
+// gives these answers to the model as approved facts.
 export const CHAT_FALLBACK = {
   rules: [
     { intent: 'blueberryRole', keywords: ['role', 'title', 'do at', 'did at', 'investor', 'team'],
@@ -983,6 +1113,7 @@ export const CHAT_FALLBACK = {
 // (UMD) page is going to be removed"). New [UI] wording: NEEDS ANDREW'S SIGN-OFF.
 // ---------------------------------------------------------------------------------------------
 
+// Read by app/sections/experience.umd.tsx.
 export const UMD = {
   place: 'College Park, MD', // [R] the timeline's label over the stop (the strip's first, Andrew 2026-10-20)
   when: EDUCATION.expected, // [R] the Coursework card's ink chip, as JOBS[].when on the role cards
@@ -1004,10 +1135,9 @@ export const UMD = {
   sweat: 'Make the terrapin sweat', // [Andrew 2026-10-06 via lead] the terrapin button's name (needs sign-off)
 } as const;
 
-// The contents rows: each points at a section that exists on the page. Titles are the footer's
-// skip-ahead answers and the section names; the lines under them are derived from the data.
 // The two pinned horizontal strips (Experience's timeline, Off the clock's evening) share these:
 // the Esc hint and the auto-play button's two states (components/site/strip-autoplay.tsx).
+// Read by app/sections/experience.tsx and components/site/strip-autoplay.tsx.
 export const STRIP = {
   esc: 'Press any key to skip', // [UI] Andrew 2026-10-07 asked for Esc to pass both strips; 2026-10-28: any key (needs sign-off)
   autoOn: 'Auto: on, tap to stop', // [UI] Andrew 2026-10-07: animates through by default, a red button turns it off (needs sign-off)
@@ -1016,6 +1146,11 @@ export const STRIP = {
   scrub: 'Timeline position', // [UI] the progress bar as a slider, read aloud only; 2026-12-02 "if you grab the bar" (needs sign-off)
 } as const;
 
+// The "Where to?" list. Read by app/sections/contents.tsx.
+// The contents rows: each points at a section that exists on the page. Titles are the footer's
+// skip-ahead answers and the section names; the lines under them are derived from the data.
+// Pattern: `sub` and `meta` are computed from the other constants when this file loads, so a row
+// cannot fall out of step with the data it points at.
 export const CONTENTS = {
   eyebrow: '00 / Contents', // [UI] from the approved design (needs sign-off)
   title: 'WHERE TO?', // [UI] from the approved design (needs sign-off)
@@ -1028,20 +1163,25 @@ export const CONTENTS = {
     { href: '#phones', title: 'Blueberry on a phone', sub: PHONES.shots.slice(0, 4).map(s => s.title).join(', '), meta: `${PHONES.shots.length} screens` }, // [Andrew 2026-10-20] sub and meta derived from PHONES (needs sign-off)
     { href: '#work', title: FOOTER_SKIP.links[0].a, sub: PROJECTS.slice(0, 4).map(p => p.title).join(', '), meta: `${PROJECTS.length} projects` }, // [UI] derived from FOOTER_SKIP and PROJECTS
     { href: '#experience', title: FOOTER_SKIP.links[1].a, sub: [UMD.schoolShort, ...JOBS.map(j => j.org)].join(', '), meta: `${JOBS.length} roles` }, // [UI] derived from FOOTER_SKIP and JOBS; UMD added [Andrew 2026-10-20] first, as it now opens the timeline (needs sign-off)
-    { href: '#contact', title: 'Say hi', sub: CONTACT.links.map(l => l.label).join(', '), meta: null }, // [P][Z contact] as CONTACT.eyebrow, links derived
+    { href: '#contact', title: 'Say hi', sub: CONTACT.links.map(l => l.label).join(', '), meta: null }, // [P][Z contact] title was CONTACT.eyebrow's wording until that became '04 / Contact me'; links derived
     // One row for the island finale, which also holds Off the clock's evening reel (2026-10-07).
     { href: '#island', title: ISLAND.previewTitle, sub: ISLAND.tagline, meta: OFF_CLOCK.title }, // [plan 4.10][Z] tagline; meta [P][Z yard] as OFF_CLOCK.title
   ],
 } as const;
 
 // ---------------------------------------------------------------------------------------------
-// Structure: the ten sections (plan 1.1 and 1.2), the budget, the grounds and gradients
+// Structure: the sections (plan 1.1 and 1.2 planned ten; the table has nine rows today, eight of
+// them on the page), the budget, the grounds and gradients
 // ---------------------------------------------------------------------------------------------
 
+// The flat colours a section can sit on, and the named gradients. Ground is imported by
+// app/motion.tsx and components/site/section-state.ts; Gradient by
+// components/ui/gradient-backgrounds.tsx.
 export type Ground = 'paper' | 'apricot' | 'berry' | 'berry-deep' | 'ink';
 export type Gradient = 'paper-apricot' | 'berry-deep' | 'paper-berry';
 
 // Relative luminance of each flat ground (plan 1.2). Integration asserts it never increases.
+// Unused as of 2026-12-04: nothing imports this.
 export const GROUND_LUMINANCE: Record<Ground, number> = {
   paper: 0.86, apricot: 0.68, berry: 0.09, 'berry-deep': 0.02, ink: 0.008,
 }; // [plan 1.2]
@@ -1050,6 +1190,15 @@ export const GROUND_LUMINANCE: Record<Ground, number> = {
 // reference; `kind` says whether it is a cap or a floor; `project` counts toward the project share;
 // `texture` isolates the section as a stacking context (app/globals.css, section[data-texture]); on berry-deep sections only, components/site/contour-bg.tsx paints contour lines inside that context (2026-10-07).
 // The island finale is the last section; Off the clock's evening lives inside it (2026-10-07).
+// Read by app/motion.tsx and components/site/header.tsx; section() and sectionAttrs() below look
+// rows up in it. The 'blueberry' row has no section on the page today (app/page.tsx renders no
+// element with that id: the chapter is cut). The row is still read as data: its id is in
+// motion.tsx's set of known ids, header.tsx's label map, BUDGET.projectIds and the SectionId
+// type, and app/sections/contents-icons.tsx keeps a '#blueberry' icon. app/page.tsx places
+// #resume before #island, as here.
+// TypeScript: `as const satisfies T` (the closing lines of the list) does two jobs. `satisfies`
+// checks every row against the shape T, and `as const` still keeps each row's exact values as
+// its type, which SectionId below relies on.
 export const SECTIONS = [
   { id: 'top', ground: 'paper', gradient: 'paper-apricot', label: null, budget: 1.0, kind: 'cap', project: false, pinned: false, texture: true },
   { id: 'contents', ground: 'paper', gradient: null, label: null, budget: 1.0, kind: 'cap', project: false, pinned: false, texture: true },
@@ -1059,6 +1208,7 @@ export const SECTIONS = [
   // once the line and the chapter's air shrink on short screens (blueberry.css, "Short laptop
   // screens"). A cap now: the old 3.6 floor was scroll length for a pinned phone
   // stage that is long gone, and blueberry.css had to switch it off.
+  // (blueberry.css went with the chapter; it is not in the repo.)
   // [Andrew 2026-10-21] "I want to make it smaller so it's easier to scroll through"
   { id: 'blueberry', ground: 'berry-deep', gradient: 'berry-deep', label: 'Blueberry', budget: 1.8, kind: 'cap', project: true, pinned: true, texture: true },
   // Blueberry on a phone (app/sections/phones.tsx), the chapter's screens at phone size [Andrew 2026-10-20].
@@ -1079,8 +1229,14 @@ export const SECTIONS = [
   budget: number; kind: 'cap' | 'floor'; project: boolean; pinned: boolean; texture: boolean;
 }[]; // [plan 1.1, 1.2] labels are the section names [P]
 
+// The union of every id in the table: 'top' | 'contents' | 'blueberry' | ... Built from the table
+// ([number] is any row, ['id'] is its id field), so adding a row adds an id. Imported by
+// app/motion.tsx, components/site/section-state.ts and components/chat/chat-panel.tsx.
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
+// The page-length budget from the plan, in viewports. Unused as of 2026-12-04: nothing imports this.
+// Pattern: Object.fromEntries turns a list of [key, value] pairs into an object, as dict(pairs)
+// does in Python.
 export const BUDGET = {
   viewport: 900, // px, the 1440x900 reference viewport
   maxTotal: 18.0, // viewports
@@ -1092,6 +1248,8 @@ export const BUDGET = {
   sections: Object.fromEntries(SECTIONS.map(s => [s.id, { budget: s.budget, kind: s.kind }])) as Record<SectionId, { budget: number; kind: 'cap' | 'floor' }>,
 } as const; // [plan 1.1]
 
+// Looks one row of SECTIONS up by id, and throws if there is none. Called by sectionAttrs below
+// and by components/chat/chat-panel.tsx.
 export function section(id: SectionId) {
   const found = SECTIONS.find(s => s.id === id);
   if (!found) throw new Error(`Unknown section ${id}`);
@@ -1101,6 +1259,9 @@ export function section(id: SectionId) {
 // The attributes every section root spreads, so ids, grounds, gradients and budgets can never
 // drift from the table above: <section {...sectionAttrs('top')} className="hero">.
 // data-gradient and data-texture are omitted (undefined) where the table says none.
+// Called by the section files under app/sections/: contact, contents, experience, hero, island,
+// phones, projects and resume.
+// TypeScript: `a ?? b` means "a, unless a is null or undefined, in which case b".
 export function sectionAttrs(id: SectionId) {
   const s = section(id);
   return {
@@ -1119,6 +1280,7 @@ export function sectionAttrs(id: SectionId) {
 // every file that exists is at least `w` wide. Island imagery appears only inside #island.
 // ---------------------------------------------------------------------------------------------
 
+// The shape of one IMAGES entry. Imported by components/site/work/shot.tsx.
 export type ImageEntry = {
   src: string; w: number; h: number; sm?: string; smW?: number;
   alt: string; owner: 'exists' | 'foundation' | 'capture'; sections: readonly string[];
@@ -1127,6 +1289,9 @@ export type ImageEntry = {
   video?: string;
 };
 
+// Read by app/sections/projects.tsx, components/site/work/shot.tsx,
+// components/chat/chat-panel.tsx and scripts/check-text.mjs (also by
+// components/site/island3d/island-stage.tsx, which nothing imports any more).
 export const IMAGES = {
   skyCloudSea: { src: '/images/photo/sky-cloud-sea.webp', w: 2000, h: 1333, alt: '', owner: 'exists', sections: ['offclock'] },
   // Blueberry's own drawing of a Grignard reagent and a ketone (its lessons render it with RDKit),
@@ -1171,8 +1336,12 @@ export const IMAGES = {
   },
 } as const satisfies Record<string, ImageEntry>;
 
+// The union of IMAGES' key names ('skyCloudSea' | 'bbHome' | ...). TypeScript: `keyof typeof X`
+// reads the key names off a value. Imported by app/sections/projects.tsx,
+// components/site/work/shot.tsx and components/chat/chat-panel.tsx.
 export type ImageKey = keyof typeof IMAGES;
 
+// Unused as of 2026-12-04: nothing imports this.
 export const CREDITS = '/images/photo/credits.json'; // [plan 2.6] filled by capture
 
 // ---------------------------------------------------------------------------------------------
@@ -1182,12 +1351,16 @@ export const CREDITS = '/images/photo/credits.json'; // [plan 2.6] filled by cap
 // `art` names the drawn placeholder for the three off-the-clock notes.
 // ---------------------------------------------------------------------------------------------
 
+// PortraitId is imported by components/site/portrait.tsx. PortraitEntry is used only by PORTRAITS
+// below; nothing imports it.
 export type PortraitId = 'hero' | 'about' | 'cooking' | 'lifting' | 'faith';
 export type PortraitEntry = {
   src: string | null; cutout: string | null; w: number; h: number; alt: string;
   art?: 'pan' | 'plate' | 'window';
 };
 
+// Read by components/site/portrait.tsx; scripts/check-text.mjs checks that each `src` is a real
+// file under public/.
 export const PORTRAITS: Record<PortraitId, PortraitEntry> = {
   hero: { src: null, cutout: null, w: 1200, h: 1500, alt: 'Andrew Liu' }, // [plan 2.8]
   about: { src: null, cutout: null, w: 1200, h: 1500, alt: 'Andrew Liu' }, // [plan 2.8]
@@ -1201,6 +1374,9 @@ export const PORTRAITS: Record<PortraitId, PortraitEntry> = {
 // APPROVALS.microcopy stays false until he does.
 // ---------------------------------------------------------------------------------------------
 
+// Read by app/layout.tsx, app/about/page.tsx, the contact, contents, experience, island and
+// projects sections, components/chat/ (chat-dock.tsx, chat-panel.tsx, copy.ts) and
+// components/site/footer.tsx, header.tsx and menu.tsx.
 export const MICROCOPY = {
   skip: 'Skip to content', // existing site
   menu: 'Menu', // UI
@@ -1213,11 +1389,11 @@ export const MICROCOPY = {
   skipInto: 'Skip into Blueberry', // glyph-portal's enterLabel prop
   forkCounts: `${PROJECTS.length} projects and ${JOBS.length} roles.`, // derived from data
   islandBelow: 'It is at the bottom of this page.', // revision-1 plan (needs sign-off)
-  prompt: 'Check it out?', // [Andrew 2026-11-12] more inviting; was 'Go to the game?' // app/island-section.tsx
-  yes: 'Yes, drive', // app/island-section.tsx
-  no: 'Not now', // app/island-section.tsx
-  phoneNote: 'It plays best on a computer, but you can try it here.', // app/island-section.tsx:21
-  back: 'Back to andliu.dev', // app/island-section.tsx:221
+  prompt: 'Check it out?', // [Andrew 2026-11-12] more inviting; was 'Go to the game?' // was app/island-section.tsx (gone); read by app/sections/island.tsx
+  yes: 'Yes, drive', // app/island-section.tsx (file gone; nothing reads this today)
+  no: 'Not now', // app/island-section.tsx (file gone; nothing reads this today)
+  phoneNote: 'It plays best on a computer, but you can try it here.', // app/island-section.tsx:21 (file gone; nothing reads this today)
+  back: 'Back to andliu.dev', // app/island-section.tsx:221 (file gone; nothing reads this today)
   flip: 'Flip', // phone deck controls (UI)
   next: 'Next card', // phone deck controls (UI)
   prev: 'Previous card', // phone deck controls (UI)
@@ -1254,6 +1430,7 @@ export const MICROCOPY = {
 
 // Where each MICROCOPY.nav label goes (nav[1], Impact, has no row since its section folded into Projects, 2026-11-03). Far targets go through jumpTo (components/site/jump.ts);
 // #island goes through the island piece's own delegate.
+// Read by components/site/menu.tsx.
 export const NAV = [
   { label: MICROCOPY.nav[0], href: '#work' },
   { label: MICROCOPY.nav[2], href: '#experience' },
@@ -1264,6 +1441,7 @@ export const NAV = [
 
 // Accessible names for header controls (plan 6.1). Not visible text; listed here so no
 // component inlines a sentence. Part of the MICROCOPY sign-off.
+// Read by components/site/header.tsx, footer.tsx, loader.tsx and menu.tsx.
 export const A11Y = {
   home: 'Andrew Liu, home', // [P] wordmark
   menuDialog: 'Site menu', // UI
@@ -1271,6 +1449,8 @@ export const A11Y = {
   berryHome: 'andliu.dev, back to top', // [P] the site's domain (public/CNAME), as MICROCOPY.back; the header's centre berry (needs sign-off)
 } as const;
 
+// Read by app/sections/projects.tsx, which shows the Second Brain picture only while
+// secondBrainShot is true. `microcopy` is not read by any code.
 export const APPROVALS = { microcopy: false, secondBrainShot: true } as const; // Andrew flips these. secondBrainShot: approved 2026-10-06 (he asked for the globe picture)
 
 // The /draft page (app/draft/page.tsx): the hero redrawn with his photo between the letters of

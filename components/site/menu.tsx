@@ -21,9 +21,10 @@ import { FlashcardSticker } from './stickers/stickers';
 // returns focus to the menu button, a click on empty space closes it, and the page behind cannot scroll.
 //
 // The links are plain anchors. In-page ones are routed by the director's link delegate
-// (app/motion.tsx: far targets go through jumpTo) and #island by the island's own delegate. The
+// (app/motion.tsx: far targets go through jumpTo), #island included (the island once had its own
+// delegate; no longer true as of 2026-12-04). The
 // menu only has to get out of the way first, which it does in a window capture listener: the
-// window sees a click before the document does, so the page is unfrozen before either delegate
+// window sees a click before the document does, so the page is unfrozen before the delegate
 // scrolls.
 //
 // Opening and closing are a clip-path circle reveal (Andrew, 2026-10-06: "expand from the button to
@@ -31,11 +32,20 @@ import { FlashcardSticker } from './stickers/stickers';
 // the distance to the farthest screen corner, so it covers every pixel at the end. Closing plays
 // the circle back down into the button, and only then tells the header to unmount the menu.
 // Reduced motion: no circle, the menu appears and goes at once.
+//
+// Used by: header.tsx only (`{open && <Menu onClose={close} home={home} />}`).
+// Uses: freezeScroll (app/smooth.ts), the prefs and events in handoffs.ts, Switch, Portrait,
+// TwoVoice, SocialButton and FlashcardSticker (this folder), FlipLink (components/ui). Its CSS is
+// the .menu rules in app/globals.css. In this file: Menu, then MenuPreview and its data.
 
-const REVEAL_MS = 600;
-const CONCEAL_MS = 420;
+const REVEAL_MS = 600; // the circle growing on open
+const CONCEAL_MS = 420; // the circle shrinking on close
 const WIPE_EASE = 'cubic-bezier(.76,0,.24,1)'; // --ease-wipe in app/globals.css
 
+// The radius is the distance from the button to the farthest corner (Math.hypot is Pythagoras).
+// If the button cannot be found, a point 40px in from the top right stands in for it.
+// TypeScript: `[string, string]` is a tuple, an array of exactly two strings, so the callers can
+// write `const [from, to] = circleFromButton()`.
 /** The circle's two ends, from the header's menu button (which stays put while the menu is open). */
 function circleFromButton(): [string, string] {
   const box = document.querySelector<HTMLElement>('[aria-controls="site-menu"]')?.getBoundingClientRect();
@@ -47,6 +57,8 @@ function circleFromButton(): [string, string] {
   return [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`];
 }
 
+// onClose is the header's `close`: it unmounts the menu, and with true puts focus back on the
+// menu button. home says whether this is the home page (elsewhere "#work" must become "/#work").
 type Props = { onClose: (returnFocus: boolean) => void; home: boolean };
 
 export function Menu({ onClose, home }: Props) {
@@ -58,6 +70,7 @@ export function Menu({ onClose, home }: Props) {
   const fine = useFinePointer();
   // Which link the preview shows (an index into NAV); the pointer or focus on a link sets it.
   const [active, setActive] = useState(0);
+  // A link's real href: in-page targets get a leading "/" when this is not the home page.
   const at =(href: string) => (home || !href.startsWith('#') ? href : `/${href}`);
   // Refs, not state: the running animation and the closing flag must not re-render anything.
   const animRef = useRef<Animation | null>(null);
@@ -110,6 +123,9 @@ export function Menu({ onClose, home }: Props) {
     return () => { freezeScroll(false); root.backgroundColor = ''; };
   }, []);
 
+  // The keyboard and click wiring while the menu is up: Esc, the Tab trap, and clicks on links or
+  // on empty space. The `true` passed to addEventListener below asks for the capture phase, which
+  // is what lets this listener run before the document's own click listeners.
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
@@ -147,6 +163,8 @@ export function Menu({ onClose, home }: Props) {
     };
   }, [requestClose]);
 
+  // The three switches' handlers. Motion keeps no state here: it writes html[data-motion] and the
+  // stored pref, and useReducedMotion (above) reads the attribute back, which re-renders the switch.
   const setMotion = (on: boolean) => {
     const root = document.documentElement;
     if (on) root.removeAttribute('data-motion');
@@ -154,6 +172,8 @@ export function Menu({ onClose, home }: Props) {
     writePref(PREFS.motion, on ? 'full' : 'reduced');
   };
 
+  // Unused as of 2026-12-04: the switch stores the choice, but nothing reads PREFS.sound, so
+  // turning Sound on or off changes nothing on the site.
   const setSoundPref = (on: boolean) => {
     setSound(on);
     writePref(PREFS.sound, on ? '1' : '0');
@@ -169,7 +189,8 @@ export function Menu({ onClose, home }: Props) {
     writePref(PREFS.mascot, on ? 'on' : 'off');
   };
 
-  // Ask hides while the menu is open, but the chat can still be asked for (EVENTS.chatRequest). When it opens,
+  // Ask hides while the menu is open. Should the chat open anyway (this note used to name
+  // EVENTS.chatRequest as the way; nothing emits that as of 2026-12-04),
   // close the menu straight away (no circle): the chat panel takes focus, and a menu still
   // shrinking over it would hold its focus trap a moment longer. on() returns its unsubscribe, which
   // is this effect's cleanup.
@@ -212,6 +233,7 @@ export function Menu({ onClose, home }: Props) {
   );
 }
 
+// 1 becomes "01": the numbers beside the links and in the preview.
 const pad = (n: number) => String(n).padStart(2, '0');
 
 // The right half of the menu on wide screens: a preview of whichever link the pointer or focus is
@@ -224,10 +246,13 @@ const pad = (n: number) => String(n).padStart(2, '0');
 type Row = { k?: string; v: string };
 type Preview = { eyebrow: string; headline: string; rows: readonly Row[]; art?: 'card' | 'portrait' };
 
+// The preview's words for one menu link, picked by its href and read from lib/site.ts. Any href
+// not listed (the island's) falls to the default case. Called by MenuPreview on every render.
 function previewFor(href: string): Preview {
   switch (href) {
     case '#work':
       return { eyebrow: WORK_HEAD.eyebrow, headline: WORK_HEAD.headline, rows: PROJECTS.map(p => ({ k: p.num, v: p.title })), art: 'card' };
+    // Unused as of 2026-12-04: no menu link has the href #impact, so this case is never reached.
     case '#impact':
       return { eyebrow: IMPACT_HEAD.eyebrow, headline: IMPACT_HEAD.headline, rows: IMPACT.map((p, i) => ({ k: pad(i + 1), v: p.title })) };
     case '#experience':
@@ -241,6 +266,7 @@ function previewFor(href: string): Preview {
   }
 }
 
+// Rendered at the end of Menu with the hovered or focused link's index into NAV.
 function MenuPreview({ index }: { index: number }) {
   const preview = previewFor(NAV[index].href);
   return (

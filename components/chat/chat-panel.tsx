@@ -34,20 +34,30 @@ import { COPY } from './copy';
 // they arrive. Anything going wrong (no URL, network error, non-200, an error event, the rate
 // limit, or no first word within 8 seconds) falls back to the offline answers in fallback.ts,
 // which type in a word at a time so they read as a reply, not a pasted FAQ.
+//
+// Used by: chat-dock.tsx only (next/dynamic).
+// Uses: sse.ts (parseSSE), fallback.ts (route), chat-berry.tsx, copy.ts; Switch from
+// components/site/switch.tsx; jumpTo from components/site/jump.ts; OPEN_LETTER from
+// components/site/open-letter.tsx; the text and pictures in lib/site.ts. Styled by chat.css,
+// which chat-dock.tsx imports.
 
 // Inlined at build time. Empty means offline answers only, and the Live switch is disabled.
 const ENDPOINT = process.env.NEXT_PUBLIC_CHAT_URL ?? '';
 const MAX_CHARS = 1000; // the Worker's per-message cap
 const MAX_TURNS = 12; // the Worker's per-request cap
-const FIRST_WORD_MS = 8000;
+const FIRST_WORD_MS = 8000; // no first word from the Worker by then: give up and answer offline
 const WORD_MS = 24; // offline answers type in at this pace per word
 
+// One row of the conversation. `note` is a line shown above the answer (resting, too fast),
+// `intent` is the topic that picks the card under it, `done` is set once the answer is complete.
 type Role = 'user' | 'assistant';
 type Message = { id: number; role: Role; text: string; note?: string; intent?: string | null; done?: boolean };
 type Reason = 'resting' | 'tooFast' | null;
 type Link = { label: string; href: string; external?: boolean };
 type Extra = { images: readonly ImageKey[]; links: readonly Link[] };
 
+// What chat-dock.tsx passes in. The three on... props are functions the dock owns; this file
+// calls them and the dock changes its own state (data goes down, events go up).
 type Props = {
   open: boolean;
   modal: boolean; // below 1100px: a dialog sheet with a focus trap
@@ -58,6 +68,7 @@ type Props = {
   onReady: () => void;
 };
 
+// A link to a section of the home page, labelled with that section's own name from lib/site.ts.
 const jump = (id: SectionId): Link => ({ label: section(id).label ?? id, href: `#${id}` });
 const about: Link = { label: MICROCOPY.nav[3], href: '/about' };
 // Not a place: opens the letter popup that the header's Contact me tab opens (Andrew 2026-11-19:
@@ -66,9 +77,13 @@ const LETTER_HREF = '#letter';
 const letter: Link = { label: MICROCOPY.contactMe, href: LETTER_HREF };
 
 // The card under an answer, by topic. Every label, link and picture is already on the site.
+// The keys are the `intent` names of the rules in CHAT_FALLBACK (lib/site.ts).
+// TypeScript: Record<string, Extra> is a dictionary type, string keys to Extra values (a Java
+// Map<String, Extra>, written as a plain object).
 const EXTRAS: Record<string, Extra> = {
   blueberry: { images: ['bbHome'], links: [{ label: MICROCOPY.visitBlueberry, href: BLUEBERRY.live, external: true }] },
-  // Used once lib/site.ts has the 'blueberryRole' rule (reported as a needs patch); harmless before.
+  // For the 'blueberryRole' rule in lib/site.ts (written before the rule existed; it is there as
+  // of 2026-12-04, so this entry is live).
   blueberryRole: { images: ['bbLesson'], links: [{ label: MICROCOPY.visitBlueberry, href: BLUEBERRY.live, external: true }] },
   projects: { images: ['bbHome', 'mechanismTrainer', 'focusFamilyGuide'], links: [jump('work')] },
   experience: { images: [], links: [jump('experience')] },
@@ -82,6 +97,7 @@ const EXTRAS: Record<string, Extra> = {
 };
 
 const HELLO_IMAGES: readonly ImageKey[] = ['bbHome', 'mechanismTrainer', 'focusFamilyGuide'];
+// The small version of a picture when lib/site.ts has one (`sm`), else the full one.
 const thumb = (key: ImageKey) => {
   const img: { src: string; sm?: string } = IMAGES[key];
   return img.sm ?? img.src;
@@ -94,6 +110,7 @@ function forApi(history: Message[]) {
   return recent.map(m => ({ role: m.role, content: m.text }));
 }
 
+// The component. chat-dock.tsx renders it once the launcher is hovered, focused or clicked.
 export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, onReady }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -144,15 +161,20 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
     const tab = document.querySelector<HTMLElement>('.header-contact');
     if (!tab) return;
     tab.setAttribute('data-point', '');
+    // 2800ms: just past the three 0.9s bounces of hdr-point in app/globals.css
     const timer = window.setTimeout(() => tab.removeAttribute('data-point'), 2800);
     return () => { window.clearTimeout(timer); tab.removeAttribute('data-point'); };
   }, [messages]);
 
   // Pattern: the updater form, setMessages(prev => ...). Words arrive many times a second, and
   // each update must build on the list as it is now, not on the copy this render closed over.
+  // `{ ...m, done: true }` (used with patch below) is a copy of m with one field changed; state
+  // is never edited in place, React only notices a new object.
+  // patch(id, change) replaces the one message with that id. Called by everything below.
   const patch = (id: number, change: (m: Message) => Message) =>
     setMessages(prev => prev.map(m => (m.id === id ? change(m) : m)));
 
+  // Marks an answer complete, hands it to the screen reader line and frees the form.
   const finish = (id: number, text: string) => {
     patch(id, m => ({ ...m, done: true }));
     setAnnounce(text);
@@ -180,6 +202,8 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
     }, WORD_MS);
   };
 
+  // Fills message `id` from the offline router (fallback.ts) and types it in. `reason` picks
+  // the note above the answer. Called by send, when live chat is off or has failed.
   const answerOffline = (id: number, question: string, reason: Reason) => {
     let note: string | undefined;
     if (reason === 'tooFast') note = MICROCOPY.tooFast;
@@ -193,6 +217,11 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
     typeIn(id, answer);
   };
 
+  // Asks a question: adds the visitor's row and an empty reply row, then fills the reply from
+  // the Worker's stream, or from answerOffline if that fails. Called by the form, Enter in the
+  // box and the suggestion chips.
+  // `await` pauses this function until the promise settles, without blocking the page (as in
+  // Python's asyncio). res.body is a stream: reader.read() gives the next chunk as it arrives.
   async function send(raw: string) {
     const question = raw.trim().slice(0, MAX_CHARS);
     if (!question || busy) return;
@@ -278,6 +307,7 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
 
   // A link to a section of this page: close the sheet first (it covers the page), then take the
   // long jump. On /about the section is not there, so go home to it.
+  // Called by every card link's onClick (renderLink below).
   const onLink = (event: SyntheticEvent, link: Link) => {
     if (link.external || !link.href.startsWith('#')) return;
     event.preventDefault();
@@ -297,6 +327,8 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
   useEffect(() => {
     const panel = rootRef.current;
     if (!open || !panel) return;
+    // TypeScript: globalThis.KeyboardEvent is the browser's own event type. The bare name
+    // KeyboardEvent in this file is React's wrapper type (imported at the top), a different one.
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
       if (!modal || event.key !== 'Tab') return;
@@ -311,6 +343,9 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
     return () => { panel.removeEventListener('keydown', onKey); };
   }, [open, modal, onClose]);
 
+  // Closed: render nothing, but stay mounted, so the state above (the conversation) is kept.
+  // This must come after every hook: React needs the same hooks called in the same order on
+  // every render.
   if (!open) return null;
 
   const mode = modal ? 'sheet' : docked ? 'docked' : 'overlay';
@@ -328,6 +363,8 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
     : lastReply ? 'happy'
     : 'rest';
 
+  // One link of a card, as JSX. `{...(cond ? { a, b } : {})}` spreads extra attributes onto the
+  // element only when cond holds (here: open external links in a new tab).
   const renderLink = (link: Link) => (
     <a
       key={link.href}
@@ -367,6 +404,9 @@ export default function ChatPanel({ open, modal, wide, docked, onDock, onClose, 
       </div>
 
       <div ref={scrollRef} className="chat-scroll">
+        {/* style={{ '--i': i }} sets a CSS variable per picture, which chat.css reads to fan them
+            out. The `as CSSProperties` cast is needed because React's style type does not list
+            custom properties (CSS variables from JS: see components/site/tilt-frame.tsx). */}
         <div className="chat-hello">
           <div className="chat-fan" aria-hidden="true">
             {HELLO_IMAGES.map((key, i) => (

@@ -46,9 +46,16 @@ import { UmdStop } from './experience.umd';
 // any key already get you past); the corner clock and briefcase stickers (hidden while pinned
 // anyway); the scroll hint (the moving line says it); the date chip inside each card (the dates
 // now live on the line, once).
+//
+// Used by: app/page.tsx. Uses: useHorizontalScroll (the pin, the slide, the swing), StripScrub and
+// EscHint (the foot), UmdStop (experience.umd.tsx, the first stop), BlobPerson, and JOBS,
+// JOB_LOGOS and STRIP from lib/site.ts.
 
 // The island's round people standing on the line over each stop (Andrew 2026-10-17: "little
 // characters from the island game"), the same BlobPerson the evening reel uses.
+// TypeScript: `(typeof JOBS)[number]['id']` reads a type off the data: "the id of any one item of
+// JOBS", so the union of the four job ids. A Record keyed by it must have exactly those keys,
+// which means adding a job without a crowd is a compile error.
 const CROWD: Record<(typeof JOBS)[number]['id'], { tone: PersonTone; tall?: boolean; extra?: 'book' }[]> = {
   blueberry: [{ tone: 'violet', tall: true }, { tone: 'sky' }, { tone: 'pink' }, { tone: 'teal', tall: true }],
   minnodi: [{ tone: 'teal', tall: true }],
@@ -58,7 +65,7 @@ const CROWD: Record<(typeof JOBS)[number]['id'], { tone: PersonTone; tall?: bool
 
 // Oldest first: the strip reads left to right through time.
 const ROLES = [...JOBS].sort((a, b) => a.sort - b.sort);
-const year = (sort: number) => Math.floor(sort / 100);
+const year = (sort: number) => Math.floor(sort / 100); // JOBS[].sort is yyyymm, so 202608 gives 2026
 // The cards hang a little crooked, as stickers do. Since the clothesline (2026-12-02) every tilt
 // leans the same way, right side down (UMD, the first stop, is 0.8deg): each card hangs from one
 // peg near its left end with its top just under the line, and a card leaning the other way would
@@ -67,6 +74,11 @@ const TILTS = ['1.2deg', '0.5deg', '1.4deg', '0.8deg'];
 // The swinging cards (use-horizontal-scroll.ts, card-swing.ts): the card, and the peg it turns about.
 const SWING = { card: '.xp-card', pivot: '.xp-pin' };
 
+// Pattern: the hook gives back two refs, and this component attaches them (ref={runwayRef} on the
+// section, ref={trackRef} on the list). That is how the hook gets hold of the real DOM nodes it
+// measures and moves. `pinned` comes from the hook: true with full motion (the strip pins and
+// slides sideways) and false under reduced motion, when the foot (scrubber, Esc hint, Skip) is
+// not rendered at all.
 export default function Experience() {
   // hold: 0.8 of a screen of scroll on the first stop before the strip moves.
   // The bar's aria-valuenow follows the strip straight on the element, never through state.
@@ -87,6 +99,7 @@ export default function Experience() {
         <ol className="xp-track" ref={trackRef}>
           <UmdStop />
           {ROLES.map((job, i) => {
+            // turn: this stop starts a new year (or is the first), so it carries the year chip.
             const turn = i === 0 || year(ROLES[i - 1].sort) !== year(job.sort);
             const logo = JOB_LOGOS[job.id];
             return (

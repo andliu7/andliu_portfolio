@@ -8,6 +8,7 @@
    The caption is card with ink text (17.06:1). Display type is Fira Code 700 (--display), small
    labels --mono. Reduced motion is html[data-motion="reduced"] (see app/globals.css); the fan
    itself switches to data-mode="row" then (components/ui/project-fan.tsx). */
+/* Imported by app/sections/projects.tsx, which renders the section. Class prefix wk- ("work"). */
 
 .work {
   --ease-elastic: cubic-bezier(.34,1.56,.64,1);

@@ -9,6 +9,8 @@ import { isFinePointer } from '@/components/site/use-fine-pointer';
 //  - the menu switch is on (no html[data-mascot="off"])
 // It keeps watching those, so turning the switch or Motion off unmounts the berry at once.
 // Keep the default export named MascotSlot: app/layout.tsx imports it.
+// Used by: app/layout.tsx. Uses: mascot.tsx (the cursor itself, loaded lazily below) and
+// isFinePointer from components/site/use-fine-pointer.ts.
 
 // Pattern: React.lazy. The import() runs the first time <Mascot /> renders, so the mascot's code
 // is a separate download that touch screens and reduced motion never fetch.
@@ -23,11 +25,15 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
+// The three conditions from the header, read fresh from the page each time. Called by the
+// second effect in MascotSlot.
 function allowed() {
   const root = document.documentElement;
   return isFinePointer() && root.getAttribute('data-motion') !== 'reduced' && root.getAttribute('data-mascot') !== 'off';
 }
 
+// Pattern: <Suspense> is what a lazy component needs around it: while the code downloads, React
+// shows `fallback` (nothing here) in its place.
 export default function MascotSlot() {
   const [idle, setIdle] = useState(false);
   const [ok, setOk] = useState(false);
@@ -46,6 +52,7 @@ export default function MascotSlot() {
   useEffect(() => {
     const check = () => setOk(allowed());
     check();
+    // A MutationObserver calls back when the DOM changes; this one watches two attributes of <html>.
     const observer = new MutationObserver(check);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion', 'data-mascot'] });
     const media = window.matchMedia('(pointer: fine) and (hover: hover)');

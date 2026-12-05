@@ -15,6 +15,8 @@ import './island.css';
 // so three.js no longer loads on this page. The landmark name buttons went with the scene; a
 // caption naming each shot stands in for them.
 // A server component: the door and the reel are the client pieces inside it.
+// Used by: app/page.tsx. Uses: IslandDoor and IslandReel (components/site/closing/island-door.tsx),
+// ISLAND in lib/site.ts, island.css (il- classes).
 
 export default function Island() {
   return (

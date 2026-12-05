@@ -10,6 +10,14 @@ import { SiteFooter } from '@/components/site/footer';
 // STUB (foundation). The about piece replaces this file (about-us-section with its staggered
 // reveals and count-ups, the static berry, the note portraits). Here: every About line from
 // lib/site.ts as plain HTML, so the route exists and reads end to end (SITE-PLAN.md 5).
+//
+// The /about route, a server component (explained in app/page.tsx), rendered inside
+// app/layout.tsx. Uses: the copy in lib/site.ts, the same Motion director as the landing page,
+// FooterCard from app/sections/contact.tsx and the site footer. Its .stub classes are in
+// app/globals.css.
+// Pattern: lists in JSX. `items.map(item => <li key=...>)` is the for-loop of JSX: it returns one
+// element per item, and `key` is the stable id React uses to tell the items apart between renders.
+// `{cond && <X />}` renders X only when cond is truthy.
 
 export const metadata: Metadata = {
   title: `${MICROCOPY.nav[3]}, ${IDENTITY.name}`, // assembled: "About, Andrew Liu" (sign-off list)

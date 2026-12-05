@@ -19,6 +19,8 @@ import './infinite-slider.css';
 // durationOnHover: hovering changes the running animation's playback rate (the Web Animations API
 // view of the same CSS animation), so the row slows from where it is, with no jump.
 
+// Used by: components/site/stack-band.tsx (the row of stack logos).
+// Leans on: components/site/use-reduced-motion.ts (the Motion switch), infinite-slider.css.
 type Props = {
   children: ReactNode;
   gap?: number;
@@ -33,10 +35,14 @@ type Props = {
   label?: string;
 };
 
+// The component. It runs in the browser ('use client') because it reads the Motion setting
+// through a hook and attaches pointer handlers.
 export function InfiniteSlider({ children, gap = 16, duration = 25, durationOnHover, direction = 'horizontal', reverse = false, className = '', label }: Props) {
   const reduced = useReducedMotion();
   const horizontal = direction === 'horizontal';
   const copy: CSSProperties = { display: 'flex', flexDirection: horizontal ? 'row' : 'column', gap };
+  // `copy` is the inline style shared by both copies of the children; `list` is either the two
+  // list attributes or an empty object, spread onto each copy below with {...list}.
   const list = label ? { role: 'list', 'aria-label': label } : {};
 
   if (reduced) {
@@ -47,6 +53,10 @@ export function InfiniteSlider({ children, gap = 16, duration = 25, durationOnHo
     );
   }
 
+  // Pattern: a function that returns a function. rate(0.5) builds an event handler that remembers
+  // 0.5 (a closure), so the same code makes both the "slow down" and the "back to 1x" handlers.
+  // getAnimations() lists the CSS animations running on the row; updatePlaybackRate changes their
+  // speed without restarting them.
   // Mouse and pen only, like the original's hover (a touch has no hover).
   const rate = (value: number) => (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'touch') return;
@@ -68,6 +78,7 @@ export function InfiniteSlider({ children, gap = 16, duration = 25, durationOnHo
         {...hoverProps}
       >
         <div {...list} style={{ ...copy, ...trail }}>{children}</div>
+        {/* The second copy: hidden from screen readers and `inert` (cannot be focused or clicked). */}
         <div {...list} style={{ ...copy, ...trail }} aria-hidden="true" inert>{children}</div>
       </div>
     </div>

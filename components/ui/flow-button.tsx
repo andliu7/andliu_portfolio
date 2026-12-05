@@ -9,6 +9,14 @@ import './flow-button.css';
 // A server component: plain markup, the motion is CSS (flow-button.css), so no hover state or
 // re-render. The arrows and the circle are decoration (aria-hidden); the link reads its label.
 
+// Used by: app/sections/contents.tsx (the big call-to-action under "Where to?").
+// Leans on: lucide-react for the arrow icon, the .pill rules in app/globals.css, flow-button.css.
+// Pattern: importing a .css file from a component (line 2) tells the bundler "this component needs
+// these styles"; the import has no value, it only makes sure the CSS ships with the page.
+//
+// A link starting with # is in-page; anything else opens in a new tab (the spread adds the two
+// attributes only then). The props type is written inline after the colon instead of as a named
+// `type Props`.
 export function FlowButton({ href, text, className = '' }: { href: string; text: string; className?: string }) {
   return (
     <a className={`pill pill-berry flow-btn ${className}`} href={href} {...(href.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })}>

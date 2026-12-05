@@ -1,4 +1,5 @@
 /* Experience, the timeline (app/sections/experience.tsx). Every selector starts at .experience.
+   Class prefix xp-.
    Rebuilt 2026-11-03: one ink line through time, a pin and its dates above the line for each stop,
    and each role hanging from its pin on a short string as an .ink-card (globals.css).
    Two layouts:

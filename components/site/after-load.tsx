@@ -17,14 +17,19 @@ import { useEffect, useState, type ReactNode } from 'react';
 // For things far down the page, NearViewport (near-viewport.tsx) is still the better tool: it
 // waits until they are close to the screen. AfterLoad is for things that should start soon after
 // the first screen, but not before it.
+//
+// Used by: ground.tsx (<AfterLoad> around each ContourCanvas) and umd/flag.tsx (useAfterLoad).
 
-const IDLE_MS = 1200;
+const IDLE_MS = 1200; // the longest the browser may put the idle callback off, in ms
 
+// The hook: false at first, true once the loader has lifted and the browser has had an idle
+// moment. It flips once and never goes back. (Custom hooks: see use-reduced-motion.ts.)
 export function useAfterLoad() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
     let idle = 0, timer = 0;
+    // Called once, when html.is-loaded is there: asks for the idle moment, which sets ready.
     const go = () => {
       // Safari has no requestIdleCallback; a short timeout stands in for it there.
       if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(() => setReady(true), { timeout: IDLE_MS });
@@ -43,6 +48,9 @@ export function useAfterLoad() {
   return ready;
 }
 
+// The component form of the hook: shows `placeholder` (nothing by default) until ready, then its
+// children. TypeScript: the `?` in `placeholder?:` marks a prop the caller may leave out, and
+// `= null` in the parameter list is the value it gets then.
 export function AfterLoad({ children, placeholder = null }: { children: ReactNode; placeholder?: ReactNode }) {
   return useAfterLoad() ? children : placeholder;
 }

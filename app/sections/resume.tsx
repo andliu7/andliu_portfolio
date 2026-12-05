@@ -23,6 +23,9 @@ import './resume.css';
 // The images are rendered once, offline, from the PDF. Re-run this from the repo root (Python
 // with PyMuPDF and Pillow) whenever public/andrew-liu-resume.pdf changes; it is a one-page résumé:
 //   python -c "import pymupdf,io;from PIL import Image;p=pymupdf.open('public/andrew-liu-resume.pdf')[0];im=Image.open(io.BytesIO(p.get_pixmap(dpi=400).tobytes('png'))).convert('RGB');[im.resize((w,round(w*11/8.5)),Image.LANCZOS).save(f'public/images/resume/resume-p1{s}.webp',quality=88,method=6) for w,s in ((1600,''),(800,'-sm'))]"
+//
+// Used by: app/page.tsx. Uses: ResumeCard (resume.client.tsx), RESUME and RESUME_PREVIEW in
+// lib/site.ts, resume.css (rs- classes). A server component; the card is its one client piece.
 
 export default function Resume() {
   return (

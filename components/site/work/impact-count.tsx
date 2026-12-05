@@ -11,7 +11,10 @@ import { isReducedMotion } from '../use-reduced-motion';
 // telling us when an attribute changes) watches both, and one requestAnimationFrame loop runs the
 // count, ease-out, 0.9s (the same curve as count-up.tsx, which plays once on scroll and so does
 // not fit here). The visible digits are aria-hidden; screen readers get the final value once.
+//
+// Used by: app/sections/projects.tsx.
 
+// 12345 as "12,345".
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 export function ImpactCount({ value }: { value: number }) {
@@ -24,6 +27,8 @@ export function ImpactCount({ value }: { value: number }) {
     if (!card || !fan) return;
     let frame = 0;
     let playing = false;
+    // Runs whenever either attribute changes. Starts the count when this card becomes the lit
+    // centre card, and puts the final number back the moment it stops being that.
     const check = () => {
       const on = card.hasAttribute('data-active') && fan.hasAttribute('data-in') && !isReducedMotion();
       if (on === playing) return;
@@ -31,6 +36,7 @@ export function ImpactCount({ value }: { value: number }) {
       cancelAnimationFrame(frame);
       if (!on) { setShown(value); return; }
       const start = performance.now();
+      // t goes 0 to 1 over 900ms; 1 - (1 - t)^3 is the ease-out (quick first, slowing to the end).
       const tick = (now: number) => {
         const t = Math.min(1, (now - start) / 900);
         setShown(Math.round(value * (1 - (1 - t) ** 3)));

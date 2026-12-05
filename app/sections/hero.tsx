@@ -23,6 +23,10 @@ import './hero-photo.css';
 // keeps the letter roll and the LIU to 刘 flip (hero-photo.css adds the photo layout). The h1 is
 // server HTML (the LCP element) and reads "Andrew Liu" once: the letter spans are aria-hidden.
 // HeroFx (hero.client.tsx) fits the name and runs the roll and the flip; Follow is the drift.
+//
+// Used by: app/page.tsx (the default export, Hero) and app/draft/page.tsx (HeroPanel with icons D).
+// A server component (explained in app/page.tsx); its only client pieces are HeroFx, Follow and
+// the components it imports.
 
 const baloo = Baloo_2({ weight: ['800'], variable: '--font-baloo', subsets: ['latin'], display: 'swap' });
 
@@ -31,6 +35,9 @@ const baloo = Baloo_2({ weight: ['800'], variable: '--font-baloo', subsets: ['la
 const ZH_FONT = 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@900&text=%E5%88%98%E5%8A%89&display=swap';
 
 // The bar's list: the facts, with a caution box after each of the first four
+// TypeScript: a `?` after a property name (caution?: boolean) makes it optional. flatMap is map
+// followed by flattening one level, so each fact can turn into one item or two; `{ ...caution,
+// caution: true }` copies caution's fields into a new object and then sets one more.
 type BarItem = { text: string; caution?: boolean; code?: boolean };
 const BAR_ITEMS: BarItem[] = HERO_BAR.flatMap((text, i): BarItem[] => {
   const caution = HERO_CAUTION[i];
@@ -44,12 +51,16 @@ const CUTOUT = { src: '/images/me/golden-gate-cutout.webp', w: 421, h: 465 };
 // Where the four objects go (hero-photo.css places each from the panel's data-icons):
 //   a  orbit: tucked round him like stickers on the cut-out's edges, drifting with him (the hero)
 //   d  the name block's outer corners (kept on /draft)
+// TypeScript: a union of string literals. An Icons value can only be the string 'a' or the string
+// 'd', which is how this codebase writes a small enum.
 export type Icons = 'a' | 'd';
 
 const NAME_CHARS = HERO.first.length + HERO.last.length;
 
 // One line of the name, letters as hero.css expects them (.hero-c, .hero-roll, two faces) so the
 // roll applies. `tones` picks each letter's blue: d deep, l light.
+// --i and --j are the letter's place counted from the end and from the start; hero.css uses them
+// to stagger the letters. (Why style needs `as CSSProperties`: see app/copy-email.tsx.)
 function Letters({ text, start, tones }: { text: string; start: number; tones: string }) {
   return Array.from(text).map((char, i) => (
     <span key={i} className={`hero-c hp-${tones[i]}`} style={{ '--i': NAME_CHARS - 1 - (start + i), '--j': start + i } as CSSProperties}>
@@ -58,6 +69,12 @@ function Letters({ text, start, tones }: { text: string; start: number; tones: s
   ));
 }
 
+// The whole hero as one <section>. `main` is true only for the landing page's copy: it then gets
+// the section attributes for 'top' (sectionAttrs in lib/site.ts: id, data-ground and the rest) and
+// an <h1>; the /draft copy gets an <h2> and its tag line as the label.
+// Pattern: a tag name in a variable. `Heading` holds the string 'h1' or 'h2', and <Heading> renders
+// whichever it is (the capital letter is what tells JSX it is a variable, not an HTML tag).
+// Pattern: `{...obj}` inside a tag spreads an object's keys as attributes, like **kwargs in Python.
 export function HeroPanel({ icons, tag, main = false }: { icons: Icons; tag?: string; main?: boolean }) {
   const Heading = main ? 'h1' : 'h2';
   return (
@@ -139,6 +156,7 @@ export function HeroPanel({ icons, tag, main = false }: { icons: Icons; tag?: st
   );
 }
 
+// The landing page's hero: placement A, as the page's main heading. Rendered by app/page.tsx.
 export default function Hero() {
   return <HeroPanel icons="a" main />;
 }

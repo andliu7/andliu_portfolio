@@ -5,7 +5,9 @@ import { useReducedMotion } from './use-reduced-motion';
 import { autoplayOn, subscribeAutoplay } from './strip-autoplay';
 import { createSwing, type Swing } from './card-swing';
 
-// Vertical scroll drives a horizontal strip (Experience's timeline, Off the clock's evening).
+// Vertical scroll drives a horizontal strip. It was written for two (Experience's timeline and
+// Off the clock's evening); as of 2026-12-04 Off the clock is off the page and Experience is the
+// only strip, so where the notes below say "both strips" or "two strips", read one.
 //
 // The sticky-runway pattern, in three elements:
 //   runway  the <section>. Made taller than the screen by exactly how far the strip must travel
@@ -90,12 +92,21 @@ import { createSwing, type Swing } from './card-swing';
 // swipe, a wheel, the bar or a throw all set them rocking. Under reduced motion nothing pins, so
 // no swing is made at all.
 //
+// Used by: app/sections/experience.tsx only, as of 2026-12-04.
+// Uses: app/smooth.ts (getLenis, scrollToY), strip-autoplay.tsx (the shared on/off setting),
+// card-swing.ts (createSwing), use-reduced-motion.ts. The CSS side is app/sections/experience.css.
+// Reading order inside the big effect: update (the per-frame work) and measure (the layout
+// reads), then auto-play (step, settle, setActive, takeOver, onKey), then sideways input
+// (onWheel, the three onDrag handlers), then the listeners and one cleanup that undoes them all.
+//
 // Pattern: a custom hook. It returns refs for the caller to attach (ref={runwayRef}); a ref is a
 // box React fills with the real DOM element after render, which the effect then reads.
 
 // How far sideways (px) a tug may pull before it becomes a strip drag instead.
 const SWING_HANDOFF = 140;
 
+// Every strip that is pinned right now. Module level, so all users of the hook share the one Set.
+// markActive adds or removes a strip and keeps html[data-hscroll] in step. Called from update().
 const activeStrips = new Set<HTMLElement>();
 function markActive(runway: HTMLElement, active: boolean) {
   if (active) activeStrips.add(runway); else activeStrips.delete(runway);
@@ -104,10 +115,15 @@ function markActive(runway: HTMLElement, active: boolean) {
 }
 
 // `speed` is how many px the strip slides per px scrolled (1 by default). Above 1 the runway is
-// shorter than the strip's travel, so the strip moves faster (Off the clock uses 1.4).
+// shorter than the strip's travel, so the strip moves faster (Off the clock used 1.4; Experience
+// leaves it at 1).
 // `hold` is the still stretch at the runway's start, in screen heights (0 by default).
 // `swing` names each item's card and the peg it hangs from (selectors inside a data-hs-item);
 // items without both just do not swing.
+//
+// TypeScript: `<T extends HTMLElement = HTMLDivElement>` is a generic, like Java's <T extends X>
+// with a default. The caller picks the track's element type, as in useHorizontalScroll<HTMLOListElement>,
+// and trackRef comes back typed for it. The `= {}` at the end makes the whole options object optional.
 export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onProgress?: (p: number) => void, { speed = 1, hold = 0, swing }: { speed?: number; hold?: number; swing?: { card: string; pivot: string } } = {}) {
   const runwayRef = useRef<HTMLElement>(null);
   const trackRef = useRef<T>(null);
@@ -159,6 +175,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     const lit = items.map(() => false); // last hs-lit state per item, the same way
     let lastP = '';
     let near = false; // the runway is within about one screen of the viewport (IntersectionObserver)
+    // The per-frame work, booked by schedule(): from scrollY alone, work out progress p (0 to 1),
+    // slide the track, write --p, and toggle hs-in and hs-lit on the items.
     const update = () => {
       raf = 0;
       const top = runwayTop - window.scrollY;
@@ -226,6 +244,7 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       if (!raf) raf = requestAnimationFrame(update);
     }, { rootMargin: '100% 0px' });
 
+    // Tab moved focus onto something in a card: scroll the page so that card sits centred.
     const onFocus = (event: FocusEvent) => {
       const item = (event.target as HTMLElement).closest<HTMLElement>('[data-hs-item]');
       if (!item || !run) return;
@@ -243,7 +262,9 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     let glide = 0; // the glide's requestAnimationFrame id
     let timer = 0; // the settle check or the rest on a card
     let stopped = false; // the visitor took over on this pass through the strip
+    // Stops auto-play wherever it is (mid glide, resting or waiting) and returns it to idle.
     const halt = () => { cancelAnimationFrame(glide); clearTimeout(timer); glide = 0; timer = 0; phase = 'idle'; };
+    // Puts the page at scroll position y with no easing (through Lenis when it is running).
     const setY = (y: number) => {
       const lenis = getLenis();
       if (lenis) lenis.scrollTo(y, { immediate: true });
@@ -255,6 +276,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       const stops = items.map(item => held + Math.min(travel, Math.max(0, item.offsetLeft - (w - item.offsetWidth) / 2)) / speed);
       return [...stops, run].sort((a, b) => a - b).find(x => x > from + 4);
     };
+    // One auto-play move: glide from where the page is to the next card's rest, wait there, then
+    // call itself again. It stops by simply returning (at the end, or once the visitor took over).
     const step = () => {
       halt();
       if (!active || stopped || !run || !autoplayOn()) return;
@@ -275,6 +298,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       const t0 = performance.now();
       let last = window.scrollY;
       phase = 'glide';
+      // The glide's frame loop (requestAnimationFrame pattern explained in card-swing.ts).
+      // 0.5 - cos(pi * k) / 2 is an ease in and out: 0 at k = 0, 1 at k = 1, slow at both ends.
       const tick = (now: number) => {
         // Something else moved the page (a scrollbar drag, a jump): stop and leave it be.
         if (Math.abs(window.scrollY - last) > 3) { stopped = true; halt(); return; }
@@ -297,6 +322,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
         else settle(now, still + 1);
       }, 250);
     };
+    // Called by update() each frame with "is the strip pinned?". Acts only when that flips:
+    // entering starts the wait for stillness, leaving clears `stopped` for the next visit.
     const setActive = (now: boolean) => {
       if (now === active) return;
       active = now;
@@ -311,6 +338,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       stopped = true;
       halt();
     };
+    // "Any key skips" and the arrow keys (see the top of the file). globalThis.KeyboardEvent is
+    // the browser's own event type, as opposed to React's wrapper of the same name.
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || !active) return;
       // A held arrow keeps stepping; any other held key skips once.
@@ -341,6 +370,7 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       if (lenis) lenis.scrollTo(y, { programmatic: false, lerp: lenis.options.lerp });
       else window.scrollTo(0, y);
     };
+    // An eased scroll to y over `duration` seconds (quartic ease out), for card steps and throws.
     const glideTo = (y: number, duration = 0.7) => {
       const lenis = getLenis();
       if (lenis) lenis.scrollTo(y, { duration, easing: (t: number) => 1 - (1 - t) ** 4 });
@@ -366,6 +396,9 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     };
     stepRef.current = stepCard;
 
+    // The trackpad's sideways swipe. Ignored unless it is more sideways than vertical.
+    // deltaMode says what unit the wheel reports: 0 is pixels, 1 is lines (taken as 16px each),
+    // 2 is pages (taken as one viewport height).
     const onWheel = (event: WheelEvent) => {
       if (!active || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewH : 1;
@@ -384,6 +417,7 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     let drag: { id: number; x0: number; y0: number; base: number; lo: number; on: boolean; touch: boolean; trail: { t: number; x: number }[]; card: HTMLElement | null; tug: boolean } | null = null;
     let justDragged = false;
     const NO_DRAG = 'button, input, textarea, select, label, [role="slider"], [data-hs-nodrag]';
+    // Press: only remember where it started. Nothing moves until onDragMove decides what it is.
     const onDragDown = (event: PointerEvent) => {
       if (!active || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
       if ((event.target as HTMLElement).closest(NO_DRAG)) return;
@@ -391,6 +425,7 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       const card = sway && !touch && swingCard ? (event.target as HTMLElement).closest<HTMLElement>(swingCard) : null;
       drag = { id: event.pointerId, x0: event.clientX, y0: event.clientY, base: window.scrollY, lo: 0, on: false, touch, trail: [], card, tug: false };
     };
+    // Move: decide once whether this press is a tug on a card or a strip drag, then follow it.
     const onDragMove = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.id) return;
       const dx = event.clientX - drag.x0, dy = event.clientY - drag.y0;
@@ -433,6 +468,7 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       // out of the section, since the runway is page scroll.
       setY(Math.min(runwayTop + run, Math.max(drag.lo, drag.base - dx / speed)));
     };
+    // Release (or cancel): let a tugged card go, or throw the strip and settle on a card.
     const onDragEnd = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.id) return;
       const was = drag;
@@ -483,6 +519,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
       stopped = false;
       if (active) step();
     };
+    // `as const` keeps these as the four exact strings, not just string[], so addEventListener
+    // knows which events they are (as const is explained in stickers/stickers.tsx).
     const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
     runway.setAttribute('data-pin', '');
@@ -543,7 +581,8 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
     };
   }, [pinned, speed, hold, swing?.card, swing?.pivot]);
 
-  // Where item `index` sits centred, as strip progress 0..1 (Off the clock's slider steps by these).
+  // Where item `index` sits centred, as strip progress 0..1 (Off the clock's slider stepped by these).
+  // Unused as of 2026-12-04: Experience, the one caller, does not take progressOf from the result.
   const progressOf = useCallback((index: number) => {
     const track = trackRef.current;
     const item = track?.querySelectorAll<HTMLElement>('[data-hs-item]')[index];
@@ -577,5 +616,7 @@ export function useHorizontalScroll<T extends HTMLElement = HTMLDivElement>(onPr
   // One card on or back, gliding (the bar's slider keys use it; the arrows already do).
   const stepCard = useCallback((dir: 1 | -1) => stepRef.current?.(dir), []);
 
+  // What the caller gets: two refs to attach, whether the strip pins, and four helpers. The
+  // helpers are wrapped in useCallback so they stay the same functions from render to render.
   return { runwayRef, trackRef, pinned, progressOf, scrollToProgress, scrollPast, stepCard };
 }

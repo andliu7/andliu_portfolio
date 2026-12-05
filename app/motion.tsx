@@ -29,10 +29,30 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 // dependency, so flipping the menu's Motion switch tears everything down and builds it again
 // the other way (no Lenis and no reveals under reduced motion: the page scrolls natively and
 // every block is simply there).
+//
+// Used by: app/page.tsx, app/about/page.tsx and app/draft/page.tsx, each as <Motion /> at the top.
+// Uses: gsap (ScrollTrigger, SplitText), Lenis, app/smooth.ts (where the Lenis instance is kept),
+// components/site/section-state.ts, components/site/jump.ts and useReducedMotion.
+//
+// Pattern: 'use client' on line 1 marks this file, and everything it imports, as code that also
+// runs in the browser. Without it a component runs only on the server and cannot use useEffect,
+// state or event listeners (the server side of this is explained in app/page.tsx).
+// Pattern: every helper below (remeasure, syncLenis, reveals, ...) sets something up and returns
+// a function that undoes it. Motion collects those in `cleanups` and its effect's own cleanup
+// calls them all, so each helper keeps its setup and its teardown side by side.
+// TypeScript, three things used all through this file:
+//   querySelectorAll<HTMLElement>(...) and new Set<string>(...) are generics, as in Java: the
+//     part in angle brackets says what type comes back or goes in.
+//   `a?.b` is optional chaining (undefined, not an error, when a is null or undefined) and
+//     `a ?? b` means "a, unless it is null or undefined, then b".
+//   `x as Type` is a cast for the compiler only; nothing is converted or checked at run time.
 
 const SECTION_LINE = 0.55; // a section is "current" while it crosses 55% of the viewport height
-const KNOWN = new Set<string>(SECTIONS.map(s => s.id));
+const KNOWN = new Set<string>(SECTIONS.map(s => s.id)); // the landing sections' ids (lib/site.ts)
 
+// The component itself: one effect that starts everything and returns the teardown. A helper that
+// does not apply (no Lenis or reveals under reduced motion) is swapped for `() => {}`, a function
+// that does nothing, so the list keeps one shape.
 export default function Motion() {
   const reduced = useReducedMotion();
 
@@ -101,6 +121,11 @@ function syncLenis(lenis: Lenis) {
 // off or reduced motion nothing is ever hidden.
 // Sections that mount later (NearViewport, lazy chunks) are picked up by a MutationObserver, so
 // a reveal inside them can never stay hidden.
+// Pattern: IntersectionObserver. You hand it elements with observe(el), and the browser calls the
+// callback when one enters or leaves the viewport: no scroll listener and no per-frame work. The
+// rootMargin here pulls the viewport's bottom edge up by 15%, so a block counts as "in" a little
+// after it appears. A WeakSet is a set that does not keep its members alive, used here to
+// remember which elements were already handled.
 function reveals() {
   const seen = new WeakSet<HTMLElement>();
   const played = new WeakSet<HTMLElement>();
@@ -113,6 +138,7 @@ function reveals() {
     });
   }, { rootMargin: '0px 0px -15% 0px' });
 
+  // Splits one element into lines or words and builds its rise animation (called by scan).
   const split = (el: HTMLElement) => {
     const byWords = el.dataset.reveal === 'words';
     splits.push(SplitText.create(el, {
@@ -135,6 +161,8 @@ function reveals() {
     }));
   };
 
+  // Finds every [data-reveal] not handled yet and sends it to split() or to the observer. Runs
+  // once now and again whenever the MutationObserver below sees new nodes.
   const scan = () => {
     document.querySelectorAll<HTMLElement>('[data-reveal]').forEach(el => {
       if (seen.has(el)) return;
@@ -146,6 +174,8 @@ function reveals() {
   scan();
 
   // Batched to one scan per frame, however many nodes React adds at once.
+  // Pattern: requestAnimationFrame(fn) runs fn once, just before the next repaint. `frame` holds
+  // the pending request's id (0 when none), so a burst of mutations asks for only one.
   let frame = 0;
   const mutations = new MutationObserver(() => {
     if (!frame) frame = requestAnimationFrame(() => { frame = 0; scan(); });
@@ -175,6 +205,8 @@ function sectionTriggers() {
     end: `bottom ${SECTION_LINE * 100}%`,
     onToggle: self => { if (self.isActive) apply(el); },
   }));
+  // Works out the current section by measuring, without waiting for a trigger to toggle: the one
+  // crossing the line, else the first section at the very top of the page, else the last.
   const resync = () => {
     const line = window.innerHeight * SECTION_LINE;
     const current = sections.find(el => {
@@ -211,8 +243,10 @@ function pauseAway() {
   const io = new IntersectionObserver(onEntries);
   const sections = document.querySelectorAll<HTMLElement>('main section[id]');
   sections.forEach(el => io.observe(el));
-  // The stack band (components/site/stack-band.tsx) sits between two sections on the home page,
+  // The stack band (components/site/stack-band.tsx) sat between two sections on the home page,
   // not inside one, so it is watched on its own; its slide pauses like a section's loops.
+  // Unused as of 2026-12-04: nothing renders a .stack-band as a direct child of <main> (the only
+  // band left is inside About's contact section), so `band` is always null.
   const band = document.querySelector<HTMLElement>('main > .stack-band');
   if (band) io.observe(band);
   // The footer's laser seam (components/site/footer.tsx) is not a section but loops all the same
@@ -233,6 +267,9 @@ function pauseAway() {
 // In-page anchors. Near targets scroll smoothly (Lenis, or native under reduced motion); a
 // target more than two viewports away goes through jumpTo. #main (the skip link)
 // is left to the browser, which also moves keyboard focus there.
+// Pattern: event delegation. One click listener on the document handles every link, present or
+// added later; closest('a[href]') walks up from whatever was clicked to the link around it. A
+// click with a modifier key or a non-left button is left to the browser (new tab and so on).
 function linkDelegate() {
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -250,6 +287,7 @@ function linkDelegate() {
     const lenis = getLenis();
     if (hash === '#resume' && lenis) {
       const y = window.scrollY + target.getBoundingClientRect().top;
+      // 1.2s plus a second per 4000px of distance, capped at 3.2s; t cubed starts slow and ends fast.
       lenis.scrollTo(y, { duration: Math.min(3.2, 1.2 + distance / 4000), easing: t => t * t * t });
       history.pushState(null, '', hash);
       return;

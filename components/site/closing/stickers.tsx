@@ -3,17 +3,25 @@ import './stickers.css';
 // The closing sections' extra stickers, drawn to match the shared set in
 // components/site/stickers/stickers.tsx (same .st base: flat token fills, 2px ink outline that
 // never scales). The pan and barbell come from that shared set so the page has one of each;
-// these add what it lacks, for the evening reel in the island finale
-// (components/site/closing/evening-reel.tsx): a plant in a pot (landscape design and the garden
+// these add what it lacks. They were drawn for the evening reel in the island finale (its file,
+// closing/evening-reel.tsx, is gone as of 2026-12-04, and the reel with it): a plant in a pot
+// (landscape design and the garden
 // line), a backpack (after work or classes), a table with two of the island's round people (eat),
 // an open book (Bible study), and the round people themselves. Fills live in ./stickers.css: an SVG fill attribute
 // cannot read a CSS variable everywhere.
 // All decoration: aria-hidden, no text.
+//
+// Used by: app/sections/experience.tsx, which imports only BlobPerson (the small crowds on the
+// job cards).
+// Unused as of 2026-12-04: nothing imports PotSticker, BackpackSticker, TableSticker or
+// BookSticker.
+// CSS: ./stickers.css (prefix cl-), on top of the shared .st base.
 
 type Props = { className?: string };
 
 const NS = 'non-scaling-stroke' as const;
 
+// A sprig growing out of a pot.
 export function PotSticker({ className = '' }: Props) {
   return (
     <svg className={`st cl-sprig ${className}`} viewBox="0 0 120 140" aria-hidden="true" focusable="false">
@@ -78,6 +86,8 @@ export function BookSticker({ className = '' }: Props) {
 // as the pair at TableSticker), for the evening reel's small crowds. `tall` stretches the body;
 // `extra` adds one prop: a gym headband, a chef's hat, or a small book held in front. The body and
 // the eyes are separate groups so island.css can bob one and blink the other.
+// TypeScript: `Props & { ... }` is an intersection: everything in Props plus the fields listed.
+// `tone` picks the body colour through the class cl-tone-<tone> (the fills are in stickers.css).
 export type PersonTone = 'pink' | 'sky' | 'leaf' | 'gold' | 'apricot' | 'teal' | 'violet';
 type PersonProps = Props & { tone: PersonTone; tall?: boolean; extra?: 'band' | 'chef' | 'book' };
 

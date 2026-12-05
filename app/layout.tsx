@@ -11,16 +11,30 @@ import Review from '@/components/review/review';
 import { RV_FLAGS } from '@/components/review/flags';
 import './globals.css';
 
+// The root layout: the <html> and <body> shell around every route (/, /about, /draft). The
+// framework renders it and passes the current route's page.tsx in as `children`. It loads the
+// fonts, sets the <head> metadata, runs the BOOT script before first paint, and mounts what every
+// page shares: the loader, the header, the chat dock, the mascot, the hover bubble and Review.
+// A server component (explained in app/page.tsx); the pieces it mounts are client components.
+// Importing a .css file, as above, is how a stylesheet gets onto the page: globals.css here for
+// the whole site, and each section's own file from that section.
+
 // Three voices (plan 3.1's two, plus Karla for reading, 2026-10-06):
 //   Fira Code  display and labels: the big bold titles (700), eyebrows, captions, buttons
 //   Karla      reading: body copy at 500 (Antic 400 was too thin to read in long runs)
 //   Antic      the one keyword accent inside two-voice headings
 // display: 'swap' shows the fallback at once, so the loader never waits on fonts; next/font adds a
 // metric-matched fallback, so the swap barely moves anything.
+// Each call returns an object whose `.variable` is a class name; put on <html> below, that class
+// defines the CSS variable named here (--font-karla and so on), which app/globals.css reads.
 const karla = Karla({ weight: ['400', '500', '700'], variable: '--font-karla', subsets: ['latin'], display: 'swap' });
 const fira = Fira_Code({ weight: ['500', '600', '700'], variable: '--font-fira', subsets: ['latin'], display: 'swap' });
 const antic = Antic({ weight: '400', variable: '--font-antic', subsets: ['latin'], display: 'swap' });
 
+// Pattern: a server page or layout may export a constant named `metadata`; the framework turns it
+// into the <title>, <meta> and <link> tags. A page's own metadata (app/about/page.tsx) is merged
+// over this one. TypeScript: `name: Type = value` declares the type, like `Metadata metadata` in
+// Java; `import type` at the top brings in a type only and adds no code to the bundle.
 export const metadata: Metadata = {
   metadataBase: new URL('https://andliu.dev'),
   alternates: { canonical: '/' },
@@ -49,6 +63,9 @@ export const metadata: Metadata = {
 //    canvases behind a sheet that was still up (2026-10-17).
 //  - reveal-off after 6s if the director never started (its bundle failed): every hidden
 //    [data-reveal] start state is gated on its absence, so the text can never stay invisible.
+// It is a string of plain JavaScript, not code this file runs: RootLayout prints it into a
+// <script> tag, so the browser runs it while parsing <head>, long before React loads. The ${...}
+// parts are filled in on the server with the storage key names from components/site/handoffs.ts.
 const BOOT = `(function(){var d=document.documentElement;d.classList.add('js');
 var m=null;try{m=localStorage.getItem('${PREFS.motion}')}catch(e){}
 var r=m==='reduced'||(m!=='full'&&window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -60,6 +77,9 @@ if(location.hash||s)d.setAttribute('data-loader','skip');
 setTimeout(function(){d.classList.add('is-loaded')},9000);
 setTimeout(function(){if(!d.classList.contains('motion-ready'))d.classList.add('reveal-off')},6000);})();`;
 
+// TypeScript: `{ children }: Readonly<{ children: React.ReactNode }>` unpacks the one argument
+// (the props object) and types it. ReactNode is "anything React can render"; Readonly only says
+// the props are not to be reassigned.
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // suppressHydrationWarning: BOOT changes <html>'s classes and attributes before React

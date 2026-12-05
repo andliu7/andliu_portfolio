@@ -14,6 +14,9 @@ import { useRef, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
 // The visible bar stays 10px inside a taller slider box that is the hit target (the 44px rule):
 // the bar clips its fill (overflow hidden), and clipped content takes no presses, so the hit
 // area cannot be a pseudo-element on the bar itself.
+//
+// Used by: app/sections/experience.tsx, which passes in scrollToProgress and stepCard from
+// useHorizontalScroll and its own class names (this file has no CSS of its own).
 
 type Props = {
   label: string;
@@ -28,10 +31,12 @@ type Props = {
 export function StripScrub({ label, barRef, className = '', barClassName = '', fillClassName = '', scrollToProgress, stepCard }: Props) {
   const drag = useRef<number | null>(null); // the pointer holding the bar
 
+  // Where along the bar the pointer is, as a fraction (0 at the left edge, 1 at the right).
   const at = (event: PointerEvent<HTMLSpanElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return box.width ? (event.clientX - box.left) / box.width : 0;
   };
+  // setPointerCapture: the bar keeps getting this pointer's events even once it slides off the bar.
   const onDown = (event: PointerEvent<HTMLSpanElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault(); // no text selection while dragging

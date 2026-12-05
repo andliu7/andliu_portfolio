@@ -20,7 +20,11 @@ import './mascot.css';
 //  - Over reading text it becomes a slim berry I-beam centred on the hotspot (Andrew, 2026-10-06:
 //    a text cursor so highlighting makes sense). It stays an I-beam while you drag out a
 //    selection, wherever the pointer wanders.
-//  - island:active hides it (the game runs in an iframe with its own cursor).
+//  - island:active hides it (the game ran in an iframe with its own cursor). Unused as of
+//    2026-12-04: nothing emits island:active, since the game now opens on its own page.
+//
+// Used by: mascot-slot.tsx only (React.lazy). Uses: on() and EVENTS from
+// components/site/handoffs.ts for the island event, and mascot.css for every shape and morph.
 
 // Anything you can press: the arrow grows over these.
 const PRESSABLE = [
@@ -32,13 +36,17 @@ const TEXT_FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="
 // (Reading the computed cursor is no help here: the berry sets cursor:none on everything.)
 const TEXT_BLOCK = ['p', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'figcaption', 'td'].join(', ');
 
-type Shape = 'arrow' | 'text' | 'none';
+type Shape = 'arrow' | 'text' | 'none'; // 'none': hidden, over a text field or a surface with its own cursor
 
+// True when the element holds words directly (a text node of its own, not only child elements).
 const ownText = (el: Element) => Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && Boolean(n.textContent?.trim()));
 /** Text you could select: inside a reading block or holding words itself, and not user-select:none. */
 const readable = (el: Element) => (el.closest(TEXT_BLOCK) !== null || ownText(el)) && getComputedStyle(el).userSelect !== 'none';
+// True while some text on the page is selected.
 const selecting = () => { const sel = window.getSelection(); return Boolean(sel && !sel.isCollapsed); };
 
+// The component. The four pieces of state only pick CSS (the data- attributes on .mascot in the
+// markup below); the position never goes through React, the effect writes it to posRef's style.
 export default function Mascot() {
   const [shape, setShape] = useState<Shape>('arrow');
   const [prev, setPrev] = useState<Shape | null>(null); // the shape leaving, which plays its out-morph
@@ -48,6 +56,9 @@ export default function Mascot() {
   const arrowRef = useRef<SVGSVGElement>(null);
 
   // Everything lives in one effect that runs once on mount; its cleanup undoes all of it.
+  // Pattern: plain `let` variables inside the effect (started, current, hidden, dragging) are
+  // its private memory. The handlers below are closures over them, so they all see the same
+  // values, and changing one causes no render. (useEffect and cleanup: see app/motion.tsx.)
   useEffect(() => {
     const pos = posRef.current, arrow = arrowRef.current;
     if (!pos || !arrow) return;
@@ -57,11 +68,14 @@ export default function Mascot() {
     let current: Shape = 'arrow';
     let hidden = false; // the island is up
     let shown = false;
+    // Shows or hides the cursor, writing opacity only when the answer changes.
     const visible = (on: boolean) => {
       const next = on && !hidden;
       if (next !== shown) { shown = next; pos.style.opacity = next ? '1' : '0'; }
     };
 
+    // Changes the shape. `current` is the effect's own copy, so the handlers can compare
+    // without waiting for React; the three set calls drive the morph in mascot.css.
     const setTo = (next: Shape) => {
       if (next === current) return;
       setPrev(current);
@@ -71,6 +85,7 @@ export default function Mascot() {
     };
     let dragging = false; // a mouse button is down: a selection may be being dragged out
 
+    // Every pointer move: put the cursor on the pointer. The first move also hides the system one.
     const onMove = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
       if (!started) { started = true; root.setAttribute('data-cursor', 'berry'); }
@@ -102,6 +117,7 @@ export default function Mascot() {
     };
     const onUp = () => { dragging = false; };
 
+    // on() returns its own unsubscribe function, kept here for the cleanup.
     const offIsland = on(EVENTS.islandActive, ({ active }) => { hidden = active; visible(!active); });
 
     window.addEventListener('pointermove', onMove, { passive: true });

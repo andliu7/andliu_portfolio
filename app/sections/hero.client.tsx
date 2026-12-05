@@ -11,6 +11,8 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 //
 // It renders nothing: a client component used only for its effect (useEffect runs in the
 // browser after the server HTML is on screen).
+// Used by: app/sections/hero.tsx, which renders <HeroFx /> once per panel and wraps each drifting
+// layer in <Follow>. Uses: useFinePointer, useReducedMotion and the motion library's springs.
 
 const ROLL_AFTER = 4500; // the one roll, 4.5s after the panel is first seen
 
@@ -19,6 +21,9 @@ const ROLL_AFTER = 4500; // the one roll, 4.5s after the panel is first seen
 // with my name horizontally going through, slightly less large than the width of the page";
 // until then ANDREW alone filled the card, LIU on a second line). It runs again once the web
 // fonts are in, and on resize.
+// How: read the name's width at its current font size, scale the size by target width over that
+// width, and hand the result to CSS as --fs-js on the stage (hero-photo.css reads it), never
+// under 40px. Called by HeroFx's fit(), once per frame at most.
 function fitAll() {
   document.querySelectorAll<HTMLElement>('.hp-panel').forEach(panel => {
     const stage = panel.querySelector<HTMLElement>('.hp-stage');
@@ -47,6 +52,10 @@ function fitAll() {
   });
 }
 
+// Wires up the three jobs in one effect: the fit (on mount, on resize, when fonts land), the one
+// roll (an IntersectionObserver plus timers) and the LIU flip (pointer listeners). The function the
+// effect returns undoes all of it (pattern explained in app/motion.tsx). The empty [] dependency
+// list means: run once after the first render, clean up when the component goes away.
 export function HeroFx() {
   useEffect(() => {
     const d = document.documentElement;
@@ -70,6 +79,7 @@ export function HeroFx() {
     window.addEventListener('resize', refit);
 
     // The roll: once per name, 4.5s after it first comes on screen once the loader has lifted
+    // (it polls for html.is-loaded every 500ms). A panel counts as on screen at 40% visible.
     const timers: number[] = [];
     const seen = new IntersectionObserver(entries => {
       entries.forEach(entry => {
@@ -132,6 +142,8 @@ export function HeroFx() {
 // the layers part like depth. Mouse or trackpad only, and still under reduced motion.
 // Pattern: useMotionValue holds the target outside React state (no re-render per mousemove);
 // useSpring follows it with a spring, and motion.span reads the spring straight into transform.
+// The 0.6 makes the vertical drift smaller than the sideways one. The effect's dependency list
+// [on, depth, tx, ty] means it is torn down and set up again whenever one of those changes.
 export function Follow({ depth, className, children }: { depth: number; className: string; children: ReactNode }) {
   const fine = useFinePointer();
   const reduced = useReducedMotion();

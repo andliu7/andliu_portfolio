@@ -17,6 +17,11 @@ import './signature-pad.css';
 // Worker attaches it to the email (worker/contact.js).
 //
 // Drawing needs a pointer, so there is no keyboard way to sign; the field is optional and says so.
+//
+// Used by: contact-form.tsx only. CSS: signature-pad.css (prefix sig-).
+// How the functions chain: pointer events (onDown, onMove, end) collect points through point();
+// paint() draws them on the visible canvas with strokePath(); when a stroke ends, toPng() redraws
+// all strokes on a hidden canvas and onChange hands that PNG to the form.
 
 type Pt = { x: number; y: number; p: number }; // p: 0 to 1, pressure or its stand-in
 type Stroke = Pt[];
@@ -24,8 +29,8 @@ type Stroke = Pt[];
 const SIZE = 5; // the nib, in CSS px
 const INK = '#12142b'; // --ink, written out because the PNG is drawn off screen
 const OUT_W = 420; // the PNG's widest, in px
-const num = (n: number) => Math.round(n * 100) / 100;
-const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+const num = (n: number) => Math.round(n * 100) / 100; // two decimals, to keep the path text short
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t); // 0 to 1, fast at first and slowing: the taper's curve
 
 /** A three point moving average: enough to take the stair steps off a mouse. */
 function smooth(points: Pt[]): Pt[] {
@@ -110,16 +115,24 @@ export function SignaturePad({ onChange, disabled = false, labels, resetKey = 0 
   /** Change this to wipe the pad from outside (after a send). */
   resetKey?: number;
 }) {
+  // Pattern: refs for what changes many times a second, state for what the page must redraw.
+  // The stroke in progress (`live`) and the previous sample (`last`) are refs: writing to
+  // `.current` does not re-render, and the canvas is painted by hand anyway. The finished strokes
+  // are state, because Undo, Clear and the hint depend on them.
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const live = useRef<Stroke | null>(null);
   const last = useRef<{ x: number; y: number; t: number; p: number } | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [drawing, setDrawing] = useState(false);
+  // The latest onChange, kept in a ref so the effect below can call it without listing it as a
+  // dependency (pattern explained in use-dictation.ts, "a ref to the latest callbacks").
   const report = useRef(onChange);
   useEffect(() => { report.current = onChange; }, [onChange]);
 
   // Paints every finished stroke and the one in progress. The canvas is sized in device pixels and
   // scaled back, so the ink is sharp on a dense screen.
+  // Pattern: useCallback keeps the same function object between renders until `strokes` changes.
+  // The effect below lists `paint` as a dependency, so it re-runs only when the strokes do.
   const paint = useCallback(() => {
     const canvas = canvasRef.current, ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
@@ -130,6 +143,8 @@ export function SignaturePad({ onChange, disabled = false, labels, resetKey = 0 
     for (const s of live.current ? [...strokes, live.current] : strokes) ctx.fill(new Path2D(strokePath(s)));
   }, [strokes]);
 
+  // Sizes the canvas to its box (and again whenever the box changes size), then repaints. It
+  // also runs after every stroke, because `paint` is a new function then: that is the repaint.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -153,6 +168,8 @@ export function SignaturePad({ onChange, disabled = false, labels, resetKey = 0 
   // Wiped from outside: a sent letter starts the next one unsigned.
   useEffect(() => { setStrokes([]); }, [resetKey]);
 
+  // One pointer event as a point: where it is on the canvas and how heavy the ink is there.
+  // Called by onDown and onMove.
   const point = (e: PointerEvent<HTMLCanvasElement>): Pt => {
     // From screen to canvas units: the same if nothing is scaled, and still right if something is.
     const el = e.currentTarget, box = el.getBoundingClientRect();
@@ -169,6 +186,8 @@ export function SignaturePad({ onChange, disabled = false, labels, resetKey = 0 
     last.current = { x, y, t: now, p };
     return { x, y, p };
   };
+  // Pen down: start a stroke. setPointerCapture keeps the move and up events coming to the canvas
+  // even if the pointer slides off it mid-stroke.
   const onDown = (e: PointerEvent<HTMLCanvasElement>) => {
     if (disabled || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -185,6 +204,9 @@ export function SignaturePad({ onChange, disabled = false, labels, resetKey = 0 
     stroke.push(pt);
     paint();
   };
+  // Pen up (or the browser cancelled the pointer): the live stroke joins the finished ones.
+  // `setStrokes(s => [...s, stroke])` builds a new array instead of pushing, because React only
+  // notices a change when the state is a different object.
   const end = () => {
     const stroke = live.current;
     live.current = null;

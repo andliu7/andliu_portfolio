@@ -11,6 +11,8 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui
 // download it starts) does not exist until the visitor asks for it.
 // Pattern: a controlled dialog. `open` lives here in state and the dialog reports Esc and the
 // close button through onOpenChange, so this component is the one source of truth.
+// Used by: app/sections/resume.tsx. Uses: the Dialog parts in components/ui/dialog.tsx, getLenis
+// (app/smooth.ts), and RESUME, RESUME_PREVIEW and HOVER in lib/site.ts.
 
 const img = RESUME_PREVIEW.image;
 
@@ -28,6 +30,7 @@ export function ResumeCard() {
     return () => lenis.start();
   }, [open]);
 
+  // The card's click handler: check for an inline PDF viewer, then open the dialog.
   const show = () => {
     setInline(navigator.pdfViewerEnabled === true);
     setOpen(true);

@@ -14,6 +14,11 @@ import { TiltFrame } from './tilt-frame';
 //
 // A server component that hands its layers to TiltFrame, a client component. Passing JSX from a
 // server component into a client component as props is allowed: it arrives already rendered.
+//
+// Used by: app/about/page.tsx and menu.tsx. Uses: PORTRAITS and IDENTITY (lib/site.ts), TiltFrame.
+// The CSS is the .portrait rules in app/globals.css; `--ratio` below hands it the photo's shape.
+// Pattern: `...(cond ? [item] : [])` inside an array adds the item only when cond is true (the
+// spread of an empty array adds nothing). It is how the optional cutout layer is included.
 
 export function Portrait({ id, sizes = '(min-width: 768px) 38vw, 42vw', art, className = '' }: {
   id: PortraitId;

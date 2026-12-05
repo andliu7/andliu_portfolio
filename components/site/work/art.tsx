@@ -10,7 +10,10 @@ import { Pipeline } from './pipeline';
 // Colours come from the site tokens through `style` (var() inside a presentation attribute is
 // not reliable in every browser, inside style it is). Strokes are ink at 3px, the sticker weight.
 // A server component: plain markup.
+//
+// Used by: app/sections/projects.tsx (CheckSticker, PROJECT_ART). Uses: Pipeline (pipeline.tsx).
 
+// The site's colour tokens these drawings may use, by name (each is a CSS variable, --<name>).
 type Tone = 'ink' | 'paper' | 'card' | 'berry' | 'berry-deep' | 'berry-soft' | 'apricot' | 'sky' | 'line'
   | 'tile-apricot' | 'tile-leaf' | 'tile-gold' | 'tile-teal' | 'tile-pink' | 'tile-violet';
 
@@ -69,8 +72,10 @@ const MEMORIES: readonly [number, number, Tone][] = [
   [11, 2, 'tile-leaf'], [6, 6, 'tile-violet'], [12, 6, 'apricot'], [1, 6, 'sky'], [7, 3, 'berry-soft'],
 ];
 const LINKS: readonly [number, number][] = [[0, 1], [1, 9], [9, 4], [4, 5], [2, 9], [6, 4], [4, 7], [3, 5]];
+// Grid cell (column, row) to its centre in the 800x500 drawing: cells are 48 apart.
 const at = (c: number, r: number) => [85 + c * 48, 80 + r * 48] as const;
 
+// The faint 14 by 8 grid is built in a loop; the links and the memories come from the two lists.
 export function BrainArt() {
   const dots = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 14; c++) {
@@ -98,6 +103,8 @@ export function BrainArt() {
 /** The drawing for a project with no screenshot, by PROJECTS id. */
 // The animation pipeline's picture is its flow diagram (pipeline.tsx); `compact` is the index
 // row's small version. The drawings ignore it.
+// TypeScript: Record<string, F> is an object used as a dictionary from string to F, and
+// Partial<...> says a key may be missing, so a lookup can come back undefined and must be checked.
 export const PROJECT_ART: Partial<Record<string, (props: { compact?: boolean }) => JSX.Element>> = {
   flashcards: FlashcardsArt,
   brain: BrainArt,

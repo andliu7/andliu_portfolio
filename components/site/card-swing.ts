@@ -18,6 +18,9 @@
 // own tilt and hover lift are the CSS `rotate` and `translate` properties, which compose with this
 // `transform` about the same origin (the peg, experience.css), so neither fights the other.
 // Reduced motion never creates one (the hook makes it only while the strip pins).
+//
+// Used by: use-horizontal-scroll.ts only. It calls createSwing() with the cards and their pegs and
+// then drives the returned object. No React in this file: it is plain DOM and a little physics.
 
 // a, w: the angle (deg) and its speed; p, v: the stretch (px) and its speed; ux, uy: the stretch's
 // direction; give: how much the strip sways this card (a little different per card, so they never
@@ -39,6 +42,9 @@ const band = (x: number, max: number) => (Math.abs(x) <= max ? x : Math.sign(x) 
 // Angle of a screen vector, degrees; with y down, a bigger angle is clockwise, as CSS rotate is.
 const deg = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI;
 
+// What createSwing hands back: the five things the strip can do to the cards (each is described
+// at its body below). TypeScript: a type whose members are function signatures, like a Java
+// interface.
 export type Swing = {
   grab: (el: HTMLElement, x: number, y: number) => boolean;
   pull: (x: number, y: number) => void;
@@ -47,18 +53,27 @@ export type Swing = {
   destroy: () => void;
 };
 
+// Builds the swing for one strip's cards. Pattern: a closure used as an object. The variables
+// below (cards, raf, last, held) are private state, and the returned methods are the only code
+// that can reach them, much as private fields and public methods would be in a Java class.
 export function createSwing(pairs: { card: HTMLElement; pivot: HTMLElement }[]): Swing {
+  // `give` cycles through four values by index, so neighbours sway by different amounts.
   const cards: Card[] = pairs.map(({ card, pivot }, i) => ({ el: card, pivot, a: 0, w: 0, p: 0, v: 0, ux: 0, uy: 1, give: [1, 0.8, 1.15, 0.9][i % 4], on: false }));
   let raf = 0;
   let last = 0;
   // The tug in hand: its card, the peg's centre on screen, the grab point's angle and distance from it.
   let held: { c: Card; px: number; py: number; a0: number; r0: number; ta: number; tp: number } | null = null;
 
+  // Puts one card's angle and stretch on the element as an inline transform, or clears it at rest.
   const write = (c: Card) => {
     if (!c.on) { c.el.style.transform = ''; return; }
     c.el.style.transform = `translate(${(c.ux * c.p).toFixed(2)}px,${(c.uy * c.p).toFixed(2)}px) rotate(${c.a.toFixed(3)}deg)`;
   };
 
+  // One frame of physics for every moving card. requestAnimationFrame calls it with the time in
+  // ms; it asks for another frame only while a card is still moving or held (see run, below).
+  // TypeScript: `held?.c` is optional chaining: it reads .c only when held is not null, and gives
+  // undefined otherwise. `x ?? 0` means "x, or 0 when x is null or undefined".
   const tick = (now: number) => {
     raf = 0;
     const dt = Math.min(0.032, (now - last) / 1000 || 0.016); // a dropped frame never flings a card
@@ -82,6 +97,7 @@ export function createSwing(pairs: { card: HTMLElement; pivot: HTMLElement }[]):
     }
     if (moving || held) { raf = requestAnimationFrame(tick); }
   };
+  // Starts the loop if it is not already running (raf holds the pending frame's id, 0 for none).
   const run = () => {
     if (raf) return;
     last = performance.now();
@@ -133,6 +149,7 @@ export function createSwing(pairs: { card: HTMLElement; pivot: HTMLElement }[]):
       }
       run();
     },
+    // Stops the loop and puts every card back at rest (the hook's effect cleanup calls it).
     destroy() {
       cancelAnimationFrame(raf);
       raf = 0;

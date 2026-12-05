@@ -1,9 +1,14 @@
 /* =============================================================================================
-   The design review layer (components/review/review.tsx). DEV ONLY.
-   Every proposal's rules start with html.rvf-<id>, the class its switch puts on <html>, so a
-   switch that is off leaves the site exactly as committed. Reduced motion is the site's own
+   The design review layer (components/review/review.tsx). It began as DEV ONLY, with a switch
+   per proposal; since 2026-11-11 every approved proposal is on for every visitor.
+   Every proposal's rules start with html.rvf-<id>, a class that app/layout.tsx now always puts
+   on <html> (from components/review/flags.ts). Reduced motion is the site's own
    html[data-motion="reduced"]: each moving proposal is gated on its absence and rests in place.
    ============================================================================================= */
+/* Imported by review.tsx. Two class families: rv- for the elements review.tsx renders (the rail,
+   the thumb bar), and html.rvf-<id> for each proposal's layout.
+   The switches are gone: since 2026-11-11 every rvf- class is always on <html>, for everyone
+   (components/review/flags.ts, read by app/layout.tsx). */
 
 /* ---------- 01 The day rail ---------------------------------------------------------------
    A paper capsule in the right gutter (it reads on every ground, day or night, because it

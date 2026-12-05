@@ -12,8 +12,9 @@ import './contact.css';
 
 // The contact page (SITE-PLAN.md 4.9). Rethink 2026-11-03 ("one day, scrolled"): contact is
 // twilight, so nothing here is boxed but the letter. The eyebrow, the crushed headline and the
-// one-tap way to reach him (the invitation, Email me and Copy email, the address, GitHub, LinkedIn
-// and the résumé) stand straight on the berry sky in paper and apricot type. The form is the one
+// one-tap way to reach him (the invitation, Copy email, the address, GitHub, LinkedIn
+// and the résumé; the Email me pill left on 2026-11-19, the address itself opens a draft) stand
+// straight on the berry sky in paper and apricot type. The form is the one
 // card (.ink-card, components/site/contact-form.tsx): name and contact side by side, the message,
 // Send (2026-11-23; the envelope and paper plane toys left with the letter's extras). It used to be a blue form box inside a big apricot box; Andrew: it did not
 // fit the rest of the site. The sitemap and copyright live in the site footer
@@ -23,6 +24,13 @@ import './contact.css';
 //   variant 'home'   the page, then the "Résumé below" cue
 //   variant 'about'  the page with a pill back to the home page (MICROCOPY.backHome), then the
 //                    stack band, which has no other place on About
+//
+// Used by: app/page.tsx (the default export, Contact) and app/about/page.tsx (FooterCard).
+// Uses: ContactForm, CopyEmail (app/copy-email.tsx), SocialButton, StackBand, CONTACT in
+// lib/site.ts. A server component; the form and the copy button are its client pieces.
+
+// It sorts CONTACT.links into three: the résumé (its own pill), the mail link (the big address)
+// and the rest (GitHub, LinkedIn: a SocialButton when socialKind knows the site, else a FlipLink).
 
 export function FooterCard({ variant }: { variant: 'home' | 'about' }) {
   const resume = CONTACT.links.find(link => link.href === RESUME);
@@ -93,11 +101,14 @@ export function FooterCard({ variant }: { variant: 'home' | 'about' }) {
   );
 }
 
+// The landing page's section: the section attributes for 'contact', then the home variant.
 export default function Contact() {
   return (
     <section {...sectionAttrs('contact')} className="contact" aria-labelledby="contact-title">
       {/* The first stars of the evening, carried on into the résumé's night sky (Andrew 2026-10-17:
-          "basically the same background"). No fade here, so it runs on without a jump. */}
+          "basically the same background"). No fade here, so it runs on without a jump.
+          No longer true as of 2026-12-04: no star element is rendered here; the sky is the shared
+          ground (components/site/ground.tsx). */}
       {/* The frame: the page and the cue together (contact.css). */}
       <div className="ct-frame">
         <FooterCard variant="home" />

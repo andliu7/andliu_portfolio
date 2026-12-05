@@ -8,6 +8,11 @@ import type { ReactNode } from 'react';
 // The front face carries the label; the back face is an identical copy that rolls up in its
 // place on hover. The copy is aria-hidden, so a screen reader reads the label once.
 // A .pill without PillFaces still works: its colour face rolls in behind a label that stays put.
+//
+// Used by: header.tsx, contact-form.tsx, components/chat/chat-dock.tsx and the sections
+// app/sections/contact.tsx, experience.tsx and phones.tsx.
+// Pattern: `<>...</>` is a fragment. A component must return one thing; a fragment groups the two
+// spans without adding an element around them. (`children` is explained in switch.tsx.)
 export function PillFaces({ children }: { children: ReactNode }) {
   return (
     <>
@@ -17,4 +22,5 @@ export function PillFaces({ children }: { children: ReactNode }) {
   );
 }
 
+// Unused as of 2026-12-04: nothing imports the default export (every caller imports PillFaces by name).
 export default PillFaces;

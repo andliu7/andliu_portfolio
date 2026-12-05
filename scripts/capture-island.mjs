@@ -19,6 +19,12 @@
 // shot's path; nothing in island/src is edited. The HUD is hidden, so only the world is filmed.
 // ffmpeg comes from ffmpeg-static (a devDependency): VP9 for the webm, H.264 for the mp4.
 // Machine safety: Chrome and the static server are closed in a finally block.
+//
+// Run by: hand only (no npm script). The files it writes are listed in lib/site.ts (the
+// island-reel paths) and played by components/site/closing/island-door.tsx.
+// The three stages, bottom of the file: render() films each shot to numbered JPEG frames,
+// sequence() crossfades the shots into one run of frames, encode() turns that run into the videos.
+// ES module basics are explained in scripts/build-system-prompt.mjs.
 
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -37,6 +43,8 @@ const OUT = join(root, 'public', 'media', 'island');
 const W = 1280, H = 720, FPS = 30, XFADE = 18; // 0.6 s crossfades between shots, and from the last back to the first
 const SS = 1.5; // render at 1.5x (1920x1080) and scale down: cleaner edges on the thin trunks and fences
 
+// The command line. flag('probe') is true for --probe; opt('out') is the text after --out=.
+// JavaScript: `?.` is optional chaining: if nothing matched, the result is undefined, not an error.
 const args = process.argv.slice(2);
 const flag = name => args.includes('--' + name);
 const opt = name => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -62,10 +70,20 @@ const SHOTS = [
       return { pos:[c.x - s*b + k*side, 7.5, c.z - k*b - s*side], look:[c.x + s*9, 1.2, c.z + k*9] }; }`,
   },
   { // 3. Spring in town: a slow low orbit over the plaza and the island's people (ctx.chars).
-    name: 'town', season: 'spring', night: false, secs: 6,
-    cam: `u => { const c = cap.crowd, a = 0.6 + u*1.0, r = 34, y = 21; return { pos:[c.x + Math.cos(a)*r, y, c.z + Math.sin(a)*r], look:[c.x, 1.5, c.z] }; }`,
+    name: 'town', season: 'spring', night: false, secs: 5,
+    cam: `u => { const c = cap.crowd, a = 0.6 + u*0.85, r = 34, y = 21; return { pos:[c.x + Math.cos(a)*r, y, c.z + Math.sin(a)*r], look:[c.x, 1.5, c.z] }; }`,
   },
-  { // 4. One of the games: a roll down Skills Alley (bowling.js), the camera riding behind the ball.
+  { // 4. Inside one building (Andrew 2026-12-03, "add one view shot of the interior of one of the
+    // buildings"): Blueberry Lab's Molecule Atrium (interiors/blueberry.js), a domed double-height
+    // room with a benzene turning in a shaft of light. A slow drift round the molecule from the
+    // front left, easing in and down; it stays inside the room, clear of the exit portal. The room's
+    // labels and the player are hidden (enterRoom below). The room sits at x = spawn.x, the molecule
+    // at z = -2.4, 3.4 m up.
+    name: 'atrium', interior: 'blueberry', season: 'spring', night: false, secs: 4.5,
+    cam: `u => { const e = ease(u), cx = cap.room.x, a = -0.6 + e*0.55, r = 9.8 - e*1.2;
+      return { pos:[cx + Math.sin(a)*r, 4.9 - e*0.5, -2.4 + Math.cos(a)*r], look:[cx + 0.3, 3.0, -2.4], fov:44 }; }`,
+  },
+  { // 5. One of the games: a roll down Skills Alley (bowling.js), the camera riding behind the ball.
     name: 'bowling', season: 'spring', night: false, secs: 5,
     prep: `window.__island.launchGame('bowling'); setTimeout(() => window.__island.gameDebug('start'), 0); cap.thrown = false;`,
     cam: `u => { const L = cap.lane; if (!L) return { pos:[0, 60, 60], look:[0, 0, 0] };
@@ -76,15 +94,17 @@ const SHOTS = [
       const e = ease(u), dx = L.dx, dz = L.dz, back = 11 - e*5, side = 6, h = 11 - e*3, f = 0.45 + e*0.5;
       return { pos:[L.ox - dx*back + dz*side, h, L.oz - dz*back - dx*side], look:[L.ox + (L.cx - L.ox)*f, 0.4, L.oz + (L.cz - L.oz)*f] }; }`,
   },
-  { // 5. Autumn: a wide high arc over the whole island, leaves falling.
-    name: 'autumn', season: 'autumn', night: false, secs: 6,
-    cam: `u => { const a = 1.9 + u*1.1, r = 128, y = 100; return { pos:[Math.cos(a)*r, y, Math.sin(a)*r], look:[Math.cos(a)*22, -6, Math.sin(a)*22] }; }`,
+  { // 6. Autumn: a wide high arc over the whole island, leaves falling.
+    name: 'autumn', season: 'autumn', night: false, secs: 5.5,
+    cam: `u => { const a = 1.9 + u*1.0, r = 128, y = 100; return { pos:[Math.cos(a)*r, y, Math.sin(a)*r], look:[Math.cos(a)*22, -6, Math.sin(a)*22] }; }`,
   },
-  { // 6. Winter, last: snow on the ground, a lower arc across the coast, fading back to the summer arrival.
-    name: 'winter', season: 'winter', night: false, secs: 6,
-    cam: `u => { const a = 3.4 + u*0.9, r = 112, y = 58; return { pos:[Math.cos(a)*r, y, Math.sin(a)*r], look:[Math.cos(a)*18, 0, Math.sin(a)*18] }; }`,
+  { // 7. Winter, last: snow on the ground, a lower arc across the coast, fading back to the summer arrival.
+    name: 'winter', season: 'winter', night: false, secs: 5.5,
+    cam: `u => { const a = 3.4 + u*0.82, r = 112, y = 58; return { pos:[Math.cos(a)*r, y, Math.sin(a)*r], look:[Math.cos(a)*18, 0, Math.sin(a)*18] }; }`,
   },
 ];
+// ALL keeps the full list (sequence() and the poster need every shot); SHOTS is then emptied and
+// refilled in place with only the shots --only asked for, or all of them.
 const ALL = SHOTS.slice();
 SHOTS.splice(0, SHOTS.length, ...ALL.filter(s => !only || only.includes(s.name)));
 
@@ -92,6 +112,8 @@ SHOTS.splice(0, SHOTS.length, ...ALL.filter(s => !only || only.includes(s.name))
 // Static server for island/ (index.html + src/). three and cannon come from jsDelivr (its import map).
 // ---------------------------------------------------------------------------------------------
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
+// Port 0 asks the OS for any free port; render() reads which one it got. The path check refuses
+// anything outside island/.
 function serve() {
   const server = createServer((req, res) => {
     const path = normalize(join(GAME, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
@@ -104,6 +126,9 @@ function serve() {
 
 // The virtual clock, installed before the game's first line. Off until cap.freeze(): the game
 // loads on real time, then every frame after is stepped by hand.
+// CLOCK and SETUP below are never called in this script. puppeteer sends each function's source
+// to Chrome and runs it inside the page, so `window` and `performance` in them are the page's,
+// and they cannot see this script's variables.
 const CLOCK = () => {
   const realNow = performance.now.bind(performance), realRaf = window.requestAnimationFrame.bind(window);
   let frozen = false, vt = 0, queue = [];
@@ -140,16 +165,38 @@ const SETUP = () => {
     // stepCar moves it speed*dt along its heading next: start it that far back, so it lands on the loop.
     car.speed = R.speed; car.x -= Math.sin(car.heading)*R.speed*dt; car.z -= Math.cos(car.heading)*R.speed*dt;
   }, 9);
-  // The camera: after the game's camera (90), before the sun (95) and the render.
+  // An interior is its own scene with its own camera. Go in through the game's own door
+  // (enterInterior), then hide what is not the room: the player (attached to the room scene on
+  // entry, so it is whatever the scene gained) and the room's text labels ("Exit (Esc)", "Next: ..."),
+  // which are sprites; the additive glow sprites are light, so they stay.
+  cap.room = null;
+  cap.enterRoom = async id => {
+    const room = await ctx.modules.interiors.get(id), before = new Set(room.scene.children);
+    if (!await window.__island.enterInterior(id)) return false;
+    const hide = room.scene.children.filter(c => !before.has(c));
+    room.scene.traverse(o => { if (o.isSprite && o.material.blending !== THREE.AdditiveBlending) hide.push(o); });
+    cap.room = { x: room.spawn?.x ?? 0, hide };
+    return true;
+  };
+  cap.leaveRoom = () => {
+    if (!cap.room) return; for (const o of cap.room.hide) o.visible = true; cap.room = null;
+    window.__island.exitInterior();
+  };
+  // The camera: after the game's camera (90) or the room's (80, 88), before the sun (95) and the render.
   const v = new THREE.Vector3();
   ctx.onUpdate(() => {
     if (!cap.cam) return; const s = cap.cam(cap.u);
-    camera.position.set(...s.pos); v.set(...s.look); camera.lookAt(v); state.focus.copy(v);
-    camera.fov = 38; camera.updateProjectionMatrix();
+    const inside = state.mode === 'interior', cam = inside ? (state.interior.camera || ctx.interiorCamera) : camera;
+    if (inside && cap.room) for (const o of cap.room.hide) o.visible = false; // a prompt may switch itself back on
+    cam.position.set(...s.pos); v.set(...s.look); cam.lookAt(v); if (!inside) state.focus.copy(v);
+    cam.fov = s.fov || 38; cam.updateProjectionMatrix();
   }, 92);
   return true;
 };
 
+// Stage 1. Starts the server and Chrome, loads the game, installs the hooks, then for each shot:
+// set the season, build its camera function, let the scene settle, and save one JPEG per frame
+// into <FRAMES>/<shot name>/.
 async function render() {
   mkdirSync(FRAMES, { recursive: true });
   for (const s of SHOTS) rmSync(join(FRAMES, s.name), { recursive: true, force: true }); // --only keeps the other shots' frames
@@ -158,9 +205,13 @@ async function render() {
   const browser = await puppeteer.launch({
     executablePath: CHROME, headless: 'new',
     args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--mute-audio'],
+    protocolTimeout: 120000, // no single page call may hang the run
   });
+  // Watchdog: a stalled GPU or page never leaves a Chrome behind. 40 min covers a full render.
+  const watchdog = setTimeout(() => { console.error('capture-island: watchdog, killing Chrome'); browser.process()?.kill('SIGKILL'); server.close(); process.exit(2); }, 40*60*1000);
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(120000);
     page.on('pageerror', e => console.warn('[page]', e.message));
     await page.setViewport({ width: W, height: H, deviceScaleFactor: SS });
     await page.evaluateOnNewDocument(CLOCK);
@@ -172,6 +223,7 @@ async function render() {
     await sleep(1500);
     await page.evaluate(SETUP);
     // The race loop and the start gate (race.js track()), and where the island's people stand.
+    // Unused as of 2026-12-04: `cap.startIdx`, set in the line below and never read.
     await page.evaluate(async () => {
       const cap = window.__cap, ctx = window.__island.ctx;
       try { const m = await import('./src/games/race.js'); const T = m.track(); if (T) { cap.loop = T.points; cap.gate0 = T.gates[0]; cap.startIdx = 0; } } catch (e) { console.warn(e); }
@@ -199,16 +251,25 @@ async function render() {
     });
     console.log('capture-island:', await page.evaluate(() => JSON.stringify({ loop: window.__cap.loop?.length, gateIdx: window.__cap.gateIdx, crowd: window.__cap.crowd, lane: window.__cap.lane })));
 
+    // Moves the virtual clock on by n video frames; each step runs the game's queued frame once.
     const step = (n = 1) => page.evaluate(n => { for (let i = 0; i < n; i++) window.__clock.step(1000/30 - 0.01); }, n);
     for (const shot of SHOTS) {
       const t0 = Date.now();
-      await page.evaluate((s) => {
+      const ok = await page.evaluate(async (s) => {
         const atm = window.__island.atmosphere; atm?.setSeason(s.season); atm?.setNight(s.night);
         if (window.__island.gameDebug && window.__island.gameState?.()) window.__island.stopGame?.();
         const cap = window.__cap; cap.route = null; cap.u = 0;
+        cap.leaveRoom();
+        // A room builds on its first entry; give it 20 s (real time, the clock only freezes rAF).
+        if (s.interior && !await Promise.race([cap.enterRoom(s.interior), new Promise(r => setTimeout(() => r(false), 20000))])) return false;
+        // A shot's `cam` and `prep` are strings of code (functions cannot be sent to the page with
+        // their surrounding variables). eval turns the text back into a function here, inside the
+        // page; the odd `(0, eval)` spelling makes it run in the page's global scope.
         cap.cam = (0, eval)(`(cap, ease) => (${s.cam})`)(cap, cap.ease);
         if (s.prep) (0, eval)(`(cap) => { ${s.prep} }`)(cap);
-      }, { season: shot.season, night: shot.night, cam: shot.cam, prep: shot.prep || '' });
+        return true;
+      }, { season: shot.season, night: shot.night, cam: shot.cam, prep: shot.prep || '', interior: shot.interior || '' });
+      if (!ok) throw new Error(`capture-island: could not enter the ${shot.interior} interior for the ${shot.name} shot`);
       await step(75); // 2.5 s for the season and the night to wash over, leaves to start falling
       await page.screenshot({ type: 'png' }); // thrown away: the first capture after a long run of steps can be a stale frame
       const n = flag('probe') ? 1 : Math.round(shot.secs*FPS);
@@ -223,6 +284,7 @@ async function render() {
       console.log(`\r  ${shot.name}: ${n} frames in ${Math.round((Date.now() - t0)/1000)} s`);
     }
   } finally {
+    clearTimeout(watchdog);
     await browser.close().catch(() => browser.process()?.kill());
     server.close();
   }
@@ -235,6 +297,8 @@ async function sequence() {
   const lists = shots.map(n => readdirSync(join(FRAMES, n)).sort().map(f => join(FRAMES, n, f)));
   const seq = join(FRAMES, '_seq'); rmSync(seq, { recursive: true, force: true }); mkdirSync(seq);
   let k = 0;
+  // Writes the next numbered frame: frame `a` alone, or `b` laid over `a` at opacity `w` (0..1),
+  // which is one step of a crossfade.
   const put = async (a, b, w) => {
     const out = join(seq, `${String(k++).padStart(5, '0')}.jpg`);
     if (!b || w <= 0) return sharp(a).jpeg({ quality: 94 }).toFile(out);
@@ -250,14 +314,19 @@ async function sequence() {
   return seq;
 }
 
+// Stage 3. Runs ffmpeg four times per size (two passes each for webm and mp4), then cuts the
+// poster JPEG. Each row of the table in the loop is [file suffix, width, height, VP9 kbit/s,
+// H.264 kbit/s].
 function encode(seq) {
+  // `ffmpeg` (imported above) is the path to the ffmpeg program; execFileSync runs it and waits.
   const ff = (...a) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...a], { stdio: 'inherit' });
   const input = ['-framerate', String(FPS), '-i', join(seq, '%05d.jpg')];
   mkdirSync(OUT, { recursive: true });
   // Two-pass at a fixed bitrate, not a CRF: the island is all foliage and the camera never stops, so
-  // a quality target ran the first VP9 cut to 11 MB. These land each file under ~4 MB for ~33 s.
+  // a quality target ran the first VP9 cut to 11 MB. These land each file under ~4 MB for ~35 s
+  // (the H.264 rates came down a little when the atrium shot made the reel 2 s longer).
   const pass = join(FRAMES, 'ffpass'), NULL = process.platform === 'win32' ? 'NUL' : '/dev/null';
-  for (const [suffix, w, h, k9, k4] of [['', W, H, 820, 900], ['-sm', 854, 480, 420, 480]]) {
+  for (const [suffix, w, h, k9, k4] of [['', W, H, 820, 860], ['-sm', 854, 480, 420, 460]]) {
     const vf = ['-vf', `scale=${w}:${h}:flags=lanczos,format=yuv420p`];
     const vp9 = ['-c:v', 'libvpx-vp9', '-b:v', `${k9}k`, '-maxrate', `${Math.round(k9*1.45)}k`, '-bufsize', `${k9*2}k`, '-row-mt', '1', '-tile-columns', '2', '-g', '120', '-deadline', 'good', '-an', '-passlogfile', pass];
     ff(...input, ...vf, ...vp9, '-cpu-used', '4', '-pass', '1', '-f', 'webm', NULL);
@@ -274,6 +343,7 @@ function encode(seq) {
   for (const f of readdirSync(OUT).filter(f => f.startsWith('island-reel'))) console.log(`  ${f}: ${Math.round(statSync(join(OUT, f)).size/1024)} KB`);
 }
 
+// The script body: which stages run depends on the flags (see the usage lines at the top).
 if (!flag('encode')) await render();
 if (!flag('probe')) encode(await sequence());
 else console.log('capture-island: probe stills in', FRAMES);

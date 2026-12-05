@@ -25,12 +25,20 @@ import { FlipReveal } from '@/components/ui/text-block-animation';
 // after the link, wipes a colour block across each visual line and fades the letter cells in
 // under it. It adds no wrapper: one aria-hidden layer as the heading's last child. `reveal={false}`
 // leaves it out; `revealColor` overrides the block's var(--reveal).
+//
+// Used by: FlipHeading in app/about/page.tsx and the contact, contents, experience, phones and
+// projects sections (app/sections/); FlipStage also in mark.tsx (the AND/LIU mark).
+// Uses: parseTwoVoice (type.tsx) to split "SELECTED *work.*" into its two voices.
 
 type Level = 'h1' | 'h2' | 'h3';
 
 /**
  * The aria-hidden two-row letter stage for a two-voice string ("SELECTED *work.*"). A "\n" in
  * the text starts a new line. Exported for the header wordmark, which flips the same way.
+ * `i` counts the cells across the whole heading; each cell gets it as the CSS variable --i, which
+ * the CSS uses to stagger the letters. (React's style type does not know custom properties, hence
+ * the `as CSSProperties` cast.) Pattern: `.map()` turns an array into a list of elements, and each
+ * needs a `key` so React can tell them apart.
  */
 export function FlipStage({ text }: { text: string }) {
   let i = 0;
@@ -79,11 +87,17 @@ export function FlipStage({ text }: { text: string }) {
   );
 }
 
-/** The heading's plain sentence: keywords unstarred, line breaks as spaces. */
+/** The heading's plain sentence: keywords unstarred, line breaks as spaces.
+ * Exported, but as of 2026-12-04 nothing outside this file imports it. */
 export function plainText(text: string) {
   return text.split('\n').map(line => parseTwoVoice(line).map(part => part.text).join('')).join(' ').replace(/\s+/g, ' ').trim();
 }
 
+// The heading itself: an h1, h2 or h3 holding the plain text for screen readers, the letter stage
+// and (unless reveal is false) the entrance layer. `longest` is the character count of its
+// longest line, passed to CSS as --chars so .fit can size the type to the column.
+// TypeScript: `as: Tag = 'h2'` takes the prop named `as`, calls it Tag inside the function and
+// defaults it to 'h2'. A capitalised variable can be used as a JSX tag, so <Tag> is <h2> here.
 export function FlipHeading({ id, text, as: Tag = 'h2', max, fit = true, className = '', reveal = true, revealColor }: {
   /** The heading's id (the section's aria-labelledby points at it). */
   id: string;
@@ -116,4 +130,5 @@ export function FlipHeading({ id, text, as: Tag = 'h2', max, fit = true, classNa
   );
 }
 
+// Unused as of 2026-12-04: nothing imports the default export (every caller imports FlipHeading by name).
 export default FlipHeading;

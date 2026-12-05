@@ -1,0 +1,31 @@
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import puppeteer from 'puppeteer-core';
+const root=path.resolve('dist/client'); const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml','.webm':'video/webm','.mp4':'video/mp4','.jpg':'image/jpeg','.png':'image/png','.json':'application/json'};
+const srv=http.createServer((q,s)=>{let p=decodeURIComponent(q.url.split('?')[0]); if(p.endsWith('/'))p+='index.html'; const f=path.join(root,p); if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){s.writeHead(404);return s.end()} const ext=path.extname(f); const b=fs.readFileSync(f); const h={'content-type':types[ext]||'application/octet-stream'}; if(/\.(html|js|css|svg|json)$/.test(ext)){h['content-encoding']='gzip'; return s.writeHead(200,h).end(zlib.gzipSync(b))} s.writeHead(200,h).end(b)});
+await new Promise(r=>srv.listen(4179,r));
+const browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:'new',args:['--no-sandbox']});
+const run=async(label,{w,h,cpu,net,mobile})=>{
+  const page=await browser.newPage(); await page.setViewport({width:w,height:h,isMobile:!!mobile,deviceScaleFactor:mobile?2:1});
+  const c=await page.createCDPSession(); await c.send('Network.enable'); await c.send('Emulation.setCPUThrottlingRate',{rate:cpu});
+  if(net) await c.send('Network.emulateNetworkConditions',{offline:false,latency:net.lat,downloadThroughput:net.down*1024/8,uploadThroughput:net.up*1024/8});
+  const bytes={}; const reqs={}; const typ={};
+  c.on('Network.responseReceived',e=>{typ[e.requestId]=e.type}); c.on('Network.loadingFinished',e=>{const t=typ[e.requestId]||'Other'; bytes[t]=(bytes[t]||0)+e.encodedDataLength; reqs[t]=(reqs[t]||0)+1});
+  await page.evaluateOnNewDocument(()=>{window.__m={lt:[],lcp:0,cls:0};
+    new PerformanceObserver(l=>{for(const e of l.getEntries())window.__m.lt.push([Math.round(e.startTime),Math.round(e.duration)])}).observe({type:'longtask',buffered:true});
+    new PerformanceObserver(l=>{for(const e of l.getEntries()){window.__m.lcp=Math.round(e.startTime);window.__m.lcpEl=(e.element&&(e.element.tagName+'.'+e.element.className))||e.url}}).observe({type:'largest-contentful-paint',buffered:true});
+    new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.__m.cls+=e.value}).observe({type:'layout-shift',buffered:true});});
+  const t0=Date.now(); await page.goto('http://localhost:4179/',{waitUntil:'load',timeout:120000});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('is-loaded'),{timeout:60000}).catch(()=>{});
+  await new Promise(r=>setTimeout(r,3500));
+  const m=await page.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0]; const fcp=performance.getEntriesByName('first-contentful-paint')[0]; const marks=Object.fromEntries(performance.getEntriesByType('mark').filter(x=>x.name.startsWith('loader')).map(x=>[x.name,Math.round(x.startTime)])); const lt=window.__m.lt; return {fcp:Math.round(fcp?.startTime||0),lcp:window.__m.lcp,lcpEl:window.__m.lcpEl,dcl:Math.round(n.domContentLoadedEventEnd),load:Math.round(n.loadEventEnd),marks,cls:+window.__m.cls.toFixed(4),longTasks:lt.length,tbt:lt.reduce((a,[,d])=>a+Math.max(0,d-50),0),worst:lt.slice().sort((a,b)=>b[1]-a[1]).slice(0,5),dom:document.querySelectorAll('*').length}});
+  const before={bytes:{...bytes},reqs:{...reqs}};
+  // scroll the page top to bottom over ~12s, sample frame times
+  const fr=await page.evaluate(async()=>{const dts=[]; let last=performance.now(); let on=true; const tick=t=>{dts.push(t-last); last=t; on&&requestAnimationFrame(tick)}; requestAnimationFrame(tick); const H=document.documentElement.scrollHeight-innerHeight; const T=12000; const s=performance.now(); await new Promise(res=>{const step=()=>{const k=Math.min(1,(performance.now()-s)/T); window.scrollTo(0,H*k); k<1?requestAnimationFrame(step):res()}; step()}); on=false; dts.sort((a,b)=>a-b); const q=p=>+dts[Math.floor(dts.length*p)].toFixed(1); return {frames:dts.length,p50:q(.5),p95:q(.95),p99:q(.99),max:+dts[dts.length-1].toFixed(0),over33:dts.filter(d=>d>33).length,over50:dts.filter(d=>d>50).length,H}});
+  const kb=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,Math.round(v/1024)]));
+  console.log('\n== '+label); console.log(JSON.stringify(m)); console.log('initial KB',JSON.stringify(kb(before.bytes)),'reqs',JSON.stringify(before.reqs)); console.log('after scroll KB',JSON.stringify(kb(bytes))); console.log('scroll frames',JSON.stringify(fr));
+  await page.close();
+};
+await run('desktop 1440x900, no throttle',{w:1440,h:900,cpu:1});
+await run('laptop 1440x900, 4x CPU, fast 4G',{w:1440,h:900,cpu:4,net:{lat:60,down:9000,up:3000}});
+await run('phone 390x844, 4x CPU, slow 4G',{w:390,h:844,cpu:4,mobile:true,net:{lat:150,down:1600,up:750}});
+await browser.close(); srv.close();

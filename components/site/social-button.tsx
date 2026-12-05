@@ -9,7 +9,12 @@ import './social-button.css';
 // (Andrew 2026-10-07: "make the linked in and github buttons expand further out").
 // `className` carries the look of the place it sits in (a pill on the contact card, the dark
 // footer button in the footer); this component only adds the expanding behaviour.
+//
+// Used by: app/sections/contact.tsx (with socialKind), footer.tsx and menu.tsx.
+// CSS: social-button.css (prefix sbtn-). No 'use client': it has no state, so it renders anywhere.
 
+// TypeScript: a union of string literals. A Kind can only be one of these two exact strings,
+// which is how TypeScript does a small enum.
 type Kind = 'github' | 'linkedin';
 
 /** Which icon a link gets, from its address. */
@@ -19,6 +24,7 @@ export function socialKind(href: string): Kind | null {
   return null;
 }
 
+// The button itself: a link that opens in a new tab, the icon for `kind`, then the sliding word.
 export function SocialButton({ href, label, kind, extra, className = '' }: { href: string; label: string; kind: Kind; extra?: string; className?: string }) {
   return (
     <a className={`sbtn ${className}`} href={href} target="_blank" rel="noreferrer">

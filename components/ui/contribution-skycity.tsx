@@ -10,18 +10,31 @@ import './contribution-skycity.css';
 // day can be read, then raises the city by itself (Andrew 2026-10-07: "do the animation
 // automatically"): each time the stage comes into view, the camera swings and the weeks rise, and
 // once standing it sways slowly a few degrees side to side, so it stays alive. Leaving the view
-// lays it flat again, ready to replay; the panel's accordion remounts it on every open, so opening
-// the row replays it too. The 2D / 3D toggle still works, and a press on it is a choice: the auto
+// lays it flat again, ready to replay (in the old Impact panel the accordion also remounted it on
+// every open, so opening the row replayed it too). The 2D / 3D toggle still works, and a press on it is a choice: the auto
 // play and the sway stop for good on that mount. Reduced motion: it stands in 3D, still.
 //
-// It lives in an Impact panel (app/sections/impact.client.tsx), loaded with React.lazy like
-// components/ui/chart.tsx, and borrows that section's tooltip (.impact-tip) and token palette.
-// The panel's "Show the numbers" table is the accessible alternative to the drawing.
+// It lives in the commit card's popup (components/site/work/commit-skyline.tsx), loaded with
+// React.lazy when the popup opens. It was first built for an Impact panel
+// (app/sections/impact.client.tsx, beside components/ui/chart.tsx); both files are gone from the
+// repo, and so are that panel's big number, stat tile and "Show the numbers" table. It still
+// borrows that section's tooltip class (.impact-tip) and token palette.
 //
 // Drawing is plain canvas 2D. Everything that changes every frame (the morph's progress, the
 // projected shapes used for hit testing) lives in refs, not state, so React does not re-render
 // sixty times a second; state holds only what the DOM shows (the mode, the active day).
 
+// Used by: components/site/work/commit-skyline.tsx, which loads this file lazily when its popup
+// opens and passes `orbit`, so the standing city can be dragged round. Colours are the --sk-*
+// variables. The flat strip on the page itself is
+// the sibling file contribution-skyline.tsx; both components are exported under the name
+// ContributionSkyline, and the importer renames this one to City.
+// Leans on: the browser's canvas 2D API only, plus contribution-skycity.css. No 3D library: the
+// "3D" is a few lines of trigonometry (camera, projX, projY below) that turn grid positions into
+// screen positions.
+
+// One day: x is the date "YYYY-MM-DD", y the count. Labels carry the wording from lib/site.ts
+// (SKYLINE): fixed strings for the controls, functions for the sentences with numbers in them.
 type Day = { x: string; y: number };
 type Labels = {
   view: string;
@@ -36,6 +49,8 @@ type Labels = {
 // orbit: a horizontal drag turns the standing city (the dialog).
 type Props = { points: Day[]; unit: string; reduced: boolean; labels: Labels; orbit?: boolean };
 
+// Milliseconds for the flat grid to stand up into the city (step() advances progress by
+// dt / MORPH_MS each frame).
 const MORPH_MS = 1300;
 const SWAY_DEG = 4; // the sway's reach either side of the corner view
 const SWAY_MS = 9000; // one full sway, left and back
@@ -44,11 +59,15 @@ const ORBIT_DEG = 32; // how far a drag may turn the city either side of the cor
 const ORBIT_PER_PX = 0.3; // degrees of turn per pixel dragged
 const ORBIT_EASE_MS = 110; // the turn trails the finger by about this long
 const DRAG_SLOP = 6; // px of sideways travel before a press becomes a drag
+// Maths helpers. RAD turns degrees into radians. lerp(a, b, t) is the point a fraction t of the
+// way from a to b. clamp01 pins a number into 0..1. The two ease functions bend a 0..1 progress
+// so motion starts and ends gently instead of at constant speed.
 const RAD = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
+// Dates are read and printed as UTC so a time zone never moves a day (as in the sibling file).
 const utc = (x: string) => new Date(`${x}T00:00:00Z`);
 const fmtDate = (x: string) => utc(x).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const fmtLong = (x: string) => utc(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -59,6 +78,10 @@ function camera(e: number, sway = 0) {
   const elev = lerp(90, 30, e) * RAD;
   return { cs: Math.cos(yaw), sn: Math.sin(yaw), se: Math.sin(elev), ce: Math.cos(elev) };
 }
+// TypeScript: ReturnType<typeof camera> means "whatever camera() returns", so the type follows
+// the function without being written twice.
+// projX and projY turn a point on the grid (x in weeks, y in days, z height) into flat screen
+// coordinates: rotate about the vertical axis by the yaw, then tilt by the elevation.
 type Cam = ReturnType<typeof camera>;
 const projX = (c: Cam, x: number, y: number) => x * c.cs - y * c.sn;
 const projY = (c: Cam, x: number, y: number, z: number) => (x * c.sn + y * c.cs) * c.se - z * c.ce;
@@ -70,12 +93,17 @@ const riseAt = (t: number, week: number, weeks: number, day: number) =>
 /** Bar height in cell units. Empty days stay thin slabs, so the grid still reads in 3D. */
 const barHeight = (count: number, max: number) => (count > 0 ? 0.25 + (count / max) ** 0.85 * 3.4 : 0.1);
 
+// "#aabbcc" -> [170, 187, 204], and shade(rgb, k) -> a CSS colour with each channel times k.
+// The side faces of a bar are the top's colour made darker.
 const hexRgb = (hex: string) => {
   const h = hex.trim().replace('#', '');
   return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 };
 const shade = (rgb: number[], k: number) => `rgb(${rgb.map(v => Math.round(v * k)).join(',')})`;
 
+// Is the point (px, py) inside the polygon? `poly` is a flat list x0, y0, x1, y1 ... This is the
+// standard ray-casting test: count how many edges a line running right from the point crosses;
+// an odd count means inside. Called by hit() to find the bar under the pointer.
 function inPoly(poly: number[], px: number, py: number) {
   let inside = false;
   for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
@@ -85,6 +113,8 @@ function inPoly(poly: number[], px: number, py: number) {
   return inside;
 }
 
+// The component (imported as `City`). State: the 2D/3D mode, whether a drag is under way (for
+// the cursor), the active day, and the sentence for screen readers. Everything else is in refs.
 export default function ContributionSkyline({ points, unit, reduced, labels, orbit = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -95,6 +125,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
   const [said, setSaid] = useState('');
   // Refs the draw loop reads. The engine effect below reads these instead of props or state,
   // so it is set up once and never torn down when the mode or the active day changes.
+  // target is where the morph is heading (0 flat, 1 standing); progress is where it is now.
   const target = useRef(0);
   const progress = useRef(0);
   const turn = useRef(0); // degrees the visitor has dragged the city round, eased toward turnGoal
@@ -135,6 +166,8 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
     return { cells, weeks, months, days, total };
   }, [points]);
 
+  // Pattern: nested functions that share the local variables below, like methods sharing fields.
+  // Three of them (kick, draw, hit) are handed to the handlers outside through `engine.current`.
   // The engine: canvas sizing, the morph loop, drawing and hit testing. Set up once per data set.
   useEffect(() => {
     const box = wrap.current;
@@ -159,6 +192,8 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
     let swayAmp = 0; // the sway's current reach, eased toward SWAY_DEG or 0
     let swayPhase = 0; // radians along the sway's sine
 
+    // Paints one frame: work out the camera, fit the scene to the stage, sort the bars back to
+    // front, draw each bar's two side faces and top, then the labels and the tooltip's position.
     const draw = () => {
       const t = progress.current;
       const e = easeInOutCubic(t);
@@ -189,10 +224,13 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
       pitch = scale;
       const ox = pad.l + (w - pad.l - pad.r - (maxX - minX) * scale) / 2 - minX * scale;
       const oy = pad.t + (h - pad.t - pad.b - (maxY - minY) * scale) / 2 - minY * scale;
+      // Grid point -> canvas pixel [x, y], using this frame's camera, scale and offset.
       const P = (x: number, y: number, z: number) => [ox + projX(c, x, y) * scale, oy + projY(c, x, y, z) * scale];
 
       const cw = lerp(0.78, 0.9, e);
       const radius = lerp(0.17, 0.03, e) * cw * scale;
+      // Painter's algorithm: draw the farthest bars first so nearer ones cover them. da and db are
+      // each cell's depth along the camera's line of sight.
       const order = cells.map((_, i) => i).sort((a, b) => {
         const da = (cells[a].week + 0.5) * c.sn + (cells[a].day + 0.5) * c.cs;
         const db = (cells[b].week + 0.5) * c.sn + (cells[b].day + 0.5) * c.cs;
@@ -207,11 +245,14 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
         const y1 = y0 + cw;
         const z = cell.h * riseAt(t, cell.week, weeks, cell.day);
         const rgb = ramp[cell.level];
+        // Each face is four corners flattened into eight numbers. `...` spreads one array into another.
         const top = [...P(x0, y0, z), ...P(x1, y0, z), ...P(x1, y1, z), ...P(x0, y1, z)];
         const left = [...P(x0, y1, 0), ...P(x1, y1, 0), ...P(x1, y1, z), ...P(x0, y1, z)];
         const right = [...P(x1, y0, 0), ...P(x1, y1, 0), ...P(x1, y1, z), ...P(x1, y0, z)];
         shapes[i] = [top, left, right];
         if (z * c.ce * scale > 0.3) {
+          // The two visible sides, each a darker shade of the top (k is the brightness).
+          // TypeScript: `as const` keeps each pair as an exact [face, number] tuple.
           for (const [face, k] of [[left, 0.84], [right, 0.68]] as const) {
             ctx.beginPath();
             ctx.moveTo(face[0], face[1]);
@@ -282,6 +323,8 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
       }
     };
 
+    // One tick: advance the morph toward its target at a constant rate, ease the sway in or out,
+    // ease the drag's turn, draw, and ask for another frame only if something is still moving.
     const step = (now: number) => {
       const dt = last ? now - last : 16;
       last = now;
@@ -303,8 +346,10 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
       frame = progress.current === goal && swayAmp === 0 && turn.current === turnGoal.current ? 0 : requestAnimationFrame(step);
       if (!frame) last = 0;
     };
+    // Starts the loop if it is not already running.
     const kick = () => { if (!frame) frame = requestAnimationFrame(step); };
 
+    // Which day is under a point on the canvas, or null.
     const hit = (px: number, py: number) => {
       // Flat: each day owns its whole square of the grid, gap included, so a near miss on a
       // phone still lands on the nearest day.
@@ -323,6 +368,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
       return order.find(i => shapes[i]?.some(face => inPoly(face, px, py))) ?? null;
     };
 
+    // Fits the canvas's pixel grid to its box (CSS size times the device pixel ratio, capped at 2).
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       w = box.clientWidth;
@@ -389,11 +435,13 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
   };
 
   useEffect(() => {
+    // Copies the active day into its ref (the draw loop reads refs, not state) and redraws once.
     activeRef.current = active;
     engine.current?.draw();
   }, [active]);
 
 
+  // Sets the active day from a pointer event's position (canvas-relative), or clears it.
   const fromPointer = (event: PointerEvent<HTMLCanvasElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
     setActive(engine.current?.hit(event.clientX - r.left, event.clientY - r.top) ?? null);
@@ -427,6 +475,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
     }
     fromPointer(event);
   };
+  // Pointer up or cancelled: the drag is over (the turn it left stays).
   const endDrag = (event: PointerEvent<HTMLCanvasElement>) => {
     if (drag.current?.id !== event.pointerId) return;
     drag.current = null;
@@ -440,6 +489,7 @@ export default function ContributionSkyline({ points, unit, reduced, labels, orb
     else engine.current?.kick();
   };
 
+  // Arrow keys walk the days: left and right by a week, up and down by a day.
   const onKey = (event: KeyboardEvent<HTMLCanvasElement>) => {
     const move = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[event.key];
     if (move === undefined) return;

@@ -2,6 +2,8 @@
    The launcher's base rule (.chat-launcher) and html[data-chat="docked"] main { padding-right }
    live in app/globals.css; this file adds the rest.
    Reduced motion is html[data-motion="reduced"], never the media query (the BOOT script sets it). */
+/* Imported by chat-dock.tsx. It also styles chat-panel.tsx and chat-berry.tsx, which import no
+   CSS of their own. */
 
 /* ---------- Launcher ---------- */
 .chat-glyph { width:30px; height:30px; flex:none; }

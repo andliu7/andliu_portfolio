@@ -17,7 +17,10 @@ import './footer.css';
 // Why no wrapper around the page: globals.css styles `main > section`, so wrapping the sections in
 // a "shell" div would break every section. Instead the footer is the last child of <main> with
 // z-index -1, and footer.css makes <main> a stacking context (isolation), so -1 puts the footer
-// behind the sections (all opaque, all position: relative) but still above <main> itself, where
+// behind the sections (all position: relative; "all opaque" was true when each section painted
+// its own ground, but as of 2026-12-04 sections are transparent and the one opaque sheet over the
+// footer is the shared ground, components/site/ground.tsx, which app/page.tsx renders after the
+// footer so that it paints over it) but still above <main> itself, where
 // clicks can reach it. The page's own sections are the layer that lifts off.
 //
 //   .ft-seam  a zero-height strip between the last section and the footer. It moves with the page,
@@ -34,14 +37,23 @@ import './footer.css';
 // in globals.css), and it burns in the same flame. The flame only runs once the page has slid
 // far enough to uncover the footer (`revealed` below); stuck under the page it is on screen to
 // the browser, but nobody can see it.
+//
+// Used by: app/page.tsx and app/about/page.tsx, as the last thing inside <main>.
+// Uses: footer.css (prefix ft-), Flame (flame/flame.tsx), Mark (mark.tsx), SocialButton
+// (social-button.tsx) and getLenis (app/smooth.ts) for the jump to the page's end.
 
+// The footer and its seam. Three effects below: one measures whether it fits, one watches for it
+// being uncovered, one drives the laser's brightness from scrolling.
 export function SiteFooter() {
+  // usePathname is Next's hook for the current URL path; on the home page the mark links to #top.
   const home = usePathname() === '/';
   const seamRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
   const [fits, setFits] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false); // the copy button reads "Copied" for two seconds
+  // The copy button's click handler. `await` waits for the clipboard write, which the browser may
+  // refuse (that throws, and the catch opens the mail app instead).
   const copyEmail = async () => {
     try {
       await navigator.clipboard.writeText(CONTACT.email);
@@ -66,6 +78,8 @@ export function SiteFooter() {
   }, []);
 
   // Uncovered: the seam (the page's bottom edge) has come up into the window, or past its top.
+  // TypeScript: `([entry]) =>` destructures the callback's first argument, an array of entries,
+  // and takes its first item (only one element is observed, so there is only one).
   useEffect(() => {
     const seam = seamRef.current;
     if (!seam) return;
@@ -84,17 +98,20 @@ export function SiteFooter() {
     let lastY = window.scrollY;
     let last = 0;
     let raf = 0;
+    // One animation frame: let the activity decay, write it to --act, and ask for another frame
+    // only while some is left (the same stop-when-idle loop as card-swing.ts).
     const frame = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 1 / 30);
+      const dt = Math.min((now - last) / 1000, 1 / 30); // seconds since the last frame, capped at 1/30
       last = now;
-      activity *= Math.exp(-dt * 2.4);
+      activity *= Math.exp(-dt * 2.4); // exponential decay, 2.4 per second
       if (activity < 0.01) { activity = 0; raf = 0; } else raf = requestAnimationFrame(frame);
       seam.style.setProperty('--act', activity.toFixed(3));
     };
+    // Each scroll event adds activity in proportion to the distance moved, then starts the loop.
     const onScroll = () => {
       const y = window.scrollY;
       if (document.documentElement.getAttribute('data-motion') === 'reduced') { lastY = y; return; }
-      activity = Math.min(1, activity + Math.abs(y - lastY) / 600);
+      activity = Math.min(1, activity + Math.abs(y - lastY) / 600); // 600px of scroll fills it to 1
       lastY = y;
       if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     };

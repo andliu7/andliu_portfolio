@@ -7,6 +7,14 @@
 //
 // It is a "controlled" component: it never stores whether it is on. The parent owns `on` and
 // passes onChange; the switch only reports clicks. That keeps one source of truth.
+//
+// Used by: menu.tsx (the Motion, sound and mascot switches) and components/chat/chat-panel.tsx.
+//
+// Pattern: props. A component is a function that takes one object (its props) and returns
+// markup. `{ on, onChange, ... }` unpacks that object in the parameter list, `disabled = false`
+// gives a default, and the `: { ... }` after it is the object's type, like keyword arguments
+// with type hints in Python. A prop named `children` (see pill-faces.tsx) is whatever the
+// caller wrote between the component's opening and closing tags.
 
 export function Switch({ on, onChange, label, disabled = false, describedBy }: {
   on: boolean;
@@ -32,4 +40,5 @@ export function Switch({ on, onChange, label, disabled = false, describedBy }: {
   );
 }
 
+// Unused as of 2026-12-04: nothing imports the default export (menu.tsx imports Switch by name).
 export default Switch;

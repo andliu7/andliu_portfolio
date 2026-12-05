@@ -13,6 +13,9 @@ import './stack-logos.css';
 // `repeat` marks a chip that only repeats an earlier one to fill a wide band: it is hidden from
 // assistive tech, so the list is read once.
 // A plain component with no state, usable from server and client files.
+//
+// Used by: stack-band.tsx and app/sections/projects.tsx. Uses: LOGOS, logosFor and splitVersion
+// from work/logos.tsx. CSS: stack-logos.css (prefix stack-chip).
 
 const FLASK = new Set(['RDKit.js', 'Ketcher']);
 

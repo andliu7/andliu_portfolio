@@ -6,6 +6,8 @@ import { useReducedMotion } from '../use-reduced-motion';
 // the screenshot itself, so the frame shows before the video arrives and with motion reduced.
 // It plays only while on screen (an IntersectionObserver), so a loop nobody can see costs nothing.
 // useRef holds the <video> element so the effect can call play() and pause() on it.
+//
+// Used by: shot.tsx, for an IMAGES entry that has a `video`.
 
 export function LoopVideo({ src, poster, label, className = '' }: { src: string; poster: string; label: string; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);

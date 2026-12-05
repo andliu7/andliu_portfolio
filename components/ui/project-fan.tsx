@@ -29,9 +29,18 @@ import { getLenis } from '@/app/smooth';
 // the handlers and the frame loop share; the loop writes each card's transform straight to the
 // DOM, so React re-renders only when the centre card, the hovered card or the caption changes.
 
+// Used by: app/sections/projects.tsx, which builds the FanItem list (each card and caption is
+// server-rendered markup handed in as a prop) and passes the labels. Its CSS (.wk-fan, .wk-cap,
+// .wk-arrow) is in app/sections/projects.css.
+// Leans on: components/site/use-reduced-motion.ts, getLenis() from app/smooth.ts (the page's
+// smooth scroller, started by app/motion.tsx), lucide-react for the arrows. No gsap here: the
+// springs are a few lines of arithmetic in tick().
 // `id` is the card's element id (the target of #links), `label` its accessible name.
 export type FanItem = { id: string; label: string; card: ReactNode; caption: ReactNode };
 
+// Small maths helpers. clamp pins n into lo..hi (0..1 by default). smooth is "smoothstep": 0 to 1
+// with an eased start and end. mod is a remainder that is never negative (JavaScript's % keeps
+// the sign of the left side, so -1 % 6 is -1, not 5 as in Python).
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Folds an offset into -n/2..n/2, the short way round the loop. */
@@ -44,6 +53,8 @@ const PILE_TILT = [-4, 3, -1.5, 5, -6, 2, -3];
 const centreOf = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
 const frameCentre = (frame: HTMLElement) => frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth / 2;
 
+// The component. TypeScript: `readonly FanItem[]` is an array this function promises not to
+// change.
 export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }: {
   items: readonly FanItem[];
   /** The carousel's accessible name. */
@@ -53,6 +64,10 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
   className?: string;
 }) {
   const n = items.length;
+  // Refs to real DOM elements (filled in by `ref=` in the JSX below): the outer box, the frame,
+  // and one <li> per card. State (useState) for the four things the markup depends on: which card
+  // is centred, which is hovered, whether the fan has come on screen, and the More switch.
+  // Changing state re-renders; writing to a ref does not. That is the whole reason for the split.
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLLIElement | null)[]>([]);
@@ -69,6 +84,12 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
   useEffect(() => {
     capsRef.current?.querySelectorAll('[data-more]').forEach(b => b.setAttribute('aria-expanded', String(open)));
   }, [open]);
+  // The loop's working numbers, kept in a ref so they survive re-renders without causing any.
+  // pos/vel/target: the fan's position spring. g: pile (0) to fan (1). hover: index of the hovered
+  // card or -1. moved: a drag just happened, so swallow the click that follows it. amt/amtVel: one
+  // hover spring per card. drag: set while a drag is under way. pitch: px between neighbouring
+  // cards (measure() sets it).
+  // TypeScript: `null as null | {...}` gives the field a wider type than its starting value.
   const motion = useRef({
     pos: 0, vel: 0, target: 0, g: 0, hover: -1, moved: false,
     amt: Array.from({ length: n }, () => 0), amtVel: Array.from({ length: n }, () => 0),
@@ -89,6 +110,7 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
     }
     setActive(i);
   };
+  // One card left (-1) or right (+1). Called by the arrow buttons and the arrow keys.
   const step = (by: number) => goTo(active + by);
 
   // The frame loop (full motion only): reads the frame's place on screen, steps the springs and
@@ -104,12 +126,16 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
     }
     const m = motion.current;
     let raf = 0, last = 0, width = 300, vh = 800, narrow = false, seen = false;
+    // Reads the sizes tick() needs. Runs once now and on every window resize.
     const measure = () => {
       width = cards[0]?.offsetWidth ?? 300;
       vh = window.innerHeight;
       narrow = window.innerWidth < 700;
       m.pitch = width * (narrow ? 0.6 : 0.74);
     };
+    // One frame. dt is seconds since the last frame, capped at 0.034 so a long pause (a background
+    // tab) cannot make the springs jump.
+    // Pattern: a requestAnimationFrame loop; tick asks for itself again on its last line.
     const tick = (now: number) => {
       const dt = Math.min(0.034, last ? (now - last) / 1000 : 0.016);
       last = now;
@@ -175,6 +201,8 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
       raf = requestAnimationFrame(tick);
     };
     measure();
+    // Starts the loop when the frame is within half a screen of the viewport (rootMargin 50%) and
+    // stops it when it is not, so nothing runs while the fan is far away.
     const io = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -215,7 +243,13 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
   // there still plays the fan's opening. Also on load, for a shared link.
   useEffect(() => {
     const ids = items.map(item => item.id);
+    // "#work-blueberry" -> that card's index in `items`, or -1.
     const fromHash = (hash: string) => ids.indexOf(hash.replace(/^#/, ''));
+    // TypeScript: two different MouseEvent types. `globalThis.MouseEvent` is the browser's own event
+    // (this listener is added with document.addEventListener); the `MouseEvent<...>` imported from
+    // react on line 2 is React's wrapper, used by handlers passed as JSX props further down.
+    // `x?.closest?.(...)` is optional chaining: each ?. stops and gives undefined if the thing before
+    // it is null or undefined, instead of throwing.
     const onClick = (event: globalThis.MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href^="#work-"]');
       if (!link || frameRef.current?.contains(link)) return;
@@ -242,6 +276,9 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced, items]);
 
+  // Which card an event happened on: walks up from the event's target to the nearest element with
+  // a data-i attribute and returns that index, or -1. The handlers below sit on the <ul>, not on
+  // each card ("event delegation"), so they all start by asking this.
   const cardIndex = (target: EventTarget | null) => {
     const li = (target as Element | null)?.closest?.('[data-i]');
     return li ? Number(li.getAttribute('data-i')) : -1;
@@ -257,6 +294,8 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
     const startX = event.clientX;
     const startPos = m.pos;
     let lastPos = m.pos, lastT = performance.now();
+    // While the pointer is down. The first 6px are ignored so a click is not mistaken for a drag.
+    // m.vel is a running average of the drag speed, which the release uses for the flick.
     const move = (e: globalThis.PointerEvent) => {
       const dx = e.clientX - startX;
       if (!m.drag) {
@@ -274,6 +313,7 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
       lastPos = m.pos;
       lastT = now;
     };
+    // Pointer released: drop the window listeners and choose which whole card to settle on.
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -307,6 +347,8 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
     if ((event.target as Element).closest('[data-more]')) setOpen(o => !o);
   };
 
+  // Hover, mouse only. It writes both the ref (for the frame loop's springs) and the state (for
+  // the caption and data-hover in the markup).
   const onPointerOver = (event: PointerEvent<HTMLUListElement>) => {
     if (event.pointerType !== 'mouse' || motion.current.drag) return;
     const i = cardIndex(event.target);
@@ -324,11 +366,13 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
     const i = cardIndex(event.target);
     if (i > -1 && i !== active && (event.target as Element).matches(':focus-visible')) goTo(i);
   };
+  // Left and right arrow keys, while the frame has focus.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
     if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
   };
 
+  // The caption to show: the hovered card's if there is one, else the centre card's.
   const shown = hover ?? active;
   return (
     <div
@@ -361,6 +405,7 @@ export function ProjectFan({ items, name, prevLabel, nextLabel, className = '' }
               <li
                 key={item.id}
                 id={item.id}
+                // Pattern: a callback ref. React calls it with the <li> element, and it is filed under its index.
                 ref={el => { cardRefs.current[i] = el; }}
                 className="wk-fan-card"
                 data-i={i}

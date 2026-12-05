@@ -31,6 +31,17 @@ import { useAfterLoad } from '@/components/site/after-load';
 // Pattern: everything lives in one useEffect, outside React's render. The GL objects, the arrays
 // and the frame loop are plain variables inside the effect, created on mount and freed by the
 // cleanup it returns; React re-runs it only when the Motion setting changes.
+//
+// Used by: app/sections/experience.umd.tsx (<MarylandFlag />). Uses: useAfterLoad (after-load.tsx)
+// and useReducedMotion. The clip and wipe-in are in app/sections/experience.css.
+// Reading order: drawMaryland paints the flag picture on a 2D canvas. MarylandFlag decides when
+// a canvas exists at all. FlagCanvas does the WebGL: shapeCloth works out the wave, composeVertices
+// turns it into per-point data, render draws it, and frame is the loop that repeats that.
+//
+// WebGL in four words: a mesh (a grid of points joined into triangles), a texture (the picture
+// stretched over it), a vertex shader (runs per point, says where it lands on screen) and a
+// fragment shader (runs per pixel, says its colour). "Uniforms" are the numbers passed to the
+// shaders each frame; "buffers" are arrays copied to the graphics card.
 
 const P = {
   waves: 2.3, // wavelengths across the cloth, pole to free edge
@@ -47,6 +58,7 @@ const P = {
   perspective: 1200,
 };
 
+// The cloth is a grid of SEG by SEG squares, so NODES points along each side.
 const SEG = 96;
 const NODES = SEG + 1;
 const TAU = Math.PI * 2;
@@ -60,6 +72,7 @@ const WHITE = '#FFFFFF';
 // ---------- The flag, drawn in code ----------
 // Quarterly: 1st and 4th the Calvert arms (paly of six gold and black, a bend counterchanged),
 // 2nd and 3rd the Crossland arms (quartered white and red, a cross bottony counterchanged).
+// Paints one Calvert quarter (the gold and black one) into the box x, y, w, h.
 function calvert(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   const pales = (swap: boolean) => {
     for (let i = 0; i < 6; i++) {
@@ -84,6 +97,7 @@ function calvert(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
   g.restore();
 }
 
+// Paints one Crossland quarter (the red and white one with the cross) into the box x, y, w, h.
 function crossland(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   const cx = x + w / 2, cy = y + h / 2;
   const field = (swap: boolean) => {
@@ -113,6 +127,7 @@ function crossland(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.restore();
 }
 
+// The whole flag, four quarters, onto a 2D canvas of w by h. Called by flagCanvas in FlagCanvas.
 export function drawMaryland(g: CanvasRenderingContext2D, w: number, h: number) {
   const hw = w / 2, hh = h / 2;
   calvert(g, 0, 0, hw, hh);
@@ -171,6 +186,7 @@ void main () {
   outColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
 }`;
 
+// Compiles one shader from its source text, and throws if the source has an error.
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   const s = gl.createShader(type)!;
   gl.shaderSource(s, src); gl.compileShader(s);
@@ -178,6 +194,8 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   return s;
 }
 
+// How many canvas pixels to draw per CSS pixel: the screen's own ratio, at most 2, and less on
+// a very large canvas.
 function pixelRatio(el: HTMLElement) {
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const area = Math.max(el.clientWidth, 1) * Math.max(el.clientHeight, 1);
@@ -185,6 +203,8 @@ function pixelRatio(el: HTMLElement) {
 }
 
 
+// The outer shell. It always renders the wrapper div; the canvas inside exists only after the
+// loader has lifted and while the div is near the screen.
 export function MarylandFlag({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
@@ -204,6 +224,7 @@ export function MarylandFlag({ className }: { className?: string }) {
   return <div ref={ref} className={className} aria-hidden="true">{loaded && near && <FlagCanvas />}</div>;
 }
 
+// The canvas and everything GL. Mounting it builds the scene; unmounting frees it.
 function FlagCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
@@ -233,6 +254,8 @@ function FlagCanvas() {
     const u = (name: string) => gl.getUniformLocation(prog, name);
     const uRes = u('uRes'), uOut = u('uOut'), uBleed = u('uBleed'), uFocal = u('uFocal'), uLight = u('uLight'), uSheen = u('uSheen');
 
+    // The mesh. grid: each point's place on the cloth as 0 to 1 across and down (never changes).
+    // index: which three points make each triangle, two triangles per square.
     const N = NODES * NODES;
     const grid = new Float32Array(N * 2);
     for (let j = 0; j < NODES; j++) for (let i = 0; i < NODES; i++) { grid[(j * NODES + i) * 2] = i / SEG; grid[(j * NODES + i) * 2 + 1] = j / SEG; }
@@ -245,6 +268,8 @@ function FlagCanvas() {
     const data = new Float32Array(N * 4); // z, normal x, normal y, fold
     const offset = new Float32Array(N * 2); // foreshortening, px
 
+    // A vertex array object remembers which buffer feeds which shader input (0, 1 and 2 are the
+    // `location` numbers in VERT). buffer() makes one buffer and wires it to one input.
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
     const buffer = (attr: number, size: number, arr: Float32Array, usage: number) => {
@@ -268,6 +293,8 @@ function FlagCanvas() {
     // x, y: the cursor; sx, sy: a softly following copy; k: its strength, eased in and out.
     const pointer = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, inside: false, k: 0 };
 
+    // Fits the canvas to its host and redraws the flag texture at the new size. Called once
+    // below and by the ResizeObserver.
     const resize = () => {
       const dpr = pixelRatio(host);
       W = Math.max(host.clientWidth, 1); H = Math.max(host.clientHeight, 1);
@@ -317,6 +344,8 @@ function FlagCanvas() {
       }
     };
 
+    // Fills `data` and `offset` (the two buffers that change each frame) from the heights:
+    // per point, its height, the surface's tilt there (the normal) and how deep in a fold it is.
     const rowRun = new Float32Array(NODES);
     const composeVertices = () => {
       shapeCloth();
@@ -348,6 +377,7 @@ function FlagCanvas() {
       }
     };
 
+    // One drawn frame: rebuild the points, send the changed buffers and uniforms, draw.
     const render = () => {
       composeVertices();
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -381,6 +411,8 @@ function FlagCanvas() {
 
     // ---------- The loop ----------
     let raf = 0, last = 0, onScreen = false;
+    // One turn of the loop (requestAnimationFrame pattern explained in card-swing.ts). dt is the
+    // seconds since the last frame, capped at 0.05 so a stall does not make the cloth leap.
     const frame = (now: number) => {
       raf = 0;
       const dt = Math.min((now - (last || now)) / 1000, 0.05);
@@ -402,6 +434,7 @@ function FlagCanvas() {
     io.observe(canvas);
     const onVisibility = () => (document.hidden ? pause() : schedule());
     document.addEventListener('visibilitychange', onVisibility);
+    // Tracks the cursor in the canvas's own coordinates, from pointer moves anywhere in the window.
     const onMove = (event: PointerEvent) => {
       const box = canvas.getBoundingClientRect();
       pointer.x = event.clientX - box.left; pointer.y = event.clientY - box.top;
@@ -412,6 +445,8 @@ function FlagCanvas() {
     const ro = new ResizeObserver(() => { resize(); if (!raf) render(); });
     ro.observe(host);
 
+    // Frees every GL object. A `function` declaration, so the reduced-motion branch above can
+    // name it before this line (declarations are hoisted).
     function destroy() {
       if (!gl) return;
       gl.deleteBuffer(gridBuf); gl.deleteBuffer(dataBuf); gl.deleteBuffer(offBuf); gl.deleteBuffer(ibo);

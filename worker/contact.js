@@ -18,6 +18,11 @@
 //
 // Privacy: nothing here logs. The message body goes to Resend and nowhere else. ContactGate keeps
 // only a keyed hash of each sender's IP, and only until the day's counts are replaced.
+//
+// Used by: worker/chat.js (handleContact for POST /contact, and the ContactGate class it must
+// re-export), worker/contact.test.mjs. The browser end is components/site/contact-form.tsx.
+// Leans on: handler.js for ALLOWED_ORIGINS. JavaScript notes on async/await, `??` and
+// destructuring are in handler.js.
 
 import { ALLOWED_ORIGINS } from './handler.js';
 
@@ -36,6 +41,8 @@ export const CONTACT_LIMITS = {
   bodyBytes: 96 * 1024, // was 16KB before the signature (2026-11-11)
 };
 
+// A PNG data URL and nothing else; the one capture group is the base64 text after the comma.
+// JavaScript: /.../ is a regular expression literal, like Python's re.compile(r'...').
 const SIGNATURE = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/;
 
 const RESEND = 'https://api.resend.com/emails';
@@ -43,10 +50,16 @@ const RESEND = 'https://api.resend.com/emails';
 // fine here: the only recipient is Andrew. Set CONTACT_FROM once a domain is verified.
 export const DEFAULT_FROM = 'Portfolio <onboarding@resend.dev>';
 
+// Loose on purpose: something@something.something with no spaces. It only decides whether the
+// contact field can be used as reply_to (handleContact below).
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// ASCII control characters (line breaks, tabs and the rest). The trailing `g` flag means "every
+// match", so replace() swaps them all.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]+/g;
 
+// One JSON response with the CORS headers. Every answer after the origin check goes through
+// this, directly or through fail() below.
 function json(origin, status, body) {
   return new Response(JSON.stringify(body), {
     status,
@@ -58,6 +71,8 @@ function json(origin, status, body) {
 // lib/site.ts; keep the two the same). The email then leaves the "From:" line out.
 export const ANON_NAME = 'A visitor to andliu.dev';
 
+// Makes typed text safe to put inside HTML: & < > " become their entity codes. `&` goes first,
+// or it would re-escape the others.
 const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
@@ -82,6 +97,8 @@ export function contactHtml(clean) {
   ].join('');
 }
 
+// An error answer in the shape the form reads. `fields` (per-input messages) is left out of the
+// object when there are none.
 const fail = (origin, status, type, message, fields) =>
   json(origin, status, { ok: false, error: fields ? { type, message, fields } : { type, message } });
 
@@ -117,9 +134,17 @@ export function validateContact(body) {
   return Object.keys(fields).length ? { fields } : { name, contact, about, message, signature };
 }
 
+// The day's cap from wrangler.toml. Env values are strings; Number('') and Number(undefined) are
+// 0 and NaN, both falsy, so `||` falls back to the default.
 const dailyCap = env => Number(env.CONTACT_DAILY_CAP) || DEFAULT_DAILY_CAP;
+// Today's date in UTC as 'YYYY-MM-DD' (the first 10 characters of an ISO timestamp).
 const utcDay = () => new Date().toISOString().slice(0, 10);
 
+// Pure (no storage, no clock), so contact.test.mjs can test the counting alone. Called by
+// ContactGate.fetch below.
+// JavaScript: `stored?.day` is optional chaining: undefined if `stored` is missing, instead of an
+// error. `{ ...record.ips, [ip]: used + 1 }` copies the object and sets one key whose name is the
+// value of `ip`; the old record is never changed in place.
 /**
  * One send's claim on the day's counts: 'ok' with the new record, or the reason it was refused.
  * @param {{ day: string, total: number, ips: Record<string, number> } | undefined} stored
@@ -139,6 +164,9 @@ export function takeSlot(stored, day, ip, cap) {
 // city asks this one object, one request at a time. Between the get and the put below nothing but
 // storage is awaited, and the runtime holds other requests back during storage calls, so two sends
 // cannot both take the last slot. (KV would let a burst overshoot: its reads can be a minute old.)
+// Pattern: a Durable Object is a class Cloudflare makes one instance of per name, with its own
+// small key-value store (state.storage). Other code talks to it with fetch(), as if it were a
+// tiny server; handleContact reaches it through gateStub below.
 export class ContactGate {
   constructor(state, env) {
     this.state = state;
@@ -160,6 +188,8 @@ export class ContactGate {
   }
 }
 
+// A handle on the one gate object. idFromName('inbox') always gives the same id, so every request
+// everywhere reaches the same counter. CONTACT_GATE is the binding in wrangler.toml.
 const gateStub = env => env.CONTACT_GATE.get(env.CONTACT_GATE.idFromName('inbox'));
 
 // If the gate cannot answer (Cloudflare's free daily quota, an outage), both of these fail closed:
@@ -174,6 +204,9 @@ async function isSuspended(env) {
   }
 }
 
+// Asks the gate for one slot and returns its verdict: 'ok', 'rate_limited' or 'suspended'. The
+// gate never sees the IP itself: it gets the first 16 characters of a base64 SHA-256 of the IP
+// with the Resend key in front as a secret salt (the "keyed hash" in the header).
 async function takeFromGate(env, ip) {
   if (!env.CONTACT_GATE) return 'ok';
   try {
@@ -186,6 +219,7 @@ async function takeFromGate(env, ip) {
   }
 }
 
+// The contact route. Called by chat.js for /contact and by contact.test.mjs with a fake fetch.
 /**
  * @param {Request} request
  * @param {{ RESEND_API_KEY?: string, CONTACT_FROM?: string, CONTACT_DAILY_CAP?: string, CONTACT_GATE?: any, CONTACT_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> } }} env
@@ -222,6 +256,8 @@ export async function handleContact(request, env, { to, fetchImpl = fetch }) {
   let body;
   try { body = JSON.parse(raw); } catch { return fail(origin, 400, 'bad_request', 'Body is not JSON'); }
   const clean = validateContact(body);
+  // JavaScript: `'fields' in clean` asks whether the object has that key. validateContact returns
+  // one of two shapes, and this is how the code tells which one it got.
   if ('fields' in clean) return fail(origin, 400, 'invalid', 'Some fields need fixing', clean.fields);
 
   if (!env.RESEND_API_KEY) return fail(origin, 503, 'upstream', 'Not configured');
@@ -241,6 +277,8 @@ export async function handleContact(request, env, { to, fetchImpl = fetch }) {
         from: env.CONTACT_FROM || DEFAULT_FROM,
         to: [to],
         // Reply goes straight to them when they left an email address; anything else is in the text.
+        // Pattern: `...(test ? { key: value } : {})` adds a key only when the test passes. The
+        // same trick with [ ] adds a line to the array below only when there is one to add.
         ...(EMAIL_SHAPE.test(clean.contact) ? { reply_to: clean.contact } : {}),
         subject: `Portfolio message from ${clean.name}`,
         text: [

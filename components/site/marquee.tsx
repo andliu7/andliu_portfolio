@@ -12,9 +12,14 @@ import { Children, type CSSProperties, type HTMLAttributes } from 'react';
 // The whole strip is decoration: the caller passes `label`, the list as plain text, which is
 // what assistive tech reads. Under reduced motion the duplicate hides and the strip becomes an
 // ordinary scroller.
+//
+// Used by: app/sections/hero.tsx. No 'use client': it has no state or effects, so it renders on
+// the server (see app/page.tsx). Not to be confused with chip-marquee.tsx, the one-line pill.
 
 type Direction = 'left' | 'right';
 
+// TypeScript: `A & { ... }` is an intersection type: every prop a <div> accepts
+// (HTMLAttributes<HTMLDivElement>) plus the ones listed here.
 type Props = HTMLAttributes<HTMLDivElement> & {
   /** Seconds for one full pass. Lower is faster. */
   duration?: number;
@@ -26,6 +31,10 @@ type Props = HTMLAttributes<HTMLDivElement> & {
   label: string;
 };
 
+// Pattern: rest and spread props. The named props are pulled out with their defaults; `...props`
+// collects whatever else the caller passed (id, data-*, aria-*) and `{...props}` hands it all to
+// the outer div. Children.toArray flattens `children` into a plain array so it can be mapped
+// twice: once for the original track and once for the clone.
 export function Marquee({ children, className = '', duration = 30, pauseOnHover = true, direction = 'left', fade = true, label, style, ...props }: Props) {
   const items = Children.toArray(children);
   return (

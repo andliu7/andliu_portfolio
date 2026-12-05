@@ -6,6 +6,9 @@ import type { JSX } from 'react';
 // outlined in ink at 2px whatever the size (vector-effect="non-scaling-stroke"). Decoration only
 // (the row's text names the section), so each is aria-hidden. The hand waves and the clock wobbles
 // on row hover and focus (contents.css); reduced motion: still.
+// Used by: app/sections/contents.tsx, which looks each row's icon up in ROW_ICONS by its href.
+// Each icon is a tiny component: an arrow function that returns JSX. (`as const` and the shared
+// stroke object S are explained in contents.client.tsx.)
 
 const NS = 'non-scaling-stroke' as const;
 const INK = '#12142b'; // the site's --ink (an SVG attribute cannot read a CSS variable)
@@ -43,6 +46,10 @@ const Controller = () => (
     <path d="M14 21v8M10 25h8" fill="none" {...S} strokeWidth={3} /><circle cx="33" cy="22" r="2.4" fill="#F4A7B9" {...S} /><circle cx="37" cy="27" r="2.4" fill="#6FCFAE" {...S} /></svg>
 );
 
+// TypeScript: Record<K, V> is a dictionary type, here "string keys, each value a function that
+// takes nothing and returns JSX", like Map<String, Supplier<Element>> in Java.
+// Unused as of 2026-12-04: no Contents row has the href #blueberry or #impact (CONTENTS.rows in
+// lib/site.ts), so the Berry and Bars icons are never looked up.
 export const ROW_ICONS: Record<string, () => JSX.Element> = {
   '#blueberry': Berry,
   '#phones': Phone,

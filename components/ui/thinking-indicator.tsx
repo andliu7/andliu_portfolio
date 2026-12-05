@@ -11,6 +11,16 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+// ThinkingIndicator: a status row with a morphing sparkle icon and a word that cycles
+// ("Thinking", "Reasoning", ...) with a sheen sweeping across it.
+// Used by: components/site/contact-form.tsx (shown while a message is being sent).
+// Vendored: added in the commit "Contact form rework, daily email cap, menu fixes, cheaper chat
+// model"; the long JSDoc comments and the biome-ignore line are the original author's, and the
+// file does not name its source.
+// Leans on: motion/react (the animation library formerly called Framer Motion), cn() in
+// lib/utils.ts. Note that `useReducedMotion` here is Motion's own hook, which reads the operating
+// system's "reduce motion" setting. It is not the site's hook of the same name in
+// components/site/use-reduced-motion.ts, which also follows the menu's Motion switch.
 /**
  * Glyph keyframes. Every path shares the same command structure
  * (M + 4 cubic curves + Z) so Motion can interpolate the `d` attribute
@@ -38,9 +48,12 @@ const twinkle =
 
 /** One shared timeline for the whole glyph, so the morph, the breathing
  *  scale, and the twinkle stay choreographed. */
+// GLYPH_CYCLE is seconds per full morph. GLYPH_TIMES places the five keyframes (sparkle, blobA,
+// circle, blobB, sparkle) along it as fractions: the circle lands at 0.5, the midpoint.
 const GLYPH_CYCLE = 4;
 const GLYPH_TIMES = [0, 0.3, 0.5, 0.7, 1];
 
+// The props: every <div> attribute plus the three below.
 interface ThinkingIndicatorProps extends HTMLAttributes<HTMLDivElement> {
   /** Status words cycled through while the indicator is visible, e.g.
    *  `["Thinking", "Reasoning", "Planning"]`. Pass a single word to pin
@@ -53,8 +66,15 @@ interface ThinkingIndicatorProps extends HTMLAttributes<HTMLDivElement> {
   showIcon?: boolean;
 }
 
+// Pattern: forwardRef lets a parent pass `ref={...}` and receive this component's outer <div>.
+// A plain function component cannot take a ref through props in older React; forwardRef(fn)
+// wraps it so `ref` arrives as a second argument. The two generics are <element type, props type>.
+// (React 19 also accepts ref as a normal prop; vendored code keeps the older form.)
 const ThinkingIndicator = forwardRef<HTMLDivElement, ThinkingIndicatorProps>(
   ({ className, words, interval = 3200, showIcon = true, ...props }, ref) => {
+    // Pattern: useState returns [current value, setter]. Calling the setter re-renders the component
+    // with the new value. `index` counts which word is showing. useId makes a unique id for the SVG
+    // gradient, so two indicators on one page do not share one.
     const [index, setIndex] = useState(0);
     const gradientId = useId();
     // Reduced motion drops the glyph morph, the shimmer sweep, and the word
@@ -62,12 +82,17 @@ const ThinkingIndicator = forwardRef<HTMLDivElement, ThinkingIndicatorProps>(
     // movement.
     const reduceMotion = useReducedMotion() ?? false;
 
+    // The word on screen now, and the longest word, which reserves the label's width (see the JSX).
     const word = words.length > 0 ? words[index % words.length] : "";
     const longestWord = words.reduce(
       (a, b) => (a.length >= b.length ? a : b),
       "",
     );
 
+    // A timer that advances `index` every `interval` ms. The returned function is the cleanup: React
+    // calls it when the component leaves or the dependencies change, so the timer never leaks.
+    // Pattern: `setIndex((i) => ...)` passes a function instead of a value, so it always works from
+    // the latest index, not the one this closure captured when the timer was made.
     useEffect(() => {
       if (reduceMotion || words.length <= 1) {
         return;
@@ -95,6 +120,10 @@ const ThinkingIndicator = forwardRef<HTMLDivElement, ThinkingIndicatorProps>(
         {/* Static announcement: the cycling word display below is aria-hidden
             so screen readers hear one announcement instead of one per cycle. */}
         {words.length > 0 && <span className="sr-only">{words[0]}…</span>}
+        {/* Pattern: `cond && <X />` renders X only when cond is true; `cond ? <A /> : <B />` picks one
+            of two. `<>...</>` is a fragment: a wrapper that
+            groups siblings without adding an element. `motion.path` is an SVG <path> that Motion can
+            animate: `animate` lists keyframes, `transition` says how long and how eased. */}
         {showIcon && (
           /* The glyph is exactly one line box tall (1lh), so it always
              matches the label's rendered height; the em attributes are a
@@ -194,6 +223,10 @@ const ThinkingIndicator = forwardRef<HTMLDivElement, ThinkingIndicatorProps>(
             {reduceMotion ? (
               <span className="col-start-1 row-start-1">{words[0]}</span>
             ) : (
+              /* AnimatePresence lets a child play its `exit` animation before it is removed. Changing
+                 `key={word}` makes React treat each word as a new element, so the old word exits upward
+                 while the new one enters from below. (A plain comment, not the JSX kind in braces: this
+                 spot is inside the ternary's parentheses, which is still JavaScript.) */
               <AnimatePresence initial={false} mode="popLayout">
                 <motion.span
                   animate={{
@@ -252,6 +285,7 @@ const ThinkingIndicator = forwardRef<HTMLDivElement, ThinkingIndicatorProps>(
   },
 );
 
+// The name React DevTools shows; forwardRef components would otherwise show as "ForwardRef".
 ThinkingIndicator.displayName = "ThinkingIndicator";
 
 export { ThinkingIndicator };

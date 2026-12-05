@@ -30,21 +30,33 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 //     publishes --ph-scale), so it renders as on a real phone. A cross-origin frame cannot report
 //     a refusal (X-Frame-Options), so if load never fires within LIVE_TIMEOUT the phone says so
 //     and offers a new tab. github.io frames fine today (checked 2026-11-03).
+//
+// Used by: app/sections/phones.tsx, which passes the shots, the list's label and the server
+// rendered head as children. Uses: PHONES and HOVER (lib/site.ts), useReducedMotion, phones.css.
 
-const ADVANCE_MS = 5000;
-const LIVE_W = 360;
-const LIVE_TIMEOUT = 15000;
-const SWIPE_PX = 40;
+const ADVANCE_MS = 5000; // auto-advance: a new screen every 5s
+const LIVE_W = 360; // the live page is laid out 360 css px wide, then scaled to the screen
+const LIVE_TIMEOUT = 15000; // no load event after 15s: say the live page failed
+const SWIPE_PX = 40; // a sideways drag shorter than this is a click, not a swipe
 
 // Flat sticker fills from the project fan's palette (globals.css .ink-card[data-fill]): the two
 // site pages on paper, the game screens alternating apricot and berry-soft.
+// Returns one fill name per shot, in order. Called once per render by PhoneStage.
 const fills = (shots: readonly PhoneShot[]) => {
   let game = 0;
   return shots.map(s => (s.where === 'Site' ? 'paper' : game++ % 2 ? 'berry-soft' : 'apricot'));
 };
 
+// "Try it live" as a small state machine: off (captures showing), loading (iframe mounted, no
+// load event yet), ready (loaded) or failed (LIVE_TIMEOUT passed first).
 type Live = 'off' | 'loading' | 'ready' | 'failed';
 
+// Pattern: state or ref. useState values (page, auto, live, ...) are what the markup depends on,
+// so setting one re-renders. useRef values (the DOM nodes, the drag start, the swiped flag) are
+// boxes read and written through `.current` that never cause a render: right for things only the
+// event handlers need. (More in components/chat/chat-panel.tsx.)
+// Pattern: useCallback(fn, []) hands back the same function object on every render, not a new
+// one each time; `stop` and `go` are kept stable that way.
 export function PhoneStage({ shots, label, children }: { shots: readonly PhoneShot[]; label: string; children: ReactNode }) {
   // One object, so the screen showing, the one sliding out and the direction change together.
   const [page, setPage] = useState<{ sel: number; prev: number; dir: 1 | -1 }>({ sel: 0, prev: -1, dir: 1 });
@@ -65,14 +77,16 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
   const count = shots.length;
   const shot = shots[sel];
   const nextShot = shots[(sel + 1) % count];
-  const hover = HOVER.phones[shot.title];
+  const hover = HOVER.phones[shot.title]; // the link under the phone: this screen on the live site
 
+  // Ends auto-advance for good; called on any hover, focus, tap or key inside the stage.
   const stop = useCallback(() => setAuto(false), []);
   // Every change goes through here. Without a direction, a later screen pages forward and an
   // earlier one back.
   const go = useCallback((n: number, d?: 1 | -1) => {
     setPage(p => (n === p.sel ? p : { sel: n, prev: p.sel, dir: d ?? (n > p.sel ? 1 : -1) }));
   }, []);
+  // A visitor's choice (as against auto-advance): stop the timer, then go. Used by the tabs and step.
   const pick = (n: number, d?: 1 | -1) => { stop(); go(n, d); };
   // The screen's own paging (click, swipe, arrow keys): one step either way, wrapping.
   const step = (d: 1 | -1) => {
@@ -110,6 +124,10 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
     return () => io.disconnect();
   }, [shots]);
 
+  // Auto-advance. Pattern: an effect with dependencies. When any value in the list at the end
+  // changes, React runs the cleanup (clearInterval) and then the effect again, so the timer only
+  // exists while all four conditions hold. The updater form, setPage(p => ...), reads the current
+  // page inside the timer; a plain `sel` here would be the stale value from when the timer was made.
   useEffect(() => {
     if (!auto || !inView || reduced || live !== 'off') return;
     const t = window.setInterval(() => setPage(p => ({ sel: (p.sel + 1) % count, prev: p.sel, dir: 1 })), ADVANCE_MS);
@@ -125,12 +143,17 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
     return () => ro.disconnect();
   }, [live]);
 
+  // The live page's timeout: still 'loading' after LIVE_TIMEOUT means 'failed'. A late load event
+  // still turns it to 'ready' (the iframe's onLoad below).
   useEffect(() => {
     if (live !== 'loading') return;
     const t = window.setTimeout(() => setLive(l => (l === 'loading' ? 'failed' : l)), LIVE_TIMEOUT);
     return () => window.clearTimeout(t);
   }, [live]);
 
+  // Keys on a tab in the list: the arrows move one tab (wrapping), Home and End jump to the ends,
+  // and focus follows the selection. The object literal is a lookup table from key name to the
+  // wanted index; any other key gives undefined and is left alone.
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     const last = shots.length - 1;
     const next = { ArrowDown: sel + 1, ArrowRight: sel + 1, ArrowUp: sel - 1, ArrowLeft: sel - 1, Home: 0, End: last }[e.key];
@@ -149,6 +172,7 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
     swiped.current = false;
     drag.current = { x: e.clientX, y: e.clientY };
   };
+  // A swipe counts only if it went at least SWIPE_PX sideways and more sideways than up or down.
   const onUp = (e: PointerEvent<HTMLButtonElement>) => {
     const from = drag.current;
     drag.current = null;
@@ -172,6 +196,9 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
     <div ref={stageRef} className="ph-stage">
       {children}
       <div className="ph-list ink-card" role="tablist" aria-label={label} aria-orientation="vertical">
+        {/* Pattern: a callback ref. React calls `ref={el => ...}` with each button's DOM node, which
+            fills tabs.current so onKey can focus tab n. tabIndex 0 on the selected tab and -1 on the
+            rest is the "roving tabindex": Tab reaches the list once, the arrows move inside it. */}
         {shots.map((s, n) => (
           <button
             key={s.src}
@@ -313,4 +340,5 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
   );
 }
 
+// Unused as of 2026-12-04: nothing imports the default export (phones.tsx imports it by name).
 export default PhoneStage;

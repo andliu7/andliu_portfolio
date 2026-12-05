@@ -11,6 +11,11 @@ import './review.css';
 // and this component mounts the parts that need script: the day rail, the phone thumb bar, the
 // resume's landing (the timeline's spotlight moved to use-horizontal-scroll.ts).
 // Still to do, some quiet day: move each proposal's CSS into its section's own file.
+//
+// Used by: app/layout.tsx (one <Review /> at the end of <body>).
+// Uses: getLenis from app/smooth.ts (the rail scrubs the page through it), the Sun and Moon
+// icons from lucide-react, and review.css (class prefix rv-).
+// In this file: Review mounts DayRail (which draws Celestial) and ThumbBar, and runs useLanding.
 
 export default function Review() {
   // Nothing on the server and on the first client render (the rail measures the page), then on.
@@ -18,7 +23,9 @@ export default function Review() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       setOn(true);
-      window.dispatchEvent(new Event('rv:flags')); // the island scene frames itself on this (island-scene.tsx Framing)
+      // The island scene framed itself on this event (island-scene.tsx Framing).
+      // Unused as of 2026-12-04: that scene is retired (components/site/island3d), nothing listens.
+      window.dispatchEvent(new Event('rv:flags'));
     });
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -45,6 +52,7 @@ const DAY: { id: string; label: string | null; hour: number }[] = [
 ];
 const END_HOUR = 23.98;
 
+// A decimal hour as clock text: 19.25 gives "7:15 PM". Called by DayRail's paint.
 function clock(hour: number) {
   const total = Math.round(hour * 60 / 5) * 5; // five-minute steps, so the text is calm
   const h = Math.floor(total / 60) % 24, m = total % 60;
@@ -67,8 +75,13 @@ const STARS = [{ x: 22, y: 20, t: 2100 }, { x: 68, y: 16, t: 2600 }, { x: 80, y:
 type Body = { side: -1 | 1; spin: number };
 const MOON: Body = { side: -1, spin: 25 };
 const SUN: Body = { side: 1, spin: 120 };
+// The CSS translate for a body `angle` radians down its side of the arc (0 is the middle of
+// the disc, a quarter turn is out of sight).
 const arcAt = (side: number, angle: number) => `translate(${side * ARC * Math.sin(angle)}%, ${ARC * (1 - Math.cos(angle))}%)`;
+// An easing curve from 0 to 1 that goes a little past 1 before settling: the overshoot.
 const easeOutBack = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+// The 31 keyframes of one body's flight, for element.animate (the browser's Web Animations
+// API): position on the arc, spin and fade, setting (rising false) or rising. Called by Celestial.
 const frames = (body: Body, rising: boolean): Keyframe[] => Array.from({ length: 31 }, (_, i) => {
   const t = i / 30;
   const away = rising ? 1 - easeOutBack(t) : t * t * t; // how far down the arc, 0 at the middle of the disc
@@ -78,8 +91,13 @@ const frames = (body: Body, rising: boolean): Keyframe[] => Array.from({ length:
     opacity: rising ? Math.min(1, t / 0.3) : t < 0.55 ? 1 : (1 - t) / 0.45,
   };
 });
+// True under reduced motion, from the OS setting or the site's own switch.
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
 
+// The disc with the sun, the moon and the two skies. Rendered by DayRail, which passes `night`;
+// when that prop flips, the layout effect below flies one body out and the other in.
+// Pattern: `was` is a ref that remembers the last value of the prop, so the effect can tell a
+// real change from the first run. (Refs versus state: see components/chat/chat-panel.tsx.)
 function Celestial({ night }: { night: boolean }) {
   const sunRef = useRef<HTMLSpanElement>(null);
   const moonRef = useRef<HTMLSpanElement>(null);
@@ -120,6 +138,7 @@ function Celestial({ night }: { night: boolean }) {
   }, []);
   useEffect(() => () => { flight.current.forEach(a => a.cancel()); flight.current = []; }, []);
 
+  // Where a body sits when nothing is animating: in the middle of the disc, or down its arc.
   const rest = (body: Body, up: boolean) => ({ transform: up ? 'none' : arcAt(body.side, Math.PI / 2), opacity: up ? 1 : 0 });
   return (
     <span className="rv-sun-disc">
@@ -133,6 +152,9 @@ function Celestial({ night }: { night: boolean }) {
   );
 }
 
+// The rail itself: a track with a dot per section and the sun riding down it as the page
+// scrolls. Rendered by Review. `ticks` and `night` are state because the markup depends on them;
+// the sun's position and the clock text are written straight to the DOM in paint.
 function DayRail() {
   const railRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -148,6 +170,8 @@ function DayRail() {
     let lastText = '';
     let lastNight = false;
 
+    // Reads where each section starts (page y) and rebuilds `stops` and the dots. Runs on mount
+    // and after the page's height changes. flatMap with [] or [x] is a filter and a map in one.
     const measure = () => {
       max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const found = DAY.flatMap(d => {
@@ -159,6 +183,8 @@ function DayRail() {
       paint();
     };
 
+    // Moves the sun and updates the clock for the current scroll position. Called by measure
+    // and, at most once per frame, by onScroll (the rAF throttle: see app/motion.tsx reveals).
     const paint = () => {
       frame = 0;
       const y = Math.min(max, Math.max(0, window.scrollY));
@@ -193,6 +219,7 @@ function DayRail() {
     // Drag the sun (or press anywhere on the rail) to scrub the page: a timeline is a control.
     const rail = railRef.current;
     let dragging = false;
+    // Scrolls the page to the point on the rail under the pointer. Called by move and click.
     const seek = (e: PointerEvent | MouseEvent) => {
       const inner = innerRef.current;
       if (!inner) return;
@@ -269,6 +296,9 @@ function DayRail() {
 // ---------------------------------------------------------------------------------------------
 // 05 The résumé lands. The card waits below its place until its cell is a third on screen.
 // ---------------------------------------------------------------------------------------------
+// A custom hook, called by Review. It adds .rv-landed to the résumé section the first time 35%
+// of the card's cell is on screen (threshold: 0.35), and review.css moves the card into place.
+// (IntersectionObserver: see app/motion.tsx.)
 function useLanding(on: boolean) {
   useEffect(() => {
     if (!on) return;

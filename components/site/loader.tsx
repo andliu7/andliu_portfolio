@@ -48,6 +48,12 @@ import { PREFS } from './handoffs';
 // Performance marks for the perf harness: loader:start, loader:lift (the pan starts and the hero
 // is uncovered), loader:end.
 
+// How to read this file: BERRY, STYLE and MARKUP are strings of HTML, and SCRIPT is a string of
+// JavaScript. The ${...} parts inside the backtick strings are filled in here, in TypeScript,
+// when the module loads (so ${CAP_MS} becomes 7000 in the text); the browser then runs the
+// finished text. Nothing in SCRIPT is type checked.
+// Used by: app/layout.tsx. Uses: A11Y (lib/site.ts) for the word, PREFS.seen (handoffs.ts).
+
 const MIN_MS = 1200;
 const CAP_MS = 7000;
 const HOLD_MS = 160;
@@ -62,6 +68,9 @@ const MARKUP = `<div class="loader" aria-hidden="true">${STYLE}<div class="loade
 // ES5 on purpose: it runs before any bundle, in whatever browser arrives. Reading el.offsetWidth
 // before adding is-wiping forces a style pass, so the sheets have a start position to transition
 // from even if no frame was painted yet (otherwise they would jump straight off screen).
+// Its functions, in the order they run: poll() notes which of the five steps are done, target()
+// adds up their weights (or returns 100 past CAP_MS), tick() eases the number shown toward that
+// every frame, lift() starts the pan and sets html.is-loaded, done() removes the sheet.
 const SCRIPT = `(function(){
 var d=document.documentElement,root=document.currentScript&&document.currentScript.previousElementSibling;
 var P=window.performance;function mark(n){if(P&&P.mark)P.mark(n)}
@@ -96,6 +105,8 @@ requestAnimationFrame(function(){if(!reduced)el.classList.add('is-running');tick
 setTimeout(lift,${CAP_MS + 1500});
 })();`;
 
+// The component only prints an empty div and the inline script after it; the script finds that
+// div as its previous sibling and fills it. `<>...</>` is a fragment: two siblings, no wrapper.
 export function Loader() {
   return <>
     <div className="loader-root" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />
