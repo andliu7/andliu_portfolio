@@ -340,7 +340,7 @@ export async function init(ctx){
         }
         prev = p;
       }
-      for(let k=b.a; k<=b.b; k++){ const p = pts[k]; for(const s of [-1, 1]) if(k % 2 === 0) ctx.colliders.push({ kind:'circle', x:p.x - p.tz*s*4.1, z:p.z + p.tx*s*4.1, r:0.35 }); }
+      for(let k=b.a; k<=b.b; k++){ const p = pts[k]; for(const s of [-1, 1]) if(k % 2 === 0) ctx.colliders.push({ kind:'circle', x:p.x - p.tz*s*4.1, z:p.z + p.tx*s*4.1, r:0.35, barrier:true }); }
       for(let k=b.a; k<=b.b; k+=8){ const p = pts[k]; if(Lay.landAt(p.x, p.z)) continue; for(const s of [-1, 1]) piles.push({ x:p.x - p.tz*s*3.3, y:-1.0, z:p.z + p.tx*s*3.3 }); }
     }
     const wood = flatMat();
@@ -616,7 +616,8 @@ export async function init(ctx){
     for(const z of zones){
       const f = frameOf(z); const g = new THREE.Group(); g.position.set(z.x, 0, z.z); g.rotation.y = f.ang; scene.add(g);
       const W = (lx, lz) => f.w(lx, lz);
-      const boardAt = (lx, lz, w, h, draw, o={}) => { glowSign(board(g, lx, lz, w, h, draw, o)); const [bx, bz] = W(lx, lz); solidBox(bx, bz, f.ang + (o.rot || 0), w+0.4, 0.5, 3); };
+      const boardAt = (lx, lz, w, h, draw, o={}) => { glowSign(board(g, lx, lz, w, h, draw, o)); const [bx, bz] = W(lx, lz); solidBox(bx, bz, f.ang + (o.rot || 0), w+0.4, 0.5, 3);
+        ctx.colliders[ctx.colliders.length - 1].barrier = true; };   // glance off signs: some stand at the road's edge, and Blueberry's reaches into the race loop
       switch(z.id){
         case 'blueberry': {
           if(!house(z, f, g, { w:12, d:8, h:6, color:'#6d80e0', roofColor:'#2c3a8f' })){   // the houses.js design has its own giant berry
@@ -624,8 +625,8 @@ export async function init(ctx){
             for(let i=0;i<5;i++){ const a = i/5*Math.PI*2; const c = mesh(new THREE.ConeGeometry(0.35, 0.9, 6), '#23306b', Math.cos(a)*0.55, 11.7, Math.sin(a)*0.55, g); c.rotation.z = Math.cos(a)*0.8; c.rotation.x = -Math.sin(a)*0.8; }
           }
           boardAt(-5.5, 7, 5.4, 3, DRAW.blueberry, { animate:true, rot:0.25 });
-          // the team of five
-          [-3,-1.5,0,1.5,3].forEach((lx, i) => { const [x, zz] = W(lx + 3, 6.5 + (i%2)*0.8); berry(x, zz); });
+          // the team of four
+          [-2.25,-0.75,0.75,2.25].forEach((lx, i) => { const [x, zz] = W(lx + 3, 6.5 + (i%2)*0.8); berry(x, zz); });
           // benzene sculpture
           const mol = new THREE.Group(); mol.position.set(7.5, 2.6, 4); g.add(mol);
           for(let i=0;i<6;i++){ const a = i/6*Math.PI*2; ball(0.38, '#3d3d4a', Math.cos(a)*1.4, Math.sin(a)*1.4, 0, mol, 14); const s = cyl(0.09, 0.09, 1.4, '#c9ced8', Math.cos(a+Math.PI/6)*1.21, Math.sin(a+Math.PI/6)*1.21, 0, mol, 8); s.rotation.z = a + Math.PI/6; }

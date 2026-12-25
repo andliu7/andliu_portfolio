@@ -109,7 +109,9 @@ body:has(#start:not([hidden])) .hud{opacity:0;pointer-events:none}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (pointer:coarse){#start .keys{display:none}}
 #game-root{position:fixed;inset:0;z-index:8;pointer-events:none}
-#game-root > *{pointer-events:auto}
+/* No pointer-events rule for what goes in here. There was one ("> * auto"), and it turned every game's
+   full-screen wrapper into an invisible sheet over the canvas that ate all mouse look during a race, a
+   hunt, the tour and the tutorial (found 2026-12-25). Things that need clicks carry .on (games/ui.js). */
 </style>
 </head>
 <body>

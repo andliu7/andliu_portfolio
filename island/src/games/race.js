@@ -113,7 +113,7 @@ export function setup(ctx, reg){
     bar.castShadow = true; g.add(bar);
     if(k){ const num = H.label(String(k), '#1f2a44', '#fffaf0'); num.scale.set(1.9, 0.54, 1); num.position.y = 4.9; g.add(num); }
     // the posts are solid, so a gate is a real gate
-    for(const s of [-1, 1]) H.solidCircle(p.x - p.tz*s*POST, p.z + p.tx*s*POST, 0.3, 4);
+    for(const s of [-1, 1]){ H.solidCircle(p.x - p.tz*s*POST, p.z + p.tx*s*POST, 0.3, 4); ctx.colliders[ctx.colliders.length - 1].barrier = true; }   // barrier: glance off, never bounce (car.js)
     gates.push({ k, idx, x: p.x, z: p.z, tx: p.tx, tz: p.tz, g, postMat, flagMat });
   }
 

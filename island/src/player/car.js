@@ -275,12 +275,12 @@ export function init(ctx){
   // ai = the call autopilot is driving: it finds its own way round things, so it never bounces.
   function resolveCar(dt, skip = null, ai = false){
     const x0 = car.x, z0 = car.z;
-    let hit = false;
+    let hit = false, soft = false, fwd = null;   // soft: a track wall, a bridge rail, a gate post, a sign or the waterline; fwd: a race wall's lap direction. See below
     for(const c of ctx.colliders){
       if(skip?.(c)) continue;
       if(c.kind === 'circle'){
         const dx = car.x - c.x, dz = car.z - c.z, d = Math.hypot(dx, dz), m = R_CAR + c.r;
-        if(d < m && d > 1e-5){ car.x = c.x + dx/d*m; car.z = c.z + dz/d*m; hit = true; }
+        if(d < m && d > 1e-5){ car.x = c.x + dx/d*m; car.z = c.z + dz/d*m; hit = true; soft ||= !!(c.barrier || c.shore); }
       } else {
         const co = Math.cos(c.ang), si = Math.sin(c.ang);
         const dx = car.x - c.x, dz = car.z - c.z;
@@ -290,7 +290,7 @@ export function init(ctx){
         if(d < R_CAR){
           if(d < 1e-5){ const px = c.hw - Math.abs(lx), pz = c.hd - Math.abs(lz); if(px < pz){ lx = Math.sign(lx||1)*(c.hw + R_CAR); } else { lz = Math.sign(lz||1)*(c.hd + R_CAR); } }
           else { lx = cx + ex/d*R_CAR; lz = cz + ez/d*R_CAR; }
-          car.x = c.x + lx*co + lz*si; car.z = c.z - lx*si + lz*co; hit = true;
+          car.x = c.x + lx*co + lz*si; car.z = c.z - lx*si + lz*co; hit = true; soft ||= !!c.barrier; fwd = c.fwd ?? fwd;
         }
       }
     }
@@ -305,6 +305,21 @@ export function init(ctx){
     const first = !touching; touching = true;
     if(first) wall.hits++;
     const into = -vn/sp;                                // 1 = square on, 0 = grazing
+    // Things that line a road are there to keep you on it, so they turn you along it instead of
+    // stopping or bouncing you, however square the hit (2026-12-25: bouncing between the race walls
+    // left a human driver pinned; a stopped car cannot steer). The nose turns to the along-wall
+    // direction, plus a little away from the wall so it peels off. A race wall always picks the way
+    // the lap goes; a rail hit dead square on goes the way you are steering.
+    if(soft && !ai){
+      let ax = -nz, az = nx;                            // one of the two directions along the wall
+      const along = (vx*ax + vz*az)/sp;                 // -1..1, how much you already go that way
+      const left = wrap(Math.atan2(sg*ax, sg*az) - car.heading) > 0;   // heading grows turning left, and so does steer
+      if(fwd !== null && sg > 0 ? ax*Math.sin(fwd) + az*Math.cos(fwd) < 0 : Math.abs(along) < 0.35 && Math.abs(car.steer) > 0.2 ? left !== (car.steer*sg > 0) : along < 0){ ax = -ax; az = -az; }
+      if(first){ car.speed = sg*Math.max(sp*(1 - 0.35*into), Math.min(sp, 7)); if(sp > 5) softBump(0.4*into); }
+      car.heading = H.lerpAngle(car.heading, Math.atan2(sg*(ax + nx*0.2), sg*(az + nz*0.2)), 1 - Math.exp(-9*dt));
+      wall.slides++;
+      return;
+    }
     if(into > HEAD_ON){
       if(first && sp > 3){
         softBump(Math.min(1, sp/20));
@@ -377,7 +392,8 @@ export function init(ctx){
     car.speed = Math.max(-V.rev, Math.min(max, car.speed));
     const steerIn = ai ? ai.steer : st ? st.steer : (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     car.steer += (steerIn - car.steer) * Math.min(1, dt*10);
-    car.heading += car.steer * V.turn * dt * Math.max(-1, Math.min(1, car.speed/6));
+    // Steering needs some speed, but full lock comes early (3.5 m/s), so you can turn away after a bump.
+    car.heading += car.steer * V.turn * dt * Math.max(-1, Math.min(1, car.speed/(ai ? 6 : 3.5)));
     const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
     car.x += (fx*car.speed + knock.x)*dt; car.z += (fz*car.speed + knock.z)*dt;
     // exp(-rate*dt) fades the bounce by the same amount per second at any frame rate

@@ -895,7 +895,7 @@ export function build(ctx, kit){
       { name:'Package Works', sub:'chem-core, curriculum, validators and interaction', w:17, h:4.6, roof:'sawtooth', teeth:3, tooth:1.8, rise:1.3,
         wall:'#f1eefb', floor:'#d9d6e3', floor2:'#8f8aa6', floorKind:'terrazzo', accent:'#6c4fb0', rib:'#4b3a7c', ceil:'#e9e4f7',
         plaqueY:3.95, build: R => packages(R, debug) },
-      { name:'Pitch Room', sub:'The 19-slide investor deck and the team of five', w:15, shape:'chamfer', chamfer:2.6, h:4.8, roof:'coffer',
+      { name:'Pitch Room', sub:'The 19-slide investor deck and the team of four', w:15, shape:'chamfer', chamfer:2.6, h:4.8, roof:'coffer',
         wall:'#f6efe4', floor:'#6d4a6e', floor2:'#634265', floorKind:'herring', accent:'#35a36a', rib:'#e8dcc8', ceil:'#fbf5ea',
         plaque:false, build: R => pitch(R, debug) },
     ],
@@ -956,7 +956,7 @@ export function build(ctx, kit){
     R.tick(dt => { flip += (flipT - flip)*(1 - Math.exp(-6*dt)); card.rotation.y = flip*Math.PI + Math.sin(performance.now()/900)*0.08; });
     R.use({ key:'flip', x:-4.6, z:3.4, r:1.6, y:2.9, label:'Flip the first flashcard', hit:card, fn(){ flipT = flipT ? 0 : 1; } });
     R.lamp('floor', 6.6, 1.6, 2.6); R.lamp('floor', -6.8, 1.6, -0.6);
-    R.stop('Blueberry', 'Blueberry is an AI-assisted organic chemistry learning platform. Andrew co-founded it and leads product and learning design for a team of five.', 0, 5.2, -2.4);
+    R.stop('Blueberry', 'Blueberry is an AI-assisted organic chemistry learning platform. Andrew co-founded it and leads product and learning design for a team of four.', 0, 5.2, -2.4);
     R.stop('The molecule renderer', 'Blueberry draws its structures with a custom SVG molecule renderer. The screen redraws the molecule above you bond by bond. Press F at the pedestal to switch molecules.', 5.2, 3.8, -0.9);
     R.stop('Where it started', 'It began as a flashcard tool for classmates. Flip the card in the case to see the kind of question it asked.', -4.6, 3.1, 2.2);
   }
@@ -1169,7 +1169,7 @@ export function build(ctx, kit){
     R.stop('Supabase', 'Everything is stored on Supabase with row-level security, so each person gets only their own rows. Ask the vault and see which drawer opens.', 6.6, 4.0, R.back + 1.5);
   }
 
-  // ---------- 4. Pitch room: a stage with the investor deck, the team of five at their table ----------
+  // ---------- 4. Pitch room: a stage with the investor deck, the team of four at their table ----------
   function pitch(R, debug){
     const { THREE, H } = R;
     let slide = 0, lastUse = -10, auto = 0;
@@ -1186,24 +1186,24 @@ export function build(ctx, kit){
     R.tick((dt, t) => { auto += dt; if(t - lastUse > 6 && auto > 4.5){ auto = 0; slide = (slide + 1) % 19; scr.redraw(); } });
     // spotlights on the stage
     R.lamp('pendant', -2.4, 4.0, R.back + 2.2, { top:R.h }); R.lamp('pendant', 2.4, 4.0, R.back + 2.2, { top:R.h });
-    // the team of five around a round table, laptops open
+    // the team of four around a round table, laptops open
     const tx = 3.6, tz = 2.4;
     R.cyl(1.35, 1.35, 0.1, '#fffaf0', tx, 0.85, tz, R.s, 28); R.cyl(0.2, 0.34, 0.85, '#6b4a33', tx, 0.42, tz); R.solidR(tx, tz, 1.45);
-    const caps = ['#8fa2ff', '#ffd166', '#ff9fb2', '#b5e48c', '#ffffff'];
-    for(let k = 0; k < 5; k++){
-      const a = k/5*Math.PI*2 + 0.6, bx = tx + Math.sin(a)*2.0, bz = tz + Math.cos(a)*2.0;
+    const caps = ['#8fa2ff', '#ffd166', '#ff9fb2', '#b5e48c'];
+    for(let k = 0; k < 4; k++){
+      const a = k/4*Math.PI*2 + 0.6, bx = tx + Math.sin(a)*2.0, bz = tz + Math.cos(a)*2.0;
       R.blob(indigo, bx, bz, { face:a + Math.PI, scale:0.62, leaf:true, speed:2 + k*0.3 });
       const lp = R.group(tx + Math.sin(a)*0.95, 0.9, tz + Math.cos(a)*0.95); lp.rotation.y = a + Math.PI;
       H.box(0.44, 0.03, 0.3, '#c7cdd9', 0, 0, 0, lp); const sc = H.box(0.44, 0.3, 0.02, '#c7cdd9', 0, 0.15, -0.16, lp); sc.rotation.x = -0.25;
     }
-    R.float('Team of five', tx, 2.2, tz, { size:26, scale:0.9 });
+    R.float('Team of four', tx, 2.2, tz, { size:26, scale:0.9 });
     // audience chairs
     for(let r = 0; r < 2; r++) for(let k = 0; k < 4; k++){ const x = -5.6 + k*1.1, z = 0.6 + r*1.5; R.box(0.7, 0.08, 0.6, '#35a36a', x, 0.5, z); R.box(0.7, 0.6, 0.08, '#35a36a', x, 0.8, z + 0.28); for(const lx of [-0.3, 0.3]) R.box(0.05, 0.5, 0.05, '#2a2a33', x + lx, 0.25, z); }
     R.solid(-4.0, 1.35, 2.3, 1.2);
     R.blob('#ffb35c', -4.5, 0.55, { y:0.1, face:Math.PI, scale:0.6 });
     R.lamp('sconce', -6.9, 2.6, -2.2); R.lamp('sconce', 6.9, 2.6, -2.2);
     R.stop('The pitch', 'Blueberry has a 19-slide investor deck. Step up to the lectern and press F to click through it.', 0, 4.9, R.back + 1.0);
-    R.stop('Team of five', 'Andrew leads product and learning design for a team of five, the five blueberries at the table.', 3.6, 2.8, 2.4);
+    R.stop('Team of four', 'Andrew leads product and learning design for a team of four, the four blueberries at the table.', 3.6, 2.8, 2.4);
   }
 }
 

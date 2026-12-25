@@ -71,7 +71,7 @@ export function init(ctx){
     k = i; const s = STEPS[k]; s.enter?.();
     card.innerHTML = `<div class="tr-top"><div class="tr-eye">Tutorial · ${k + 1} of ${STEPS.length}</div></div>
       <div class="tr-dots" aria-hidden="true">${STEPS.map((_, j) => `<i class="${j < k ? 'done' : j === k ? 'cur' : ''}"></i>`).join('')}</div>
-      <h3 class="tr-title">${s.title}</h3><p class="tr-text">${s.text()}</p><div class="tr-row"></div>`;
+      <h3 class="tr-title">${s.title}</h3><p class="tr-text">${s.text()}</p><div class="tr-row"></div>${touch ? '' : '<p class="tr-text" style="margin:8px 0 0;font-size:12px"><kbd>Esc</kbd> frees the mouse for these buttons.</p>'}`;
     const row = card.querySelector('.tr-row');
     if(s.end) row.append(button('Explore', 'primary', stop), button('Tour all 12 buildings', '', () => { stop(); ctx.modules.games?.start('tour', { direct: true }); }));
     else { if(s.go) row.append(button('Take me there', 'primary', () => ctx.modules.menu?.go?.(s.go))); row.append(button('Skip tutorial', s.go ? '' : 'skip', stop)); }

@@ -34,7 +34,7 @@ export const CHATS = {
     hi: { lines:['Hi! Welcome to Blueberry Lab.', 'Want the chemistry pitch, or a joke?'],
       choices:[['The pitch', 'pitch'], ['A joke', 'joke'], ['Bye!', 'bye']] },
     pitch: { lines:['Blueberry started as a flashcard tool for classmates.',
-      'Now it is an AI-assisted organic chemistry learning platform. Andrew leads product for our team of five.',
+      'Now it is an AI-assisted organic chemistry learning platform. Andrew leads product for our team of four.',
       'You draw curved arrows, and RDKit.js grades your mechanism right in the browser.',
       'Here, a molecule, just like our custom SVG renderer draws them.'], give:'molecule',
       given:['You already have our molecule!', 'Push some electrons for us.'] },
@@ -119,7 +119,7 @@ const PORTRAIT = { team:'berry', brain:'brain', robot:'robot', tooth:'tooth', te
 // Voice: base pitch (Hz), pitch spread, oscillator type, ms per letter.
 export const TYPES = {
   team: { name:'Blueberry team', voice:[560, 0.35, 'sine', 42], lines:[
-    'We are a team of five. Andrew leads product!',
+    'We are a team of four. Andrew leads product!',
     'Organic chemistry, one step at a time.',
     'RDKit.js grades your mechanism right in the browser.',
     'Our molecules are drawn by a custom SVG renderer.',

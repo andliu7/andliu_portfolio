@@ -215,10 +215,39 @@ export function init(ctx){
   const bv = new THREE.Vector3(), bq = new THREE.Quaternion();
   const fpActive = () => fp.on && !target;             // a drone (setTarget) takes the camera back
   const locked = () => document.pointerLockElement === ctx.renderer.domElement;
-  function exitLock(){ try { if(locked()) document.exitPointerLock?.(); } catch(e){} }
+  // Mouse capture. A click on the island captures the mouse (Pointer Lock) and moving it then looks
+  // around. The game lets go by itself while a card, the menu, the bag or a talk box needs the cursor,
+  // or in a room, and takes it back right after (Andrew 2026-12-25: "sometimes the mouse gets
+  // disconnected from my view"). Browsers allow that without a new click only if the page let go; after
+  // Esc or alt-tab a click is needed, and the pill below says so.
+  const cap = { want:false, had:false, ours:false, asked:-1e9, fails:0 };   // want: he had it and never gave it up; had: held at the last event; ours: we are the ones letting go
+  function exitLock(){ try { if(locked()){ cap.ours = true; cap.asked = now(); document.exitPointerLock?.(); } } catch(e){} }
   function requestLock(){
+    cap.asked = now();
     try { const p = ctx.renderer.domElement.requestPointerLock?.(); if(p?.catch) p.catch(() => {}); } catch(e){}   // refused: drag still looks
   }
+  document.addEventListener('pointerlockchange', () => {
+    // Letting go twice in one frame fires this twice; only the first one, had -> not had, counts.
+    if(locked()){ cap.want = cap.had = true; cap.fails = 0; cap.ours = false; return; }
+    if(cap.had && !cap.ours) cap.want = false;
+    cap.had = cap.ours = false;
+  });
+  document.addEventListener('pointerlockerror', () => { if(++cap.fails > 5) cap.want = false; });
+  // Anything on screen that wants the cursor.
+  const uiUp = () => !!(ctx.modules.dialog?.busy?.() || ctx.modules.menu?.isOpen?.() || ctx.modules.inventory?.isOpen?.() || ctx.modules.tracker?.isOpen?.()
+    || document.querySelector('.gm-card.show, .gm-screen'));
+  const lookPill = document.createElement('div'); lookPill.className = 'pill'; lookPill.id = 'look-pill'; lookPill.textContent = 'Click to look around'; lookPill.hidden = true;
+  Object.assign(lookPill.style, { position:'fixed', left:'50%', top:'64px', transform:'translateX(-50%)', zIndex:'6', pointerEvents:'none' });
+  document.body.appendChild(lookPill);
+  const finePointer = matchMedia('(hover:hover) and (pointer:fine)').matches;
+  ctx.onUpdate((dt, t, mode) => {
+    if(mode === 'interior'){ lookPill.hidden = true; return; }   // rooms: the space lab captures the mouse for itself
+    const free = state.started && fpActive() && !uiUp();
+    if(locked()){ if(!free) exitLock(); }
+    // !cap.had: wait for the browser to tell us it was let go, and by whom, before asking again.
+    else if(cap.want && !cap.had && free && now() - cap.asked > 0.5 && document.hasFocus()) requestLock();
+    lookPill.hidden = !(finePointer && free && !locked() && !cap.want);
+  }, 89);
   // Hide the walker's head (character.js, if it offers it). Only then may the near plane come in,
   // so a wall he stands against stays solid; without it the default near plane clips the head.
   function hideHead(on){
@@ -247,16 +276,15 @@ export function init(ctx){
   function setFirstPerson(on){
     on = !!on;
     if(on === fp.on) return fp.on;
-    fp.on = on; shot = null;
+    fp.on = on; shot = null; held = false;
     if(on){ fp.yaw = state.player.heading || 0; fp.pitch = 0; fp.ly = fp.lp = 0; say('First person  (V to go back)'); }
-    else { exitLock(); say('Camera: ' + PRESETS[preset].label + '  (P to change)'); }
+    else { cap.want = false; exitLock(); say('Camera: ' + PRESETS[preset].label + '  (V for first person)'); }
     return fp.on;
   }
   function firstPerson(dt){
     const P = state.player, t = now();
     const car = state.mode === 'drive' ? ctx.modules.car?.car : null;
     hideHead(true);
-    if(locked() && ctx.modules.dialog?.busy?.()) exitLock();   // the dialog box wants its clicks
     let yaw, pitch, fov;
     if(car){
       fp.cy = fp.snap ? car.heading : dampAngle(fp.cy, car.heading, 7, dt);   // trails the car's turn slightly
@@ -420,7 +448,7 @@ export function init(ctx){
   const el = ctx.renderer.domElement;
   const drag = { active:false, pts:new Map(), pinch:0, moved:0 };
   try { el.style.touchAction = 'none'; } catch(e){}
-  const canUse = () => state.started && (!(ctx.modules.games?.active?.()) || preset === 'chase');   // a race keeps drag
+  const canUse = () => state.started && !uiUp();   // mini-games keep it too: you need to look round to hunt or race
   function orbitBy(dx, dy){
     const inside = state.mode === 'interior';
     if(!inside && fpActive()){ fpLook(dx, dy, 0.0045); return; }
@@ -429,7 +457,7 @@ export function init(ctx){
     if(inside){ o.yaw = clamp(o.yaw, -0.55, 0.55); o.pitch = clamp(o.pitch, -0.5, 0.5); }
     else {
       o.yaw = wrap(o.yaw); o.pitch = clamp(o.pitch, -0.62, 0.8);
-      if(holdOn && !held && preset !== 'chase'){ held = true; say('View held. P to recentre'); }
+      if(holdOn && !held && preset !== 'chase'){ held = true; say('View held. V twice resets it'); }
     }
     o.lastInput = now();
   }
@@ -465,6 +493,8 @@ export function init(ctx){
     if(!drag.pts.size){ drag.active = false; user.lastInput = iuser.lastInput = now(); }
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  // Alt-tab mid drag: the pointerup lands in the other window, so forget the button here.
+  addEventListener('blur', () => { drag.pts.clear(); drag.pinch = 0; drag.active = false; });
   el.addEventListener('contextmenu', e => e.preventDefault());
   // Trackpad pinch arrives as ctrl+wheel; stop the browser zooming the page. Core's wheel
   // listener still changes state.zoom on the island.
@@ -489,7 +519,7 @@ export function init(ctx){
   function setPreset(name, announce = true){
     if(!PRESETS[name]) return false;
     preset = name; user.yaw = 0; user.pitch = 0; held = false;
-    if(announce) say('Camera: ' + PRESETS[name].label + '  (P to change)');
+    if(announce) say('Camera: ' + PRESETS[name].label);
     return true;
   }
   function cycle(){
@@ -497,7 +527,7 @@ export function init(ctx){
     if(target){ held = false; user.yaw = user.pitch = 0; return preset; }   // the drone owns the view: P only recentres
     if(fp.on){ setFirstPerson(false); return preset; }     // P from first person goes back to the preset
     // A held view recentres first (P again then cycles). God view belongs to the drone: P only recentres it.
-    if(held || preset === 'god'){ held = false; say('Camera: ' + PRESETS[preset].label + '  (P to change)'); return preset; }
+    if(held || preset === 'god'){ held = false; say('Camera: ' + PRESETS[preset].label); return preset; }
     setPreset(ORDER[(ORDER.indexOf(preset) + 1) % ORDER.length]);
     return preset;
   }

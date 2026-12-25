@@ -4,7 +4,7 @@ export const GH = 'https://github.com/andliu7';
 export const ZONES = [
   { id:'blueberry', name:'Blueberry Lab', x:-3.8, z:-109.9, color:'#3b4f9e',
     eyebrow:'Aug 2026 to now · College Park', title:'Blueberry', role:'Founder and Product Lead',
-    bullets:['Turned a flashcard tool for classmates into an AI-assisted organic chemistry learning platform, leading product and learning design for a team of five.',
+    bullets:['Turned a flashcard tool for classmates into an AI-assisted organic chemistry learning platform, leading product and learning design for a team of four.',
       'React 19 and TypeScript monorepo split into chem-core, curriculum, validators and interaction packages, on Supabase with row-level security.',
       'Custom SVG molecule renderer, a curved-arrow mechanism trainer, and in-browser grading with RDKit.js.'],
     links:[['Visit Blueberry','https://andliu7.github.io/blueberry/'],['Source',GH+'/blueberry']] },

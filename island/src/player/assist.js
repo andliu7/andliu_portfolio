@@ -136,6 +136,7 @@ export function init(ctx){
           const p = r.pts[k], q = r.pts[k + 4], [ax, az] = tangent(r, k), [bx, bz] = tangent(r, k + 4);
           const x0 = p.x - az*s*4.1, z0 = p.z + ax*s*4.1, x1 = q.x - bz*s*4.1, z1 = q.z + bx*s*4.1;
           ctx.helpers.solidBox((x0 + x1)/2, (z0 + z1)/2, Math.atan2(x1 - x0, z1 - z0), 0.3, Math.hypot(x1 - x0, z1 - z0) + 0.1, 1.2);
+          ctx.colliders[ctx.colliders.length - 1].barrier = true;   // car.js: a rail turns you along it, it never bounces you
         }
       }
     }
@@ -192,7 +193,8 @@ export function barriers(ctx, input, { closed = false, half = 4.6, skip = null, 
     const mx = (a.x + b.x)/2, mz = (a.z + b.z)/2, L = Math.hypot(b.x - a.x, b.z - a.z) + 0.06, ang = Math.atan2(b.x - a.x, b.z - a.z);
     walls.setMatrixAt(s, m4.compose(v.set(mx, 0.31, mz), q.setFromAxisAngle(up, ang), sc.set(1, 1, L)));
     walls.setColorAt(s, i % 2 ? red : white);
-    const c = { kind: 'box', x: mx, z: mz, ang, hw: 0.2, hd: L/2, barrier: true }; ctx.colliders.push(c); added.push(c);
+    const c = { kind: 'box', x: mx, z: mz, ang, hw: 0.2, hd: L/2, barrier: true, fwd: ang };   // fwd: the lap's direction here, so the wall never turns a car round (car.js)
+    ctx.colliders.push(c); added.push(c);
     // Static twins in chunks of 12 so each body's bounding box stays small for the broadphase.
     if(s % 12 === 0){ body = new CANNON.Body({ type: CANNON.Body.STATIC }); bodies.push(body); world.addBody(body); }
     body.addShape(new CANNON.Box(new CANNON.Vec3(0.2, 0.4, L/2)), new CANNON.Vec3(mx, 0.4, mz), new CANNON.Quaternion().setFromEuler(0, ang, 0));
