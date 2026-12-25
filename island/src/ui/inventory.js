@@ -527,7 +527,8 @@ export function init(ctx){
   document.addEventListener('keydown', e => {
     if(open || !state.started || e.repeat || typing(e.target) || document.querySelector('#mn.on') || ctx.modules.menu?.isOpen?.()) return;
     const code = codeOf(e);
-    if(code === 'KeyI' || code === 'Tab'){ e.preventDefault(); show(); }
+    // Tab used to open the bag too. It is the browser's own "next control" key, and one key is enough.
+    if(code === 'KeyI'){ e.preventDefault(); show(); }
   });
 
   /* ---------- the scatter: shells on the beaches and a few lost things by the buildings ---------- */

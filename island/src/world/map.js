@@ -207,6 +207,17 @@ export async function init(ctx){
           c = mix(c, uDeep, smoothstep(4.0, 15.0, d));
           c = mix(c, uAbyss, smoothstep(150.0, 235.0, length(vW)));
           c *= 0.955 + 0.045*sin(vW.x*0.45 + w1*1.3) + 0.03*(big - 0.5);
+          // See into the shallows: in the first metre or so of water the sandy bed shows through,
+          // tinted by the water above it. sunlit follows the water's own brightness, so it fades at night.
+          float sunlit = clamp(uShallow.g*1.15, 0.0, 1.0);
+          vec3 bed = vec3(0.90, 0.80, 0.56)*mix(vec3(0.35, 0.45, 0.6), uShallow*1.25, sunlit);
+          c = mix(bed, c, smoothstep(-0.1, 1.7, d));
+          // Caustics: the bright wobbling net that sunlight draws on a shallow bed. Two bent sine
+          // waves multiplied together make the net; the power sharpens it into thin lines.
+          vec2 cp = vW*1.25;
+          float cn = sin(cp.x*1.3 + sin(cp.y*1.7 + uTime*0.9)*1.6 + uTime*0.6)*sin(cp.y*1.1 + sin(cp.x*1.9 - uTime*0.7)*1.6 - uTime*0.4);
+          float caust = pow(1.0 - abs(cn), 7.0)*(1.0 - smoothstep(0.6, 5.5, d))*smoothstep(-0.1, 0.5, d);
+          c += vec3(0.95, 1.0, 0.82)*caust*0.15*sunlit;
           // shore foam: width and strength vary along the shore
           float width = mix(0.35, 1.25, smoothstep(0.25, 0.8, big));
           float br = 0.22*sin(uTime*1.3 + vW.x*0.04 + vW.y*0.05);
@@ -665,7 +676,14 @@ export async function init(ctx){
           // The diner stands beside the lane, so the lane, pins and ball stay where bowling.js finds them.
           house(z, f, g, { w:9, d:7, h:4.2, color:'#fff4ea', roofColor:null, lx:7.3, lz:-3 });
           const lane = box(3.2, 0.08, 18, '#e8c79a', 0, 0.05, -2, g); lane.castShadow = false;
-          for(const sx of [-1.8, 1.8]){ const gut = box(0.4, 0.3, 18, '#b98a5a', sx, 0.15, -2, g); }
+          // Gutters: a dark channel each side, a little lower than the wood, with a low rail outside
+          // it, and a padded wall behind the pins. The numbers match SPEC in games/bowling-physics.js
+          // (laneHalf 1.6, railX 2.65, backZ -12.4), which is what the ball and pins collide with.
+          for(const sx of [-1, 1]){
+            const gut = box(1.05, 0.04, 19.5, '#6b4a33', sx*2.125, 0.03, -2.75, g); gut.castShadow = false;
+            box(0.16, 0.34, 19.5, '#b98a5a', sx*2.73, 0.17, -2.75, g);
+          }
+          { const deck = box(3.2, 0.04, 1.5, '#6b4a33', 0, 0.03, -11.75, g); deck.castShadow = false; box(5.62, 1.1, 0.3, '#3a2f45', 0, 0.55, -12.65, g); }
           boardAt(11, 6.5, 4.8, 2.8, DRAW.skills, { rot:-0.35 });
           const skills = ['Python','TypeScript','JavaScript','Kotlin','Java','SQL','React','Supabase','Postgres','Claude'];
           let k = 0;
@@ -815,7 +833,7 @@ export async function init(ctx){
     glowK = ctx.state.reduced ? want : glowK + Math.sign(want - glowK)*Math.min(Math.abs(want - glowK), dt/1.5);
     for(const m of signs) m.opacity = lerp(0.97, 0.86, glowK);
     if(padGlow) padGlow.opacity = lerp(0.9, 0.55, glowK);
-    if(waterMat) waterMat.uniforms.uGlow.value = lerp(0.05, 0.25, glowK);
+    if(waterMat) waterMat.uniforms.uGlow.value = lerp(0.05, 0.1, glowK);   // was 0.25: the night foam bloomed into a neon outline
     if(lampMat) lampMat.opacity = lerp(0.6, 0.3, glowK);
   }
 

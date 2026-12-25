@@ -53,24 +53,27 @@ const only = opt('only')?.split(',');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------------------------------------
-// Shots. Each: season / night, `prep(cap)` in the page once before it rolls, `secs`, and `cam(u)`
+// Shots. Each: season / night / time, `prep(cap)` in the page once before it rolls, `secs`, and `cam(u)`
 // for u in 0..1 returning { pos:[x,y,z], look:[x,y,z] } (strings of page code, run in the page).
+// `time` is the game's clock hour for the shot (0 to 24: 6 sunrise, 12 noon, 18 sunset). The game's day
+// runs on its own (a full day takes 20 minutes), so each shot sets its hour and freezes the clock:
+// the light is chosen, and it does not drift while the shot is filmed. Daylight for most, one golden hour.
 // The island is about 100 m across; the race loop (the outer ring road) runs near its rim.
 // ---------------------------------------------------------------------------------------------
 const SHOTS = [
   { // 1. Coming in from the sea: a long wide arc that descends toward the start arch.
-    name: 'arrive', season: 'summer', night: false, secs: 7,
+    name: 'arrive', season: 'summer', night: false, time: 9.5, secs: 7, // clear mid-morning
     cam: `u => { const e = ease(u), a = -2.3 + e*1.25, r = 210 - e*120, y = 120 - e*72;
       const g = cap.gate0; return { pos:[g.x*.35 + Math.cos(a)*r, y, g.z*.35 + Math.sin(a)*r], look:[g.x*(.2 + .5*e), 0, g.z*(.2 + .5*e)] }; }`,
   },
   { // 2. The race: chase a car round the loop, through the numbered gates, camera low and behind.
-    name: 'race', season: 'summer', night: false, secs: 7,
+    name: 'race', season: 'summer', night: false, time: 17.4, secs: 7, // golden hour: the low camera shows the sunset sky
     prep: `cap.drive((cap.gateIdx - 40 + cap.loop.length) % cap.loop.length, 17)`,
     cam: `u => { const c = cap.car, b = 13, s = Math.sin(c.heading), k = Math.cos(c.heading), side = Math.sin(u*Math.PI)*5;
       return { pos:[c.x - s*b + k*side, 7.5, c.z - k*b - s*side], look:[c.x + s*9, 1.2, c.z + k*9] }; }`,
   },
   { // 3. Spring in town: a slow low orbit over the plaza and the island's people (ctx.chars).
-    name: 'town', season: 'spring', night: false, secs: 5,
+    name: 'town', season: 'spring', night: false, time: 10.5, secs: 5,
     cam: `u => { const c = cap.crowd, a = 0.6 + u*0.85, r = 34, y = 21; return { pos:[c.x + Math.cos(a)*r, y, c.z + Math.sin(a)*r], look:[c.x, 1.5, c.z] }; }`,
   },
   { // 4. Inside one building (Andrew 2026-12-03, "add one view shot of the interior of one of the
@@ -79,12 +82,12 @@ const SHOTS = [
     // front left, easing in and down; it stays inside the room, clear of the exit portal. The room's
     // labels and the player are hidden (enterRoom below). The room sits at x = spawn.x, the molecule
     // at z = -2.4, 3.4 m up.
-    name: 'atrium', interior: 'blueberry', season: 'spring', night: false, secs: 4.5,
+    name: 'atrium', interior: 'blueberry', season: 'spring', night: false, time: 10.5, secs: 4.5, // indoors: the hour only sets up the next shot
     cam: `u => { const e = ease(u), cx = cap.room.x, a = -0.6 + e*0.55, r = 9.8 - e*1.2;
       return { pos:[cx + Math.sin(a)*r, 4.9 - e*0.5, -2.4 + Math.cos(a)*r], look:[cx + 0.3, 3.0, -2.4], fov:44 }; }`,
   },
   { // 5. One of the games: a roll down Skills Alley (bowling.js), the camera riding behind the ball.
-    name: 'bowling', season: 'spring', night: false, secs: 5,
+    name: 'bowling', season: 'spring', night: false, time: 14, secs: 5,
     prep: `window.__island.launchGame('bowling'); setTimeout(() => window.__island.gameDebug('start'), 0); cap.thrown = false;`,
     cam: `u => { const L = cap.lane; if (!L) return { pos:[0, 60, 60], look:[0, 0, 0] };
       if (u > 0.12 && !cap.thrown) { cap.thrown = true; window.__island.gameDebug('throw:0.5:0'); }
@@ -95,11 +98,11 @@ const SHOTS = [
       return { pos:[L.ox - dx*back + dz*side, h, L.oz - dz*back - dx*side], look:[L.ox + (L.cx - L.ox)*f, 0.4, L.oz + (L.cz - L.oz)*f] }; }`,
   },
   { // 6. Autumn: a wide high arc over the whole island, leaves falling.
-    name: 'autumn', season: 'autumn', night: false, secs: 5.5,
+    name: 'autumn', season: 'autumn', night: false, time: 15.5, secs: 5.5, // afternoon: a little warmth in the light, no haze
     cam: `u => { const a = 1.9 + u*1.0, r = 128, y = 100; return { pos:[Math.cos(a)*r, y, Math.sin(a)*r], look:[Math.cos(a)*22, -6, Math.sin(a)*22] }; }`,
   },
   { // 7. Winter, last: snow on the ground, a lower arc across the coast, fading back to the summer arrival.
-    name: 'winter', season: 'winter', night: false, secs: 5.5,
+    name: 'winter', season: 'winter', night: false, time: 11, secs: 5.5, // crisp, cool late-morning daylight
     cam: `u => { const a = 3.4 + u*0.82, r = 112, y = 58; return { pos:[Math.cos(a)*r, y, Math.sin(a)*r], look:[Math.cos(a)*18, 0, Math.sin(a)*18] }; }`,
   },
 ];
@@ -257,6 +260,9 @@ async function render() {
       const t0 = Date.now();
       const ok = await page.evaluate(async (s) => {
         const atm = window.__island.atmosphere; atm?.setSeason(s.season); atm?.setNight(s.night);
+        // The hour last (it overrides setNight's fast-forward), then stop the clock for the shot.
+        // `?.()` calls the function only if it exists, so this script still runs against an older game.
+        atm?.setTimeOfDay?.(s.time); atm?.freezeTime?.(true);
         if (window.__island.gameDebug && window.__island.gameState?.()) window.__island.stopGame?.();
         const cap = window.__cap; cap.route = null; cap.u = 0;
         cap.leaveRoom();
@@ -268,7 +274,7 @@ async function render() {
         cap.cam = (0, eval)(`(cap, ease) => (${s.cam})`)(cap, cap.ease);
         if (s.prep) (0, eval)(`(cap) => { ${s.prep} }`)(cap);
         return true;
-      }, { season: shot.season, night: shot.night, cam: shot.cam, prep: shot.prep || '', interior: shot.interior || '' });
+      }, { season: shot.season, night: shot.night, time: shot.time, cam: shot.cam, prep: shot.prep || '', interior: shot.interior || '' });
       if (!ok) throw new Error(`capture-island: could not enter the ${shot.interior} interior for the ${shot.name} shot`);
       await step(75); // 2.5 s for the season and the night to wash over, leaves to start falling
       await page.screenshot({ type: 'png' }); // thrown away: the first capture after a long run of steps can be a stale frame
@@ -335,8 +341,8 @@ function encode(seq) {
     ff(...input, ...vf, ...x264, '-pass', '1', '-f', 'mp4', NULL);
     ff(...input, ...vf, ...x264, '-pass', '2', '-movflags', '+faststart', join(OUT, `island-reel${suffix}.mp4`));
   }
-  // The poster: late in the arrival, once the haze has cleared and the whole loop is in view (the
-  // reel's first frame is mostly morning haze). Still the first chapter, so its caption holds; it
+  // The poster: late in the arrival, once the camera has come down and the whole loop is in view
+  // (the reel's first frame is mostly open sea). Still the first chapter, so its caption holds; it
   // is also what reduced motion shows.
   const poster = readdirSync(seq).sort()[Math.round(ALL[0].secs*FPS*0.7) - XFADE] || '00000.jpg';
   ff('-i', join(seq, poster), '-q:v', '5', join(OUT, 'island-reel.jpg'));

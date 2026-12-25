@@ -345,7 +345,7 @@ export function init(ctx){
 
   // Fake suspension: pitch (p), roll (r) and bounce (b) are damped springs driven by the motion.
   // Stiffness, damping and lean come from the vehicle, so the RV wallows and the speedster stays flat.
-  const spring = { p:0, pv:0, r:0, rv:0, b:0, bv:0, squash:0 };
+  const spring = { p:0, pv:0, r:0, rv:0, b:0, bv:0, squash:0, road:0 };
   function stepSpring(dt, accel, lateral){
     const k = V.k, d = V.d;
     spring.pv += (-k*spring.p - d*spring.pv - accel*0.2*V.pitch)*dt; spring.p += spring.pv*dt;
@@ -357,7 +357,12 @@ export function init(ctx){
     const pm = 0.12*V.pitch, rm = 0.12*V.roll;
     c.rotation.x = Math.max(-pm, Math.min(pm, spring.p));
     c.rotation.z = Math.max(-rm, Math.min(rm, spring.r));
-    const road = Math.abs(Math.sin(performance.now()*0.018))*0.025*Math.min(1, Math.abs(car.speed)/6);
+    // Road buzz: a small smooth bob whose phase advances with the distance driven (about one bob
+    // every 5 m), so it slows with the car and stops when the car stops. It used to be
+    // |sin(wall clock)|, whose sharp corner at the bottom of every bounce showed as a tick in the
+    // first person view, where the eye rides on the chassis.
+    spring.road = (spring.road + Math.abs(car.speed)*dt*1.25) % (Math.PI*2);
+    const road = (0.5 - 0.5*Math.cos(spring.road))*0.02*Math.min(1, Math.abs(car.speed)/6);
     c.position.y = road + spring.b;
     const s = Math.sin(spring.squash*Math.PI)*0.12*spring.squash;
     c.scale.set(1 + s, 1 - s*1.4, 1 + s);

@@ -467,7 +467,11 @@ ctx.modules.dialog.say({ name, lines:[string], portrait?:'berry'|'robot'|'tooth'
     CRT turning on, typewriter text, blinking ▼, F / Enter / click to advance. One at a time; queued.
 ctx.modules.dialog.open()   ctx.modules.dialog.busy() -> bool
 ctx.modules.atmosphere.setNight(bool), isNight(), setSeason('spring'|'summer'|'autumn'|'winter'), season()
-    bus 'atmosphere' { night, season }   (trees listen and recolour; lanterns light)
+    bus 'atmosphere' { night, season, hour }   (trees listen and recolour; lanterns light)
+    Day cycle (2026-12): one clock, 0..24 hours, a full day in 20 real minutes (constants at the top of
+    atmosphere.js). setTimeOfDay(hours), timeOfDay(), freezeTime(bool), timeFrozen(). setNight now
+    fast-forwards the clock to 22:00 or back to 09:00; isNight() is true after dark. The sun is placed
+    by atmosphere.js at frame order 96.5 (after core's 95 and art.js's 96). Same calls on __island.atmosphere.
 ctx.modules.trees?.setSeason(name)      (trees.js exposes this through map's module or ctx.expose)
 ctx.modules.garage.vehicles() -> [{ id, name }]   current() -> id   choose(id)   call()
 ctx.modules.drone.active() -> bool   land('here'|'me')
@@ -485,7 +489,7 @@ ctx.modules.inventory.add({ id, name, icon?, count?=1 }) -> bool   any module ca
 ctx.modules.inventory.has(id) -> count     remove(id, n=1)     items() -> [{ id, name, count }]
 ctx.modules.inventory.pickable(obj3d, { id, name, icon }) registers a world object that F picks up
 ctx.modules.inventory.nearest() -> { id, dist } | null     lets the character resolve F priority
-I or Tab opens the bag. bus 'inventory' { items } on change.
+I opens the bag (Tab no longer does, 2026-12). bus 'inventory' { items } on change.
 ```
 F priority when several things are in reach: dialog open > pickup within 1.6 m > NPC / pet > door > vehicle.
 

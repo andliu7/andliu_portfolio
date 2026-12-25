@@ -219,21 +219,23 @@ function leafAtlas(THREE){
     g.restore();
   };
   const dot = (x, y, r, c = '#ffffff') => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); g.fill(); };
-  at(CELLS.oak, () => {
-    stem(28);
-    for(let i=0; i<5; i++){
-      const y = 112 - i*19, s = i % 2 ? 1 : -1, a = s*0.95, len = 50 - i*3;
+  // A spray: a twig with side twigs and many small leaves, with gaps between them. The gaps are
+  // the point: sky and branches show through each card, so a crown reads as foliage. (The first
+  // oak and birch cells were a few big leaves that merged into one solid shape, and the crowns
+  // read as paper fans.) n side twigs, leaves of length len and half-width wid.
+  const spray = (n, len, wid, spread) => {
+    stem(14, 3);
+    for(let i=0; i<n; i++){
+      const y = 116 - i*(96/n), s = i % 2 ? 1 : -1, a = s*spread, reach = (40 - i*(22/n));
       g.save(); g.translate(64, y); g.rotate(a);
-      for(let k=0; k<4; k++) dot((k % 2 ? 7 : -7), -len*(0.25 + k*0.18), 11 - k);
-      g.restore(); almond(64, y, a, len, 14);
+      g.strokeStyle = GREY; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -reach); g.stroke();
+      for(let k=1; k<=3; k++){ const t = -reach*k/3; almond(0, t + len*0.2, (k % 2 ? 1 : -1)*0.75, len, wid, false); almond(0, t, (k % 2 ? -1 : 1)*0.6, len*0.9, wid, false); }
+      g.restore();
     }
-    almond(64, 34, 0, 32, 16);
-  });
-  at(CELLS.birch, () => {
-    stem(20, 3);
-    for(let i=0; i<8; i++) almond(64, 116 - i*12, (i % 2 ? 1 : -1)*0.85, 36, 15);
-    almond(64, 24, 0, 22, 12);
-  });
+    almond(64, 20, 0.25, len, wid, false); almond(64, 22, -0.3, len, wid, false);
+  };
+  at(CELLS.oak, () => spray(7, 17, 7.5, 1.0));
+  at(CELLS.birch, () => spray(8, 13, 6, 0.85));
   at(CELLS.cherry, () => {
     g.strokeStyle = GREY; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 124); g.lineTo(64, 70); g.lineTo(40, 30); g.moveTo(64, 70); g.lineTo(90, 36); g.stroke();
     for(const [x, y, r] of [[64, 92, 13], [40, 64, 14], [88, 62, 14], [62, 46, 15], [36, 28, 12], [90, 26, 12], [64, 16, 11]]){
@@ -247,9 +249,10 @@ function leafAtlas(THREE){
   });
   at(CELLS.pine, () => {
     stem(8, 5);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.lineCap = 'round';
-    for(let i=0; i<20; i++){
-      const y = 120 - i*5.6, len = 36 - i*0.9;
+    // needles with clear gaps between them, so a bough reads as needles and not as a green board
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3.6; g.lineCap = 'round';
+    for(let i=0; i<13; i++){
+      const y = 120 - i*8.6, len = 38 - i*1.5;
       for(const s of [-1, 1]){ g.beginPath(); g.moveTo(64, y); g.lineTo(64 + s*Math.sin(0.8)*len, y - Math.cos(0.8)*len); g.stroke(); }
     }
   });
@@ -366,8 +369,8 @@ export function build(ctx, spots, kit = {}){
     return material;
   }
   const atlas = leafAtlas(THREE);
-  const treeMat = windy(new THREE.MeshStandardMaterial({ color:'#ffffff', map:atlas, vertexColors:true, alphaTest:0.5, roughness:.85, side:THREE.DoubleSide }));
-  const treeDepth = windy(new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking, map:atlas, alphaTest:0.5 }));
+  const treeMat = windy(new THREE.MeshStandardMaterial({ color:'#ffffff', map:atlas, vertexColors:true, alphaTest:0.36, roughness:.85, side:THREE.DoubleSide }));   // 0.36, not 0.5: the sparse leaf cells average to under half coverage when small, and would vanish
+  const treeDepth = windy(new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking, map:atlas, alphaTest:0.36 }));
 
   /* ---------------- place every tree ---------------- */
   const tiles = new Map(), trees = [], counts = {};

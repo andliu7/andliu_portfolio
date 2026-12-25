@@ -210,6 +210,7 @@ export function init(ctx){
   const PMAX = 1.22;                                   // pitch clamp, about 70 degrees either way
   const fp = { on:false, was:false, snap:true, yaw:0, pitch:0, cy:0, ly:0, lp:0, fov:70, bob:0, lastInput:-1e9, hidden:false, near:camera.near };
   const eye = new THREE.Vector3(), fdir = new THREE.Vector3(), flook = new THREE.Vector3();
+  const rest = new THREE.Vector3(), sway = new THREE.Vector3();   // driver's eye: see firstPerson
   const blend = { t:1, pos:new THREE.Vector3(), quat:new THREE.Quaternion(), fov:38 };
   const bv = new THREE.Vector3(), bq = new THREE.Quaternion();
   const fpActive = () => fp.on && !target;             // a drone (setTarget) takes the camera back
@@ -263,7 +264,18 @@ export function init(ctx){
       yaw = fp.cy + fp.ly; pitch = clamp(-0.1 + fp.lp, -PMAX, PMAX); fov = 64;   // -0.1: a touch down, over the bonnet
       const seat = ctx.modules.car?.seat;
       // The driver's head: seat, his root 0.36 below it, head 1.38 above that.
-      if(seat?.parent){ seat.updateWorldMatrix(true, false); seat.localToWorld(eye.set(0, 1.02, 0)); }
+      if(seat?.parent && car.group){
+        seat.updateWorldMatrix(true, false); seat.localToWorld(eye.set(0, 1.02, 0));
+        // The seat rides on the car's fake suspension, which bobs and rattles. Follow that motion
+        // softly instead of rigidly: 'rest' is where the head would be with the suspension still,
+        // and only a smoothed copy of the difference is added back. Braking still dips the view;
+        // the fast road buzz mostly drops out. 1 - exp(-k*dt) is the frame-rate independent way
+        // to write "move a fixed fraction of the way per second".
+        car.group.localToWorld(rest.copy(seat.position).setY(seat.position.y + 1.02));
+        eye.sub(rest);
+        if(fp.snap) sway.copy(eye); else sway.lerp(eye, 1 - Math.exp(-12*dt));
+        eye.copy(rest).add(sway);
+      }
       else eye.set(car.x - Math.sin(car.heading)*0.4, 2.1, car.z - Math.cos(car.heading)*0.4);
     } else {
       const speed = Math.abs(P.speed || 0), amt = state.reduced ? 0 : Math.min(1, speed/4.6);

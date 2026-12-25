@@ -7,7 +7,15 @@
 // sweeps like the fishing tension bar. F (or Throw) stops it: the green middle sends the ball at
 // the head pin, the edges angle it off by up to AIM radians. The ball is launched down the lane
 // and the spin pushes it sideways while it rolls, so a hook from the edge can curve back in.
+//
+// Who moves what: while a game is on, the ball and pins are moved by bowling-physics.js (a small
+// hand-written model: the ball rolls and hooks, pins have mass, tip over about their base and
+// knock each other). This file throws the ball into it, copies its poses onto the models every
+// frame, turns its hit list into sounds, and reads the score from which pins it says fell.
+// Outside a game the pins are ordinary knockable props again, moved by the island's cannon
+// physics, so the car can still plough through them.
 import { kit, best } from './ui.js';
+import { createSim, SPEC } from './bowling-physics.js';
 
 export const meta = { title: 'Skills Alley Bowling', zoneId: 'skills', kind: 'world' };
 
@@ -15,8 +23,7 @@ const ROLLS = 5;
 const AIM = 0.1;          // the bar's edge turns the throw this far off the head pin (radians)
 const GREEN = 0.16;       // width of the green on the direction bar (0..1 of the bar)
 const SWEEP = 2.6;        // needle speed (rad/s of its sine sweep; one pass is about 1.2 s)
-const THROW = 13;         // ball speed off the hand (m/s)
-const HOOK = 2.6;         // sideways push from full spin while the ball rolls (m/s^2)
+const THROW = SPEC.throwSpeed;   // ball speed off the hand (m/s); the hook strength lives in bowling-physics.js
 const SPINS = [['Hook left', -1], ['Straight', 0], ['Hook right', 1]];
 let B = null;
 
@@ -54,7 +61,10 @@ export function setup(ctx, reg){
   rows.forEach((r, ri) => r.list.sort((a, b) => a.lx - b.lx).forEach((q, ci) => { q.row = ri; q.col = ci; q.n = r.list.length; }));
 
   const g = new THREE.Group(); g.position.set(zone.x, 0, zone.z); g.rotation.y = f.ang; ctx.scene.add(g);
-  B = { zone, f, pins, ball, down: new Set(), rolls: [], redraw: () => {} };
+  // The physics works in lane coordinates (x across, z along, the zone's own frame), so hand it
+  // the pins and ball where map.js actually stood them.
+  const sim = createSim({ pins: pins.map(q => ({ x: q.lx, z: q.lz })), ball: ball ? (([x, z]) => ({ x, z }))(local(ball.home[0], ball.home[2])) : undefined });
+  B = { zone, f, pins, ball, sim, local, down: new Set(), rolls: [], redraw: () => {} };
 
   // Scoreboard on the lane's left, a pin triangle that lights up, like a real alley's pinsetter panel.
   const draw = (gc, w, h) => {
@@ -97,13 +107,9 @@ export function setup(ctx, reg){
   B.redraw();
 }
 
-function isDown(q){
-  const b = q.p.body, h = q.p.home, qu = b.quaternion;
-  const upY = 1 - 2*(qu.x*qu.x + qu.z*qu.z);
-  return upY < 0.8 || Math.hypot(b.position.x - h[0], b.position.z - h[2]) > 0.6 || b.position.y < h[1] - 0.25;
-}
 function resetProp(p){
   const b = p.body, h = p.home;
+  b.type = 1;   // CANNON.Body.DYNAMIC: an ordinary knockable prop again (see takeOver below)
   b.position.set(h[0], h[1], h[2]); b.quaternion.setFromEuler(0, h[3], 0); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp();
   p.obj.position.set(h[0], h[1], h[2]); p.obj.quaternion.copy(b.quaternion);
 }
@@ -114,9 +120,46 @@ export function start(ctx, api){
     K.card({ icon: ICON, color: '#e98a5a', eyebrow: 'Skills Alley', title: 'The pins wandered off', body: 'This alley has no pins right now. Try again after a reload.', secondary: ['Close', () => api.stop()] });
     return { stop(){ K.destroy(); }, state: () => ({ phase: 'unavailable' }) };
   }
-  const S = { phase: 'intro', roll: 0, settle: 0, cap: 0, wait: 0, total: 0, strikes: 0, grace: 0, spin: 0, t: 0, needle: 0.5, aim: 0 };
-  const { zone, f, pins, ball } = B;
+  const S = { phase: 'intro', roll: 0, settle: 0, cap: 0, wait: 0, total: 0, strikes: 0, spin: 0, t: 0, needle: 0.5, aim: 0 };
+  const { zone, f, pins, ball, sim } = B;
   const offs = [];
+  const snd = ctx.sound?.sfx || {};
+
+  /* ---------- handing the pins and ball to the bowling physics ---------- */
+  // A cannon body of type KINEMATIC (4) is one that code moves by hand: cannon no longer pushes it
+  // about, so the two physics never fight. resetProp() turns each back into a normal prop.
+  function takeOver(){ for(const p of [...pins.map(q => q.p), ball].filter(Boolean)){ p.body.type = 4; p.body.velocity.setZero(); p.body.angularVelocity.setZero(); } }
+  // Copy one pose from lane coordinates onto a prop. The lane is turned by f.ang about the
+  // upright axis, so positions go through f.w() and rotations get that turn put in front.
+  const hs = Math.sin(f.ang/2), hc = Math.cos(f.ang/2);
+  function place(p, pose){
+    const [x, z] = f.w(pose.x, pose.z), q = pose.q;
+    // quaternion product (turn about y by f.ang) * q, written out
+    const qx = hc*q[0] + hs*q[2], qy = hc*q[1] + hs*q[3], qz = hc*q[2] - hs*q[0], qw = hc*q[3] - hs*q[1];
+    p.body.position.set(x, pose.y, z); p.body.quaternion.set(qx, qy, qz, qw);
+    p.obj.position.set(x, pose.y, z); p.obj.quaternion.set(qx, qy, qz, qw);
+  }
+  function drawSim(){ pins.forEach((q, i) => place(q.p, sim.pinPose(i))); if(ball) place(ball, sim.ballPose()); }
+  // The car is the one outside thing that can wander onto the lane: tell the physics where it is.
+  function carBlocker(){
+    const P = ctx.state.player, car = ctx.modules.car;
+    if(ctx.state.mode !== 'drive' || !car){ sim.setBlocker(null); return; }
+    const [x, z] = B.local(P.x, P.z), sp = P.speed || 0, [vx, vz] = B.local(zone.x + Math.sin(P.heading)*sp, zone.z + Math.cos(P.heading)*sp);
+    sim.setBlocker({ x, z, r: car.radius || 1.5, vx, vz });
+  }
+  // Turn what the physics says happened this frame into sounds. Loudest first, at most four new
+  // ones a frame; sound.js keeps the total under its ceiling however many pins go at once.
+  function hear(events){
+    events.sort((a, b) => b.strength - a.strength);
+    for(const e of events.slice(0, 4)){
+      if(e.type === 'ball-pin') snd.pinCrack?.(e.strength);
+      else if(e.type === 'pin-pin') snd.pinClatter?.(e.strength);
+      else if(e.type === 'gutter') snd.gutter?.(e.strength);
+      else if(e.type === 'backstop') snd.gutter?.(e.strength*0.7);
+      else snd.pinDrop?.(e.strength);              // 'floor' and 'wall'
+    }
+  }
+  const quiet = () => ctx.sound?.rumble?.(null);
 
   /* ---------- the aim panel: spin toggle, direction bar, Throw ---------- */
   if(!document.getElementById('bw-css')){ const st = document.createElement('style'); st.id = 'bw-css'; st.textContent = CSS; document.head.append(st); }
@@ -161,16 +204,20 @@ export function start(ctx, api){
     S.aim = (S.needle - 0.5)*2*AIM;
     const d = laneDir(), c = Math.cos(S.aim), sn = Math.sin(S.aim);
     const vx = d.x*c - d.z*sn, vz = d.x*sn + d.z*c;
-    const b = ball.body; b.wakeUp(); b.velocity.set(vx*THROW, 0, vz*THROW); b.angularVelocity.set(vz*THROW/0.6, 0, -vx*THROW/0.6);
+    // (vx, vz) is the throw in world coordinates; the physics wants it in the lane's own frame.
+    // local() also subtracts the zone centre, so feed it a point that far from the centre.
+    const [lx, lz] = B.local(zone.x + vx, zone.z + vz);
+    sim.launch({ dirX: lx, dirZ: lz, spin: S.spin, speed: THROW });
     const inGreen = Math.abs(S.needle - 0.5) <= GREEN/2;
     K.toast(inGreen ? 'Right down the middle!' : S.needle < 0.5 ? 'A little left' : 'A little right', inGreen ? 'good' : undefined);
-    K.sfx.pop?.();
+    snd.release ? snd.release() : K.sfx.pop?.();
     aiming(false); B.down.clear(); hud();
     S.phase = 'rolling'; S.settle = 0; S.cap = 0;
   }
 
   function resetLane(placeCar){
     pins.forEach(q => resetProp(q.p)); if(ball) resetProp(ball);
+    sim.reset(); quiet();
     B.down.clear();
     if(placeCar && ctx.state.mode === 'drive'){
       // Line the car up behind the ball, aimed at the middle of the pins, whatever way the lane runs.
@@ -198,14 +245,15 @@ export function start(ctx, api){
     ready();
   }
   function ready(){
-    resetLane(true); S.phase = 'aim'; S.settle = 0; S.cap = 0; S.grace = 0.8; S.t = 0; hud();
+    resetLane(true); takeOver(); drawSim(); S.phase = 'aim'; S.settle = 0; S.cap = 0; S.t = 0; hud();
     K.big(`Roll ${S.roll + 1}`, true); K.hint('<kbd>A</kbd><kbd>D</kbd> spin · <kbd>F</kbd> throw · <kbd>Esc</kbd> quit');
     aiming(true);
   }
   function result(){
     const n = B.down.size; B.rolls.push(n); S.total += n; if(n === pins.length) S.strikes++;
     S.phase = 'result'; S.wait = 2.2; hud(); B.redraw();
-    if(n === pins.length){ K.big('STRIKE!'); K.sfx.win(); K.confetti(50); } else if(n === 0){ K.big('Gutter ball', true); K.sfx.bad(); } else { K.big(`${n} pin${n > 1 ? 's' : ''}`, true); K.sfx.good(n); }
+    quiet();
+    if(n === pins.length){ K.big('STRIKE!'); snd.strike ? snd.strike() : K.sfx.win(); K.confetti(50); } else if(n === 0){ K.big('Gutter ball', true); K.sfx.bad(); } else { K.big(`${n} pin${n > 1 ? 's' : ''}`, true); K.sfx.good(n); }
   }
   function end(){
     S.phase = 'done'; K.hint(null); B.live = false; K.hud.show(false); aiming(false);
@@ -225,42 +273,34 @@ export function start(ctx, api){
   return {
     update(dt){
       if(S.phase === 'aim'){
-        // The needle sweeps the direction bar; freshly reset pins wobble, so nothing they do counts yet.
+        // The needle sweeps the direction bar.
         S.t += dt; S.needle = 0.5 + 0.5*Math.sin(S.t*SWEEP - Math.PI/2);
         needleEl.style.left = (S.needle*100) + '%';
-        if(B.down.size){ B.down.clear(); hud(); B.redraw(); }
         return;
       }
-      if(S.phase === 'rolling' && S.spin && ball && S.cap < 3){
-        // Spin: push the rolling ball sideways (to its right for a right hook) while it still has pace.
-        const v = ball.body.velocity, sp = Math.hypot(v.x, v.z);
-        // screen right of the travel direction (ux, uz) is (-uz, ux), the same as character.js moveIntent
-        if(sp > 2){ const ux = v.x/sp, uz = v.z/sp; v.x += -uz*S.spin*HOOK*dt; v.z += ux*S.spin*HOOK*dt; }
-      }
-      if(S.phase === 'ready' || S.phase === 'rolling'){
+      if(S.phase === 'rolling'){
         const P = ctx.state.player;
-        // Workaround: the car's kinematic body can fall asleep while parked, and a sleeping body
-        // never touches the pins. Keep it awake while it moves during a game.
-        const cb = ctx.modules.car?.car?.body; if(cb && cb.sleepState !== 0 && Math.abs(P.speed || 0) > 0.05) cb.wakeUp();
         if(Math.hypot(P.x - zone.x, P.z - zone.z) > 45){ api.stop(); return; }
-        let changed = false;
-        for(const q of pins){ if(!B.down.has(q) && isDown(q)){ B.down.add(q); changed = true; } }
-        if(changed){ hud(); B.redraw(); ctx.sound?.sfx?.clink?.(3); }
-        // Freshly reset pins wobble for a moment; only a real hit (a pin down, a pin moving fast, or the ball rolled) starts the roll.
-        if(S.phase === 'ready'){ S.grace -= dt; if(S.grace > 0){ if(changed){ B.down.clear(); B.redraw(); hud(); } }
-          else if(B.down.size || pins.some(q => q.p.body.velocity.lengthSquared() > 0.5) || (ball && Math.hypot(ball.body.position.x - ball.home[0], ball.body.position.z - ball.home[2]) > 1.5)){ S.phase = 'rolling'; S.settle = 0; S.cap = 0; } }
-        if(S.phase === 'rolling'){
-          S.cap += dt;
-          const moving = pins.some(q => q.p.body.velocity.lengthSquared() > 0.04 || q.p.body.angularVelocity.lengthSquared() > 0.1) || (ball && ball.body.velocity.lengthSquared() > 0.5 && S.cap < 5);
-          S.settle = moving ? 0 : S.settle + dt;
-          if(S.settle > 1.2 || S.cap > 7 || (B.down.size === pins.length && S.cap > 1.6)) result();
-        }
+        // Move the ball and pins on by this frame's time, then show and hear what happened.
+        carBlocker();
+        hear(sim.advance(dt));
+        drawSim();
+        const bl = sim.ball, sp = Math.hypot(bl.vx, bl.vz);
+        ctx.sound?.rumble?.(sp > 0.3 ? sp/THROW : null, !!bl.gutter);
+        // The score is read from the physics: which pins it says are down.
+        const fell = sim.down(); let changed = false;
+        pins.forEach((q, i) => { if(fell[i] && !B.down.has(q)){ B.down.add(q); changed = true; } });
+        if(changed){ hud(); B.redraw(); }
+        S.cap += dt;
+        S.settle = sim.moving() ? 0 : S.settle + dt;
+        if(S.settle > 1.2 || S.cap > 8 || (B.down.size === pins.length && S.cap > 1.6)) result();
       } else if(S.phase === 'result'){
+        hear(sim.advance(dt)); drawSim();          // pins still rolling finish their roll
         S.wait -= dt;
         if(S.wait <= 0){ S.roll++; if(S.roll >= ROLLS) end(); else ready(); }
       }
     },
-    stop(){ offs.forEach(o => o?.()); aiming(false); B.live = false; if(S.phase !== 'intro') resetLane(false); B.rolls = []; B.redraw(); K.destroy(); },
+    stop(){ offs.forEach(o => o?.()); aiming(false); quiet(); sim.setBlocker(null); B.live = false; if(S.phase !== 'intro') resetLane(false); B.rolls = []; B.redraw(); K.destroy(); },
     state: () => ({ phase: S.phase, roll: S.roll + 1, rolls: B.rolls.slice(), down: B.down.size, total: S.total, pins: pins.length, spin: S.spin, needle: +S.needle.toFixed(3), aim: +S.aim.toFixed(3) }),
     debug(cmd){
       if(cmd !== 'start') S.test = true;
@@ -269,10 +309,10 @@ export function start(ctx, api){
       if(typeof cmd === 'string' && cmd.startsWith('throw') && S.phase === 'aim'){
         const [, n, sp] = cmd.split(':'); setSpin(+(sp || 0)); S.needle = n === undefined ? 0.5 : +n; throwBall(); return 'thrown';
       }
-      if(cmd === 'knock' && (S.phase === 'ready' || S.phase === 'rolling')){
-        // A test hook: shove every pin as if the ball came straight down the lane.
-        const dx = -Math.sin(f.ang), dz = -Math.cos(f.ang);
-        pins.forEach((q, i) => { if(i % 4 === 3) return; q.p.body.wakeUp(); q.p.body.velocity.set(dx*6, 2, dz*6); q.p.body.angularVelocity.set(dz*8, 0, -dx*8); });
+      if(cmd === 'knock' && (S.phase === 'aim' || S.phase === 'rolling')){
+        // A test hook: shove three pins in four down the lane, as if something swept through them.
+        sim.pins.forEach((p, i) => { if(i % 4 === 3) return; p.vz = -6; p.wz = -8; });
+        if(S.phase === 'aim'){ aiming(false); S.phase = 'rolling'; S.settle = 0; S.cap = 0; }
         return 'knocked';
       }
       return S.phase;

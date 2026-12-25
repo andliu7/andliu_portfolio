@@ -846,9 +846,12 @@ export function init(ctx){
   // Hints for each mode.
   try {
     const driveHint = ctx.hud?.hint?.innerHTML || '';
-    if(driveHint && !/hop out/i.test(driveHint)) ctx.hud.setHint('drive', driveHint + ' · <kbd>F</kbd> hop out · <kbd>V</kbd> first person');
-    ctx.hud?.setHint('walk', '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> hop · <kbd>F</kbd> interact · <kbd>C</kbd> talk · <kbd>H</kbd> call car · <kbd>R</kbd> reset · <kbd>V</kbd> first person');
-    ctx.hud?.setHint('interior', '<kbd>WASD</kbd> walk · walk out the door or <kbd>Esc</kbd> to leave');
+    // Each line names only what this mode needs: how to move, the one action key and the way
+    // out. Every other key still works and is listed in the Menu's Controls tab (ui/menu.js).
+    const more = ' · every key: <b>Menu</b>, Controls';
+    if(driveHint && !/hop out/i.test(driveHint)) ctx.hud.setHint('drive', driveHint + ' · <kbd>F</kbd> hop out' + more);
+    ctx.hud?.setHint('walk', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>H</kbd> call car' + more);
+    ctx.hud?.setHint('interior', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>Esc</kbd> leave');
   } catch(e){ /* the hint line is optional */ }
 
   // Minimap: show where the car is parked while walking, so it is never lost.

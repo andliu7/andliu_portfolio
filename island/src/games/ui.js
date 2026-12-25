@@ -49,8 +49,9 @@ const CSS = `
 .gm-screen canvas{display:block;width:100%;height:auto;border-radius:20px;touch-action:none;cursor:crosshair}
 .gm-screenbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 6px 10px;font:700 18px/1 Fredoka,system-ui,sans-serif}
 .gm-screenbar .x{appearance:none;border:3px solid #1f2a44;background:#fffaf0;border-radius:12px;width:34px;height:34px;font:700 16px/1 Fredoka,system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 0 #1f2a44}
-.gm-hint{position:absolute;left:50%;bottom:calc(58px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fffaf0dd;border-radius:999px;padding:7px 14px;font:500 12px/1.4 Fredoka,system-ui,sans-serif;white-space:nowrap}
+.gm-hint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fffaf0dd;border-radius:999px;padding:7px 14px;font:500 12px/1.4 Fredoka,system-ui,sans-serif;white-space:nowrap}
 @media (pointer:coarse){.gm-hint{display:none}}
+body.gm-hinting #hint{display:none}
 /* phones: the top corners hold the island's buttons and minimap, so the strip drops below them */
 @media (max-width:600px){.gm-hud{top:calc(172px + env(safe-area-inset-top,0px))}.gm-toast{top:calc(240px + env(safe-area-inset-top,0px))}.gm-chip b{font-size:18px}.gm-chip{padding:5px 8px;min-width:52px}.gm-chip.main{min-width:92px}.gm-title{font-size:25px}}
 @media (prefers-reduced-motion:reduce){.gm-card,.gm-hud{transition:none}.gm-big{animation-duration:.01s}}
@@ -143,7 +144,9 @@ export function kit(ctx, api){
 
   function big(text, small){ const b = document.createElement('div'); b.className = 'gm-big' + (small ? ' small' : ''); b.textContent = text; el.append(b); later(() => b.remove(), 950); }
   function toast(text, kind){ el.querySelectorAll('.gm-toast').forEach(t => t.remove()); const t = document.createElement('div'); t.className = 'gm-toast' + (kind ? ' ' + kind : ''); t.textContent = text; el.append(t); later(() => t.remove(), 1850); }
-  function hint(html){ let h = el.querySelector('.gm-hint'); if(!html){ h?.remove(); return; } if(!h){ h = document.createElement('div'); h.className = 'gm-hint'; el.append(h); } h.innerHTML = html; }
+  // While a game shows its own key hint, the island's hint line under it is hidden (CSS above),
+  // so only the keys that matter in the game are on screen.
+  function hint(html){ document.body.classList.toggle('gm-hinting', !!html); let h = el.querySelector('.gm-hint'); if(!html){ h?.remove(); return; } if(!h){ h = document.createElement('div'); h.className = 'gm-hint'; el.append(h); } h.innerHTML = html; }
   function confetti(n = 60){
     if(ctx.state.reduced) return;
     const cols = ['#3b4f9e','#ffd166','#ff6b6b','#06d6a0','#4cc9f0','#e98a5a','#d6689a'];
@@ -163,7 +166,7 @@ export function kit(ctx, api){
     pop(){ tone(520, 0.1, 'sine', 0.1, 900); },
   };
 
-  function destroy(){ capture(null); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); for(const t of timers) clearTimeout(t); timers.clear(); el.remove(); }
+  function destroy(){ document.body.classList.remove('gm-hinting'); capture(null); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); for(const t of timers) clearTimeout(t); timers.clear(); el.remove(); }
   return { el, card, closeCard, dim, capture, hud, big, toast, hint, confetti, sfx, later, destroy, get cardOpen(){ return !!cardEl; } };
 }
 

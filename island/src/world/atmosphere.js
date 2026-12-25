@@ -1,18 +1,44 @@
-// Atmosphere: day and night, seasons, glow, and life in the water. Owned by the atmosphere builder.
+// Atmosphere: the day cycle, seasons, glow, and life in the water. Owned by the atmosphere builder.
 //
-//  - night: L toggles it (or setNight). A 2 s cross-fade of the sky dome (renderer.js), lights,
-//    fog, water colours and the grade. Paper lanterns strung across the roads, round the plaza and
-//    along the pier light up with warm pools faked by additive ground decals; every lit window and
-//    lamp gets brighter and blooms; fireflies drift over the grass; mushrooms in the woods glow
+//  - the day: one clock (the hour, 0 to 24) drives everything. The sun and the moon travel real
+//    arcs, and the sky colours, the sunlight, the fill light, the fog, the exposure and the grade
+//    are all read from one table of keyframes (KEYS, in the 'sky' part) and blended between rows.
+//    A full day takes 20 real minutes, like Minecraft. L skips to night or back to morning.
+//    Paper lanterns strung across the roads, round the plaza and along the pier light up after
+//    dark with warm pools faked by additive ground decals; every lit window and lamp gets brighter
+//    and blooms; fireflies drift over the grass; mushrooms in the woods glow
 //  - seasons: setSeason tints the ground and grass, adds falling petals, leaves or snow, frosts the
-//    lake edges in winter, and emits bus 'atmosphere' so trees.js recolours its crowns
+//    lake edges in winter, tints the daylight a little (it never replaces the day cycle), and emits
+//    bus 'atmosphere' so trees.js recolours its crowns
 //  - water life: fish schools that dart (and scatter from the player), leaping fish with splash
 //    rings, a mother duck with ducklings in two lakes, and a turtle in the south-east lake
-// Everything is instanced or merged: about a dozen extra draws by day. Choices persist in
-// localStorage. No calls to the shared rng(): this file has its own seeded stream.
+// Everything is instanced or merged: about a dozen extra draws by day. The season persists in
+// localStorage; the time of day does not (a visitor always arrives mid-morning). No calls to the
+// shared rng(): this file has its own seeded stream.
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const STORE = 'island.atmosphere';
 const WATER_Y = -0.28;
+
+/* ---------------- the length of a day: change these to retime it ---------------- */
+// Real minutes each part of the day lasts. They add up to 20, the length of a Minecraft day.
+const DAY_MINUTES = 10;        // full daylight
+const SUNSET_MINUTES = 1.5;    // golden hour, sunset and dusk
+const NIGHT_MINUTES = 7;       // night (kept shorter than the day, and never pitch black)
+const SUNRISE_MINUTES = 1.5;   // first light, sunrise and the golden morning
+// The clock hour at which each part begins. The sun crosses the horizon at 6 and at 18, in the
+// middle of sunrise and of sunset. The clock simply runs faster through a part that is given
+// fewer real minutes above.
+const SUNRISE_AT = 5, DAY_AT = 7, SUNSET_AT = 17, NIGHT_AT = 19;
+const START_HOUR = 9;          // a visitor arrives mid-morning
+const SKIP_NIGHT_TO = 22;      // the hour the L key (setNight) fast-forwards to at night...
+const SKIP_DAY_TO = START_HOUR; // ...and back to by day
+const SKIP_SECONDS = 2;        // how long that fast-forward takes
+const SUN_TILT = 30*Math.PI/180;   // the sun's arc leans this far off vertical, so the noon sun is 60 degrees up
+const MIN_LIGHT_HEIGHT = 0.34;     // the light never comes from lower than about 20 degrees: lower and the ground goes dark and shadows run forever
+// Fog (aerial perspective). It starts FOG_NEAR metres from the camera in normal play and is
+// complete FOG_DEPTH metres later. When the camera pulls far back (the drone, the filmed reel)
+// the start slides out with it, so the fog always sits behind what you are looking at.
+const FOG_NEAR = 150, FOG_DEPTH = 210, FOG_FAR_MAX = 880;   // the camera stops drawing at 900 m
 
 export function init(ctx){
   const { THREE, scene, bus, state } = ctx;
@@ -27,11 +53,21 @@ export function init(ctx){
 
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch(e){ saved = {}; }
-  let night = !!saved.night;
   let season = SEASONS.includes(saved.season) ? saved.season : 'summer';
-  let raw = night ? 1 : 0;                // night progress 0..1, linear over 2 s
-  let nk = raw;                           // the eased blend every part reads
-  const persist = () => { try { localStorage.setItem(STORE, JSON.stringify({ night, season })); } catch(e){ /* private mode */ } };
+  let hour = START_HOUR;                  // THE time of day, 0..24. Everything about the sky follows from it
+  let frozen = false;                     // freezeTime(true) stops the clock (the filmed reel holds each shot's hour)
+  let skip = null;                        // { to, rate } while L fast-forwards the clock
+  let night = false;                      // true after dark. Lanterns, headlights and the menu read it
+  let nk = 0;                             // how much night there is, 0..1; every part below reads it
+  const persist = () => { try { localStorage.setItem(STORE, JSON.stringify({ season })); } catch(e){ /* private mode */ } };
+  // How fast the clock runs right now, in clock hours per real second.
+  function hoursPerSecond(h){
+    if(h >= NIGHT_AT || h < SUNRISE_AT) return (24 - NIGHT_AT + SUNRISE_AT)/(NIGHT_MINUTES*60);
+    if(h < DAY_AT) return (DAY_AT - SUNRISE_AT)/(SUNRISE_MINUTES*60);
+    if(h < SUNSET_AT) return (SUNSET_AT - DAY_AT)/(DAY_MINUTES*60);
+    return (NIGHT_AT - SUNSET_AT)/(SUNSET_MINUTES*60);
+  }
+  const wrap24 = h => ((h % 24) + 24) % 24;
 
   // Each part builds inside its own try, and its per-frame hook is switched off if it ever throws,
   // so one broken part never takes the rest of the atmosphere (or the page) with it.
@@ -73,33 +109,168 @@ export function init(ctx){
   /* ================================================================== */
   /* Lights, sky, fog, water, grade                                      */
   /* ================================================================== */
+  let skyPart = null;
   part('sky', () => {
-    const hemi = sky?.hemi, sun = ctx.sun;
-    const DAY = { sun:new THREE.Color('#ffcf98'), sunI:2.75, hs:new THREE.Color(hemi ? hemi.color : '#a9c0ff'), hg:new THREE.Color(hemi ? hemi.groundColor : '#e0a27a'), hI:hemi ? hemi.intensity : 1,
-      fog:new THREE.Color(scene.fog ? scene.fog.color : '#ffe2bf'), near:scene.fog?.near ?? 150, far:scene.fog?.far ?? 360, bloom:post?.strength ?? 0.9 };
-    const NIGHT = { sun:new THREE.Color('#8fa6ff'), sunI:1.05, hs:new THREE.Color('#6770e6'), hg:new THREE.Color('#40317a'), hI:1.05,
-      fog:new THREE.Color('#29286e'), near:110, far:320, bloom:1.55 };
-    // Water: glowing saturated blue by night (Bruno's night water), icy edges in winter.
+    const hemi = sky?.hemi, sun = ctx.sun, SU = sky?.uniforms, PU = post?.uniforms;
+    // The keyframes: one row per moment of the day, in clock order. Between two rows every value
+    // is blended in a straight line. THREE.Color keeps its numbers in linear light (not the
+    // gamma-encoded numbers of a hex code), so a blend between two colours passes through clean
+    // in-between colours instead of muddy ones.
+    //   top, hor      sky colour overhead and at the horizon (the fog takes the horizon colour)
+    //   glow, glowK   the warm band on the sun's side of the horizon, and its strength
+    //   light, lightI colour and strength of the sun (or, after dark, the moon)
+    //   disc          colour of the sun's disc in the sky
+    //   fill, bounce, fillI   the sky fill from above, the ground bounce from below, their strength
+    //   cloudA, cloudB        the clouds' lit tops and shaded bellies
+    //   exp, warm     exposure, and how much golden-hour grade (0 neutral, 1 full)
+    //   night         0 day, 1 night: stars, the moon, lanterns and glows follow it
+    const KEYS = [
+      { h:0,    top:'#060b2a', hor:'#1b2757', glow:'#243470', glowK:0,    light:'#9db4ff', lightI:1.0,  disc:'#ffd0a0', fill:'#5a70dc', bounce:'#33397a', fillI:1.05, cloudA:'#3a4272', cloudB:'#232a55', exp:1,    warm:0,    night:1 },
+      { h:4.6,  top:'#060b2a', hor:'#1b2757', glow:'#243470', glowK:0,    light:'#9db4ff', lightI:1.0,  disc:'#ffd0a0', fill:'#5a70dc', bounce:'#33397a', fillI:1.05, cloudA:'#3a4272', cloudB:'#232a55', exp:1,    warm:0,    night:1 },   // night ends
+      { h:5.3,  top:'#101c4c', hor:'#4a4f86', glow:'#c96a6a', glowK:0.55, light:'#9db4ff', lightI:0.5,  disc:'#ffb070', fill:'#6076d4', bounce:'#3a3a72', fillI:1.0,  cloudA:'#6a6490', cloudB:'#3a3c68', exp:1.08,    warm:0.3,  night:0.8 },  // first light
+      { h:6.0,  top:'#2b4f9c', hor:'#a9b9d8', glow:'#ffa864', glowK:1.0,  light:'#ffb680', lightI:2.3,  disc:'#ffcf9a', fill:'#8ea6e6', bounce:'#77697a', fillI:0.95, cloudA:'#ffd2b0', cloudB:'#8a7c9c', exp:1.12, warm:0.9,  night:0.25 }, // sunrise
+      { h:6.8,  top:'#2f68c4', hor:'#c3d6ee', glow:'#ffd49a', glowK:0.65, light:'#ffdcae', lightI:2.9,  disc:'#fff0d0', fill:'#a6c0f6', bounce:'#958d80', fillI:1.0,  cloudA:'#fff0e0', cloudB:'#b8bcd4', exp:1.02, warm:0.45, night:0 },    // golden morning
+      { h:8.5,  top:'#2a6ad0', hor:'#cfe2f3', glow:'#fff1dc', glowK:0.2,  light:'#fff0dc', lightI:2.5,  disc:'#fff6e6', fill:'#b7cdfb', bounce:'#a59f8c', fillI:1.0,  cloudA:'#ffffff', cloudB:'#c9d3e6', exp:1,    warm:0.05, night:0 },    // mid-morning
+      { h:12,   top:'#2363cc', hor:'#cbe1f6', glow:'#ffffff', glowK:0.1,  light:'#fff8ee', lightI:2.6,  disc:'#fffaf0', fill:'#bdd2ff', bounce:'#a8a490', fillI:1.0,  cloudA:'#ffffff', cloudB:'#c9d3e6', exp:1,    warm:0,    night:0 },    // noon
+      { h:15.5, top:'#2a6ad0', hor:'#cfe2f3', glow:'#fff1dc', glowK:0.2,  light:'#fff2de', lightI:2.5,  disc:'#fff6e6', fill:'#b7cdfb', bounce:'#a59f8c', fillI:1.0,  cloudA:'#ffffff', cloudB:'#c9d3e6', exp:1,    warm:0.08, night:0 },    // afternoon
+      { h:17.2, top:'#2f62b8', hor:'#d6d2d8', glow:'#ffc878', glowK:0.6,  light:'#ffcd92', lightI:3.1,  disc:'#ffe2b0', fill:'#a9b8ea', bounce:'#978674', fillI:1.0,  cloudA:'#ffe6c8', cloudB:'#b0a4bc', exp:1.08, warm:0.8,  night:0 },    // golden hour
+      { h:18.0, top:'#27448a', hor:'#b9a3b8', glow:'#ff8648', glowK:1.0,  light:'#ff9e62', lightI:2.4,  disc:'#ffb070', fill:'#8e96d6', bounce:'#755d70', fillI:0.95, cloudA:'#ffb890', cloudB:'#7c6a94', exp:1.12, warm:1,    night:0.25 }, // sunset
+      { h:18.7, top:'#13224f', hor:'#555089', glow:'#c8587a', glowK:0.55, light:'#9db4ff', lightI:0.5,  disc:'#ff9060', fill:'#6272cc', bounce:'#3c3a70', fillI:1.0,  cloudA:'#7a6090', cloudB:'#3c3a66', exp:1.08,    warm:0.35, night:0.8 },  // dusk
+      { h:19.5, top:'#060b2a', hor:'#1b2757', glow:'#243470', glowK:0,    light:'#9db4ff', lightI:1.0,  disc:'#ffd0a0', fill:'#5a70dc', bounce:'#33397a', fillI:1.05, cloudA:'#3a4272', cloudB:'#232a55', exp:1,    warm:0,    night:1 },   // night begins
+      { h:24,   top:'#060b2a', hor:'#1b2757', glow:'#243470', glowK:0,    light:'#9db4ff', lightI:1.0,  disc:'#ffd0a0', fill:'#5a70dc', bounce:'#33397a', fillI:1.05, cloudA:'#3a4272', cloudB:'#232a55', exp:1,    warm:0,    night:1 },
+    ];
+    const COLS = ['top', 'hor', 'glow', 'light', 'disc', 'fill', 'bounce', 'cloudA', 'cloudB'], NUMS = ['glowK', 'lightI', 'fillI', 'exp', 'warm', 'night'];
+    for(const k of KEYS) for(const c of COLS) k[c] = new THREE.Color(k[c]);   // hex text to Color objects, once
+    // P is "the palette right now". Its Color objects are made once and overwritten every frame,
+    // so the day cycle never creates garbage for the browser to clean up.
+    const P = {}; for(const c of COLS) P[c] = new THREE.Color(); for(const n of NUMS) P[n] = 0;
+    function palette(h){
+      let i = 0; while(i < KEYS.length - 2 && h >= KEYS[i + 1].h) i++;
+      const a = KEYS[i], b = KEYS[i + 1], f = clamp01((h - a.h)/(b.h - a.h));
+      for(const c of COLS) P[c].copy(a[c]).lerp(b[c], f);
+      for(const n of NUMS) P[n] = a[n] + (b[n] - a[n])*f;
+    }
+    // Seasons tint the day, they do not replace it: each multiplies the sunlight, the sky and the
+    // ground bounce by a colour close to white, and scales the sun's strength.
+    const SEASON_LIGHT = {   // [sunlight, sky, ground bounce, sun strength]
+      spring:['#fffdf6', '#f7fcff', '#f2ffee', 1.0],
+      summer:['#ffffff', '#ffffff', '#ffffff', 1.0],
+      autumn:['#fff1dc', '#f5f2f6', '#fff0dc', 0.96],
+      winter:['#eef4ff', '#e9f0f8', '#e2ebff', 0.9],     // paler and cooler; the snow already brightens the ground
+    };
+    const tint = [new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1)], tintTo = tint.map(c => c.clone());
+    let sunK = 1, sunKTo = 1;
+    const setTint = name => { const T = SEASON_LIGHT[name]; for(let i = 0; i < 3; i++) tintTo[i].set(T[i]); sunKTo = T[3]; };
+    setTint(season); tint.forEach((c, i) => c.copy(tintTo[i])); sunK = sunKTo;
+
+    // Where the sun is at a given hour: a circle through east (hour 6), high in the south (noon)
+    // and west (18), leaning SUN_TILT off vertical. East is +x here and south is +z, toward the
+    // usual camera, so buildings show their lit side all day. The moon is always opposite the sun.
+    const sunV = new THREE.Vector3(), moonV = new THREE.Vector3(), lightV = new THREE.Vector3(), look = new THREE.Vector3(), fogC = new THREE.Color();
+    const cosT = Math.cos(SUN_TILT), sinT = Math.sin(SUN_TILT);
+    const HANDOVER = -0.07;   // sun height (sine of its angle) at which the one shadow light changes from sun to moon
+    let lightI = 1;
+    // Water by night: a dark moonlit blue with pale foam (it was a glowing neon cyan, which the
+    // owner disliked). Icy edges in winter.
     let water = null; scene.traverse(o => { if(!water && o.material?.uniforms?.uSdf) water = o.material; });
     const W = water && ['uShallow', 'uMid', 'uDeep', 'uAbyss', 'uFoam'].map(k => ({ u:water.uniforms[k].value, day:water.uniforms[k].value.clone() }));
-    const WN = ['#3fe4ff', '#2f86ff', '#2446d6', '#141c6e', '#d6f6ff'].map(c => new THREE.Color(c));
+    const WN = ['#2f7396', '#1f5a8c', '#14386e', '#0b1c48', '#a9c6dc'].map(c => new THREE.Color(c));
     const WW = ['#d8f4f6', '#6fc3d2', '#2a78a4', '#1c3f72', '#ffffff'].map(c => new THREE.Color(c));   // winter
     let wk = season === 'winter' ? 1 : 0;
+    const BLOOM_DAY = post?.strength ?? 0.9, BLOOM_NIGHT = 1.55;
+
+    // Read the table for the current hour and work out where the sun is. Called first thing each
+    // frame (and at once by setTimeOfDay), because the other parts read nk.
+    function evaluate(){
+      palette(hour);
+      nk = nightU.value = P.night;
+      const a = (hour - 6)/12*Math.PI, sn = Math.sin(a);
+      sunV.set(Math.cos(a), sn*cosT, sn*sinT); moonV.copy(sunV).negate();
+    }
+    evaluate();
     return {
+      evaluate, season: setTint,
       update(dt, t){
-        if(sky){ sky.uniforms.uNight.value = nk; sky.uniforms.uTime.value = t; }
-        if(sun){ sun.color.copy(DAY.sun).lerp(NIGHT.sun, nk); sun.intensity = DAY.sunI + (NIGHT.sunI - DAY.sunI)*nk; }
-        if(hemi){ hemi.color.copy(DAY.hs).lerp(NIGHT.hs, nk); hemi.groundColor.copy(DAY.hg).lerp(NIGHT.hg, nk); hemi.intensity = DAY.hI + (NIGHT.hI - DAY.hI)*nk; }
-        if(scene.fog && scene.fog.near < 1000){   // map.js's overview pushes the fog out; leave that alone
-          scene.fog.color.copy(DAY.fog).lerp(NIGHT.fog, nk); scene.fog.near = DAY.near + (NIGHT.near - DAY.near)*nk; scene.fog.far = DAY.far + (NIGHT.far - DAY.far)*nk;
+        const k = Math.min(1, dt*2); for(let i = 0; i < 3; i++) tint[i].lerp(tintTo[i], k); sunK += (sunKTo - sunK)*k;
+        if(SU){
+          SU.uTime.value = t; SU.uNight.value = nk;
+          SU.uTop.value.copy(P.top).multiply(tint[1]); SU.uHorizon.value.copy(P.hor).multiply(tint[1]);
+          SU.uGlow.value.copy(P.glow); SU.uGlowK.value = P.glowK;
+          SU.uSun.value.copy(sunV); SU.uMoon.value.copy(moonV);
+          SU.uSunC.value.copy(P.disc); SU.uSunK.value = clamp01((sunV.y + 0.06)/0.08);
+          SU.uCloudA.value.copy(P.cloudA); SU.uCloudB.value.copy(P.cloudB);
         }
-        if(scene.background?.isColor) scene.background.copy(DAY.fog).lerp(NIGHT.fog, nk);
-        if(post?.set){ post.strength = DAY.bloom + (NIGHT.bloom - DAY.bloom)*nk; post.set({ night:nk }); }
+        // One light casts the shadows: the sun while it is up, the moon after. It dims to nothing
+        // at the changeover (the sky fill carries those few seconds), so the swap is never seen.
+        const fade = clamp01(Math.abs(sunV.y - HANDOVER)/0.09);
+        lightI = P.lightI*(sunV.y > HANDOVER ? sunK : 1)*fade*fade*(3 - 2*fade);
+        if(sun){ sun.color.copy(P.light).multiply(tint[0]); sun.intensity = lightI; }
+        if(hemi){ hemi.color.copy(P.fill).multiply(tint[1]); hemi.groundColor.copy(P.bounce).multiply(tint[2]); hemi.intensity = P.fillI; }
+        if(post){ post.strength = BLOOM_DAY + (BLOOM_NIGHT - BLOOM_DAY)*nk; }
+        if(PU){ PU.uNight.value = nk; PU.uWarm.value = P.warm; PU.uExposure.value = P.exp; }
         if(W){
           wk += ((season === 'winter' ? 1 : 0) - wk)*Math.min(1, dt*1.5);
-          W.forEach((w, i) => { w.u.copy(w.day).lerp(WW[i], wk*(i < 2 || i === 4 ? 0.85 : 0.35)).lerp(WN[i], nk*0.9); });
+          for(let i = 0; i < W.length; i++) W[i].u.copy(W[i].day).lerp(WW[i], wk*(i < 2 || i === 4 ? 0.85 : 0.35)).lerp(WN[i], nk*0.9);
         }
       },
+      // Runs late in the frame (order 96.5), after the camera has moved and after core and art.js
+      // have each placed the sun at their fixed offsets: this is the placement that counts.
+      late(){
+        const f = state.focus, cam = ctx.camera;
+        if(sun){
+          const src = sunV.y > HANDOVER ? sunV : moonV;
+          const y = Math.max(src.y, MIN_LIGHT_HEIGHT), flat = Math.sqrt(1 - y*y)/(Math.hypot(src.x, src.z) || 1);
+          lightV.set(src.x*flat, y, src.z*flat);
+          // far enough back that everything inside the shadow box is in front of the light
+          const D = Math.max(60, sun.shadow.camera.top*1.15);
+          sun.position.copy(f).addScaledVector(lightV, D); sun.target.position.copy(f);
+        }
+        // Fog is the horizon's colour, warmed toward the sunrise or sunset glow only when the camera
+        // faces the sun's side: distant things fade into the sky that is actually behind them.
+        cam.getWorldDirection(look);
+        const hl = Math.hypot(look.x, look.z) || 1, sl = Math.hypot(sunV.x, sunV.z) || 1;
+        const az = Math.max(0, (look.x*sunV.x + look.z*sunV.z)/(hl*sl));
+        fogC.copy(P.hor).multiply(tint[1]).lerp(P.glow, P.glowK*(0.14 + 0.86*az*az*az)*0.5);
+        if(scene.fog && scene.fog.near < 1000){   // map.js's overview pushes the fog out; leave that alone
+          scene.fog.color.copy(fogC);
+          const near = Math.max(FOG_NEAR, cam.position.distanceTo(f)*1.1 + 70);
+          // the further back the camera, the deeper the band the fog builds up over, so it stays a soft haze
+          scene.fog.near = near; scene.fog.far = Math.min(FOG_FAR_MAX, near + FOG_DEPTH + (near - FOG_NEAR)*1.6);
+        }
+        if(scene.background?.isColor) scene.background.copy(fogC);
+      },
+      stats: () => ({ sunHeight:+sunV.y.toFixed(3), light:+lightI.toFixed(2), fog:scene.fog ? [Math.round(scene.fog.near), Math.round(scene.fog.far)] : null }),
+    };
+  });
+  skyPart = parts.find(p => p.name === 'sky') || null;
+
+  /* Contact shadows: a soft dark patch on the ground under every solid thing (tree trunks,
+     buildings, fences, rocks). Real light is dimmer where two surfaces meet, and without that
+     hint objects look as if they float. This is the cheap stand-in for ambient occlusion: no
+     extra render pass, just one instanced draw of flat see-through quads, built once from the
+     same collider list the car bumps into. */
+  part('contact', () => {
+    const mat = new THREE.MeshBasicMaterial({ map:radial, color:'#0b1220', transparent:true, opacity:0.46, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, fog:false });
+    mat.userData.atmo = true;
+    let mesh = null;
+    function buildNow(){
+      const list = ctx.colliders.filter(c => dry(c.x, c.z, 0.4) && (c.kind === 'circle' ? c.r < 6 : Math.max(c.hw, c.hd) < 16));
+      if(!list.length) return;
+      // InstancedMesh: one geometry drawn many times in a single call, each copy with its own matrix
+      mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI/2), mat, list.length);
+      list.forEach((c, i) => {
+        o3.position.set(c.x, 0.11, c.z);
+        // the texture is darkest in the middle and fades out; sized so the solid's edge sits partway down the fade
+        if(c.kind === 'circle'){ const d = c.r*2.6 + 1.5; o3.rotation.set(0, 0, 0); o3.scale.set(d, 1, d); }
+        else { o3.rotation.set(0, c.ang || 0, 0); o3.scale.set(c.hw*2.9 + 1.4, 1, c.hd*2.9 + 1.4); }
+        o3.updateMatrix(); mesh.setMatrixAt(i, o3.matrix);
+      });
+      mesh.computeBoundingSphere(); mesh.renderOrder = 1; mesh.castShadow = mesh.receiveShadow = false; scene.add(mesh);
+    }
+    bus.once('ready', () => { try { buildNow(); } catch(e){ console.error('[atmosphere] contact shadows failed', e); } });
+    return {
+      update(){ mat.opacity = 0.46 - 0.18*nk; },   // fainter at night, when there is little light to block
+      stats: () => ({ contacts:mesh ? mesh.count : 0 }),
     };
   });
 
@@ -376,7 +547,7 @@ export function init(ctx){
     const T = {   // [ground colour, ground emissive, grass colour, grass emissive]
       spring:['#f4fff0', '#000000', '#f0fff0', '#0a0a00'],
       summer:['#ffffff', '#000000', '#ffffff', '#000000'],
-      autumn:['#ffd79a', '#140400', '#ffc07a', '#1a0800'],
+      autumn:['#f1e4b4', '#080300', '#f4d79c', '#0c0500'],   // a dry gold, not orange: the trees carry the reds
       winter:['#7c8494', '#b4bfd2', '#8a93a3', '#b8c4d8'],
     };
     const cur = [new THREE.Color(1, 1, 1), new THREE.Color(0, 0, 0), new THREE.Color(1, 1, 1), new THREE.Color(0, 0, 0)];
@@ -628,17 +799,45 @@ export function init(ctx){
   /* ================================================================== */
   /* Driving it                                                          */
   /* ================================================================== */
+  // The clock. It runs in every mode (time passes while you are indoors), then the palette is read
+  // for the new hour before any part draws with it.
+  function evaluate(){
+    if(skyPart && !skyPart.dead){ try { skyPart.evaluate(); } catch(e){ skyPart.dead = true; console.error('[atmosphere] sky.evaluate threw; disabled', e); } }
+  }
   ctx.onUpdate((dt, t, mode) => {
+    if(skip){
+      // L was pressed: run the clock fast (forward only, so a sunset or a sunrise sweeps past)
+      const left = wrap24(skip.to - hour), step = state.reduced ? 24 : skip.rate*dt;
+      if(step >= left){ hour = skip.to; skip = null; } else hour = wrap24(hour + step);
+    } else if(!frozen) hour = wrap24(hour + hoursPerSecond(hour)*dt);
     if(mode === 'interior') return;
-    const want = night ? 1 : 0;
-    if(raw !== want){ const step = state.reduced ? 1 : dt/2; raw = want > raw ? Math.min(want, raw + step) : Math.max(want, raw - step); }
-    nk = nightU.value = ease(clamp01(raw));
+    evaluate();
+    // crossing into night or out of it on the clock's own time: tell the lanterns and headlights
+    if(!skip && (nk > 0.5) !== night){ night = nk > 0.5; emit(); }
     time.value = state.reduced ? 0 : t;
     run('update', dt, t);
   }, 71);
+  // After the camera (90) and after core (95) and art.js (96) have placed the sun their old way.
+  ctx.onUpdate((dt, t, mode) => { if(mode !== 'interior') run('late'); }, 96.5);
 
-  const emit = () => { try { bus.emit('atmosphere', { night, season }); } catch(e){ console.error('[atmosphere] emit failed', e); } };
-  function setNight(on){ on = !!on; if(on === night) return night; night = on; persist(); emit(); return night; }
+  function emit(){ try { bus.emit('atmosphere', { night, season, hour }); } catch(e){ console.error('[atmosphere] emit failed', e); } }
+  // Night on or off, as the L key and the menu ask for it: fast-forward the clock to late evening
+  // or to mid-morning. The flag flips at once so callers that read isNight() straight after agree.
+  function setNight(on){
+    on = !!on; if(on === night) return night;
+    night = on;
+    const to = on ? SKIP_NIGHT_TO : SKIP_DAY_TO;
+    skip = { to, rate:Math.max(0.01, wrap24(to - hour))/SKIP_SECONDS };
+    emit(); return night;
+  }
+  // Set the clock by hand: 0..24, for example 6 sunrise, 12 noon, 17.4 golden hour, 18 sunset.
+  function setTimeOfDay(h){
+    h = Number(h); if(!Number.isFinite(h)) return hour;
+    hour = wrap24(h); skip = null; evaluate();
+    if((nk > 0.5) !== night){ night = nk > 0.5; emit(); }
+    return hour;
+  }
+  function freezeTime(on = true){ frozen = !!on; return frozen; }
   function setSeason(name){
     if(!SEASONS.includes(name)) return season;
     season = name; persist();
@@ -654,13 +853,17 @@ export function init(ctx){
   const api = {
     setNight, isNight: () => night, setSeason, season: () => season,
     toggleNight: () => setNight(!night), seasons: SEASONS.slice(),
+    setTimeOfDay, timeOfDay: () => hour, freezeTime, timeFrozen: () => frozen,
+    dayMinutes: DAY_MINUTES + SUNSET_MINUTES + NIGHT_MINUTES + SUNRISE_MINUTES,
   };
   try {
+    // window.__island.atmosphere: everything above plus a few extras for critics and the filmed reel
+    // (scripts/capture-island.mjs calls setTimeOfDay and freezeTime before each shot).
     ctx.expose('atmosphere', Object.assign({}, api, {
       blend: () => nightU.value,
-      stats: () => Object.assign({ parts:parts.map(p => p.name + (p.dead ? ' (dead)' : '')) }, ...parts.map(p => p.stats ? p.stats() : {}), { glowing:parts.find(p => p.name === 'glow')?.count?.() ?? 0 }),
-      now: () => { raw = night ? 1 : 0; },
-      mine: () => scene.children.filter(o => !before.has(o)),   // skip the fade (for screenshots)
+      stats: () => Object.assign({ parts:parts.map(p => p.name + (p.dead ? ' (dead)' : '')), hour:+hour.toFixed(2), frozen }, ...parts.map(p => p.stats ? p.stats() : {}), { glowing:parts.find(p => p.name === 'glow')?.count?.() ?? 0 }),
+      now: () => { if(skip){ hour = skip.to; skip = null; evaluate(); } },   // finish a fast-forward at once (for screenshots)
+      mine: () => scene.children.filter(o => !before.has(o)),
     }));
   } catch(e){ console.warn('[atmosphere] expose failed', e); }
   return api;

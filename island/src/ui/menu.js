@@ -358,7 +358,7 @@ export function init(ctx){
       [K('L'), 'Night on or off'], [K('G'), 'Road guide on or off'], [K('T'), 'Start the tour'],
       [K('N,B'), 'Tour: next, back']]],
     ['Menus', '#1f2a44', [
-      [K('M'), 'Map and teleport'], [K('I') + K('Tab'), 'Bag'], [K('J'), 'Explored checklist'],
+      [K('M'), 'Map and teleport'], [K('I'), 'Bag'], [K('J'), 'Explored checklist'],
       [K('Esc'), 'Leave a room, close a menu']]],
     ['Wormhole Lab', '#a78bfa', [
       [K('Click'), 'Capture the mouse to aim'], [K('Left click'), 'Blue portal'],

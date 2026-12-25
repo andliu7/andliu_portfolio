@@ -293,11 +293,8 @@ export function init(ctx){
     }
   }, 12);
 
-  // Drive hint: add the new vehicle keys once (character.js has already added F and V).
-  try {
-    const h = ctx.hud?.hint?.innerHTML || '';
-    if(state.mode === 'drive' && h && !/blinker/i.test(h)) ctx.hud.setHint('drive', h + ' · <kbd>Shift</kbd> boost · <kbd>Space</kbd> brake · <kbd>Q</kbd> <kbd>E</kbd> blinkers');
-  } catch(e){ /* the hint line is optional */ }
+  // The brake (Space) and blinker (Q, E) keys are no longer added to the drive hint: the hint
+  // line names only the keys a driver needs, and these are listed in the Menu's Controls tab.
 
   ctx.hud?.minimapLayers?.push((g, toMap) => {
     const [x, y] = toMap(site.x, site.z); g.fillStyle = '#2f9e8f'; g.strokeStyle = '#fff'; g.lineWidth = 1.5;

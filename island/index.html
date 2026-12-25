@@ -128,8 +128,9 @@ body:has(#start:not([hidden])) .hud{opacity:0;pointer-events:none}
   <div class="dock">
     <!-- No "Start with sound" (Andrew 2026-11-04): the dock only shows the keys and the loading line. -->
     <ul class="keys" aria-label="Keys">
-      <li><kbd>WASD</kbd>Move</li><li><kbd>Shift</kbd>Boost</li><li><kbd>Space</kbd>Brake</li><li><kbd>F</kbd>Use</li>
-      <li><kbd>H</kbd>Honk, call car</li><li><kbd>V</kbd>View</li><li><kbd>M</kbd>Map</li><li><kbd>R</kbd>Reset</li>
+      <!-- Only the four keys a first visit needs (Andrew 2026-12: "too many options on the
+           keyboard"). The full list is the Controls tab of the Menu (src/ui/menu.js). -->
+      <li><kbd>WASD</kbd>Move</li><li><kbd>F</kbd>Use, get in or out</li><li><kbd>Shift</kbd>Boost</li><li><kbd>M</kbd>Map</li>
     </ul>
     <div class="loading" id="loading">Building the island</div>
   </div>
@@ -145,7 +146,7 @@ body:has(#start:not([hidden])) .hud{opacity:0;pointer-events:none}
   <button class="pill" id="sound" type="button" aria-pressed="false"><span class="dot"></span><span id="sound-lbl">Sound off</span></button>
 </div>
 <div class="hud" id="card" role="status" aria-live="polite"></div>
-<div class="hud" id="hint"><kbd>WASD</kbd> drive · <kbd>H</kbd> honk · drive into things to knock them over</div>
+<div class="hud" id="hint"><kbd>WASD</kbd> drive · <kbd>Shift</kbd> boost</div>
 <div id="game-root"></div>
 
 <script type="module" src="src/main.js"></script>

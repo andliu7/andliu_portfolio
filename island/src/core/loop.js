@@ -24,14 +24,28 @@ export function createLoop(ctx){
   const frames = [];
   function fps(){ const now = performance.now(); while(frames.length && now - frames[0] > 1000) frames.shift(); return frames.length; }
 
+  // Semi-fixed timestep. A slow frame used to be capped at 33 ms of game time, so whenever the
+  // browser took longer than that (a hitch, or a machine under 30 fps) the whole world ran in
+  // slow motion for that frame and the car visibly stuttered. Now a long frame is cut into
+  // several short steps (never longer than MAX_STEP each) that together cover the real time that
+  // passed, and every hook runs once per step. Two things follow: the car covers the same
+  // distance per real second at any frame rate, and no module ever sees a big dt, so the car
+  // handles the same at 30 fps as at 60. Only a freeze longer than MAX_FRAME is dropped.
+  // The scene is still drawn once per browser frame, after the last step.
+  const MAX_STEP = 1/50, MAX_FRAME = 0.1;
   let last = performance.now(), running = false;
   function frame(now){
-    const dt = Math.min(0.033, (now - last)/1000); last = now; const t = now/1000;
+    const real = Math.min(MAX_FRAME, Math.max(0, (now - last)/1000)); last = now;
     frames.push(now); if(frames.length > 240) frames.shift();
-    const mode = state.mode;
-    for(const h of hooks.slice()){
-      try { h.fn(dt, t, mode); }
-      catch(e){ console.error(`[loop] hook (order ${h.order}) threw and was removed`, e); const i = hooks.indexOf(h); if(i >= 0) hooks.splice(i, 1); }
+    const steps = Math.max(1, Math.ceil(real/MAX_STEP - 1e-6)), dt = real/steps;
+    let t = now/1000 - real;                       // t ends on this frame's time after the last step
+    for(let s = 0; s < steps; s++){
+      t += dt;
+      const mode = state.mode;
+      for(const h of hooks.slice()){
+        try { h.fn(dt, t, mode); }
+        catch(e){ console.error(`[loop] hook (order ${h.order}) threw and was removed`, e); const i = hooks.indexOf(h); if(i >= 0) hooks.splice(i, 1); }
+      }
     }
     const room = state.mode === 'interior' ? state.interior : null;
     if(room) renderer.render(room.scene, room.camera || interiorCamera);

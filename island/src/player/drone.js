@@ -4,7 +4,7 @@
 // the camera to a god's-eye view that follows it (camera.js setMode('god') + setTarget).
 //   WASD / arrows fly (relative to the screen), Space climbs, Shift descends.
 //   F   land here: the drone sets down and the walker is put beside it.
-//   C   land next to me: the drone flies back and lands beside the walker. Esc does the same.
+//   Esc land next to me: the drone flies back and lands beside the walker. (C did the same until 2026-12.)
 // Either way the view comes back to the walker (first person too, if it was on), the controller
 // pops back onto the box, and the drone flies itself home and the flaps close, ready again.
 //
@@ -20,7 +20,8 @@ const BOX_W = 1.8, BOX_H = 0.95, DOCK_Y = 0.1, LAUNCH_Y = 3.2, USE_R = 2.8;
 const MAXV = 13, CLIMB = 6, MIN_ALT = 1.2, MAX_ALT = 24;
 const TIP = 0.51, PROP_R = 0.34;   // arm tips sit on the diagonals, so docked the props just fit the box
 const OWN = new Set(['KeyF', 'Enter', 'NumpadEnter', 'KeyC', 'Escape', 'KeyV', 'KeyQ', 'KeyE', 'KeyH', 'KeyR']);
-const HINT = '<kbd>WASD</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>F</kbd> land here · <kbd>C</kbd> land next to me · <kbd>Esc</kbd> cancel';
+// C used to land the drone next to you as well; Esc does the same thing, so only Esc is shown.
+const HINT = '<kbd>WASD</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>F</kbd> land here · <kbd>Esc</kbd> back to me';
 
 const CSS = `
 #drone-prompt{position:fixed;left:0;top:0;z-index:6;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:0;border-radius:999px;background:#1f2a44;color:#fffaf0;
@@ -420,7 +421,7 @@ export function init(ctx){
   }, true);
   function command(code){
     if(code === 'KeyF' || code === 'Enter' || code === 'NumpadEnter') return land('here');
-    if(code === 'KeyC' || code === 'Escape') return land('me');
+    if(code === 'Escape') return land('me');        // C did the same; one key is enough (C is still swallowed, see OWN)
     return false;
   }
   // Synthetic actions (__island.action, input.trigger) arrive on the bus instead of as key events.
