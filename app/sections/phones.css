@@ -41,16 +41,47 @@
 .phones .ph-head { grid-area: head; }
 .phones .ph-list { grid-area: list; }
 .phones .ph-device { grid-area: device; }
+/* From 900px (Andrew 2026-12-24, after the Molnit template on 21st.dev): the head across the top,
+   then three columns: the numbered list, the phone, and the detail column (which screen, its name,
+   why, the little progress bar). It was the head over the list with the phone beside both. Nothing
+   is pinned; the wheel flips screens only over the list or the phone (phones.client.tsx). */
+.phones .ph-detail { display: none; }
 @media (min-width: 900px) {
   .phones .ph-stage {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "head device" "list device";
-    grid-template-rows: auto 1fr;
-    row-gap: clamp(24px, 2.5cqi, 36px);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "head head head" "list device detail";
+    row-gap: clamp(28px, 3cqi, 44px);
+    column-gap: clamp(24px, 4cqi, 64px);
+    align-items: center;
     --ph-w: clamp(230px, calc((100svh - 190px) / 2.25), 320px);
   }
-  .phones .ph-device { align-self: center; }
+  .phones .ph-detail { grid-area: detail; display: grid; gap: 18px; align-content: center; max-inline-size: 34ch; }
+  .phones .ph-stage .ph-list { align-self: center; justify-self: end; inline-size: min(100%, 340px); }
+  /* The line moved to the detail column, so the rows are a number and a name. */
+  .phones .ph-stage .ph-why, .phones .ph-stage .ph-where { display: none; }
+  .phones .ph-stage .ph-tab { padding-block: 13px; }
+  .phones .ph-bar-m { display: none; }
+  /* The note beside the phone (components/review/review.css, html.rvf-bubble) said the same line
+     the detail column now says, so it is off here. Both selectors, to outrank that rule. */
+  .phones .ph-stage .ph-why-m, html.rvf-bubble .phones .ph-stage .ph-why-m { display: none; }
 }
+
+/* The detail column's text and the little progress bar. The bar's fill is one span scaled on X
+   by --ph-p (the share of screens seen so far, set inline by phones.client.tsx), so it animates on
+   the compositor. Ink on the noon sky: --on is ink here (see the header comment). */
+.phones .ph-detail-in { display: grid; gap: 10px; animation: ph-rise .4s var(--ease-ui) both; }
+@keyframes ph-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+.phones .ph-count { margin: 0; font: 500 13px/1 var(--mono); letter-spacing: .1em; color: var(--on-2); }
+.phones .ph-count b { font-weight: 700; color: var(--berry); }
+.phones .ph-count-where { margin-left: 10px; padding: 3px 8px; border: var(--tile-line); border-radius: var(--r-pill); font-size: 11px; text-transform: uppercase; color: var(--on); }
+.phones .ph-title { margin: 0; font: 700 clamp(26px, 2.4cqi, 36px)/1.08 var(--display); letter-spacing: -.02em; color: var(--on); }
+.phones .ph-text { margin: 0; font: 400 clamp(16px, 1.3cqi, 18px)/1.55 var(--body); color: var(--on); min-height: 6.2em; }
+.phones .ph-bar { display: block; inline-size: 160px; block-size: 6px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--ink) 22%, transparent); overflow: hidden; }
+.phones .ph-bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--berry); transform: scaleX(var(--ph-p, 0)); transform-origin: left; transition: transform .45s var(--ease-ui); }
+.phones .ph-bar-m { margin: 12px auto 0; }
+.phones .ph-scroll-hint { margin: 0; font: 500 12px/1.4 var(--mono); color: var(--on-2); }
+/* No hover, no wheel: the hint would be a lie on touch screens. */
+@media (hover: none) { .phones .ph-scroll-hint { display: none; } }
 
 /* ---------- 1. head ----------
    The eyebrow, the headline (globals.css .fit, capped at 96px in phones.tsx so head and list
@@ -210,7 +241,8 @@
 
 /* Reduced motion: screens swap at once with no slide (the outgoing capture just hides), and the
    loading dot and the tap chip hold still. */
-html[data-motion="reduced"] .phones :is(.ph-frame, .ph-phone, .ph-tab, .ph-tab::before, .ph-pip) { transition: none; }
+html[data-motion="reduced"] .phones :is(.ph-frame, .ph-phone, .ph-tab, .ph-tab::before, .ph-pip, .ph-bar > span) { transition: none; }
+html[data-motion="reduced"] .phones .ph-detail-in { animation: none; }
 html[data-motion="reduced"] .phones :is(.ph-dot, .ph-tap, .ph-img) { animation: none !important; }
 html[data-motion="reduced"] .phones .ph-img[data-pos="out"] { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {

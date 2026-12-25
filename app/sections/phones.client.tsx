@@ -37,6 +37,8 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 const ADVANCE_MS = 5000; // auto-advance: a new screen every 5s
 const LIVE_W = 360; // the live page is laid out 360 css px wide, then scaled to the screen
 const LIVE_TIMEOUT = 15000; // no load event after 15s: say the live page failed
+const WHEEL_MS = 380; // after a wheel flip, ignore the wheel this long, so one flick is one screen
+const WHEEL_PX = 40; // wheel travel that counts as a flick (a mouse notch is about 100, a trackpad sends many small ones)
 const SWIPE_PX = 40; // a sideways drag shorter than this is a click, not a swipe
 
 // Flat sticker fills from the project fan's palette (globals.css .ink-card[data-fill]): the two
@@ -70,6 +72,8 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
   const stageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const phoneRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const fill = fills(shots);
@@ -95,6 +99,48 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
     setHinted(true);
     setSay(`${PHONES.nowShowing}: ${shots[n].title}`);
   };
+
+  // The wheel flips screens, but only while the pointer is over the list or the phone (Andrew
+  // 2026-12-24, after the Molnit template: "only scroll through them if the mouse is on the numbers
+  // or the phone screen itself, don't make the page stick on it"). Nothing is pinned: anywhere else
+  // the page scrolls as usual, and at the first and last screen the wheel is let through, so the
+  // page carries on instead of trapping the visitor here.
+  // Pattern: a native listener, not React's onWheel. React registers wheel listeners as "passive",
+  // which means preventDefault() is ignored and the page would scroll anyway; addEventListener with
+  // { passive: false } is allowed to cancel the scroll. stopPropagation() keeps the event from
+  // reaching Lenis (app/motion.tsx), which listens on the window and would smooth-scroll the page.
+  // The refs hold the latest sel and live so the listener, made once, never reads stale values.
+  const selRef = useRef(sel);
+  selRef.current = sel;
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  useEffect(() => {
+    const els = [listRef.current, phoneRef.current].filter((el): el is HTMLDivElement => el !== null);
+    let last = 0, travel = 0;
+    const onWheel = (e: WheelEvent) => {
+      // Pinch zoom (ctrl), a sideways swipe, or the live site in the frame: not ours.
+      if (liveRef.current !== 'off' || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const d = e.deltaY > 0 ? 1 : -1;
+      const n = selRef.current + d;
+      if (n < 0 || n >= count) return; // past either end: the page scrolls on
+      e.preventDefault();
+      e.stopPropagation();
+      const now = performance.now();
+      if (now - last < WHEEL_MS) { travel = 0; return; }
+      travel += Math.abs(e.deltaY);
+      if (travel < WHEEL_PX) return;
+      // ponytail: a time gate, so a long trackpad glide can flip two screens; track the glide's
+      // decay if that ever bothers anyone.
+      last = now;
+      travel = 0;
+      stop();
+      go(n, d);
+      setHinted(true);
+      setSay(`${PHONES.nowShowing}: ${shots[n].title}`);
+    };
+    els.forEach(el => el.addEventListener('wheel', onWheel, { passive: false }));
+    return () => els.forEach(el => el.removeEventListener('wheel', onWheel));
+  }, [count, shots, stop, go]);
 
   // In view: auto-advance runs only while at least half the stage shows.
   useEffect(() => {
@@ -195,7 +241,7 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
   return (
     <div ref={stageRef} className="ph-stage">
       {children}
-      <div className="ph-list ink-card" role="tablist" aria-label={label} aria-orientation="vertical">
+      <div ref={listRef} className="ph-list ink-card" role="tablist" aria-label={label} aria-orientation="vertical">
         {/* Pattern: a callback ref. React calls `ref={el => ...}` with each button's DOM node, which
             fills tabs.current so onKey can focus tab n. tabIndex 0 on the selected tab and -1 on the
             rest is the "roving tabindex": Tab reaches the list once, the arrows move inside it. */}
@@ -235,7 +281,7 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
         {/* Under 900px the tabs are chips with no room for the line, so it shows here. */}
         <p className="ph-why-m">{shot.why}</p>
         <div className="ph-shot">
-          <div className="ph-phone ink-card" data-fill={fill[sel]}>
+          <div ref={phoneRef} className="ph-phone ink-card" data-fill={fill[sel]}>
             <span className="ph-island" aria-hidden="true" />
             <div
               ref={screenRef}
@@ -329,12 +375,25 @@ export function PhoneStage({ shots, label, children }: { shots: readonly PhoneSh
               </a>
             )}
           </div>
-          {/* Page dots: which of the six is showing. The list is the control, so these are decoration. */}
-          <div className="ph-dots" aria-hidden="true">
-            {shots.map((s, n) => <span key={s.src} className="ph-pip" data-on={n === sel} />)}
-          </div>
+          {/* The little progress bar, phone layout (under 900px the detail column below is hidden). */}
+          <span className="ph-bar ph-bar-m" aria-hidden="true"><span style={{ '--ph-p': (sel + 1) / count } as CSSProperties} /></span>
           <p className="sr-only" aria-live="polite">{say}</p>
         </div>
+      </div>
+
+      {/* The detail column, wide screens only (Andrew 2026-12-24, after the Molnit template): which
+          screen of how many, its name, why it exists, and a little bar that fills as you go. The
+          list on the left shows only numbers and names there, so this is where the line lives.
+          Pattern: key={sel}. A changed key makes React throw the old element away and mount a new
+          one, which restarts its CSS entrance animation on every screen change. */}
+      <div className="ph-detail">
+        <div key={sel} className="ph-detail-in">
+          <p className="ph-count"><b>{String(sel + 1).padStart(2, '0')}</b> / {String(count).padStart(2, '0')} <span className="ph-count-where">{shot.where}</span></p>
+          <p className="ph-title">{shot.title}</p>
+          <p className="ph-text">{shot.why}</p>
+        </div>
+        <span className="ph-bar" aria-hidden="true"><span style={{ '--ph-p': (sel + 1) / count } as CSSProperties} /></span>
+        <p className="ph-scroll-hint">{PHONES.scrollHint}</p>
       </div>
     </div>
   );

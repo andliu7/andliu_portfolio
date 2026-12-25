@@ -14,6 +14,10 @@ import './phones.css';
 //   2. stage: the six features as a list beside one large phone that shows the selected screen,
 //             or Blueberry itself once "Try it live" is pressed (phones.client.tsx). About one
 //             screen tall on desktop; under 900px the list becomes chips above the phone.
+// Relaid 2026-12-24 (Andrew, after the Molnit template on 21st.dev): on a wide screen the head runs
+// across the top and the stage is three columns: the numbered list, the phone, and a detail column
+// with "02 / 08", the screen's name, its line and a little progress bar. The wheel flips screens
+// only while the pointer is over the list or the phone; the page is never pinned.
 // The chapter's stack strip hangs over this section's top edge (phones.css).
 // The head is server rendered and handed to the stage as children, so it sits in the stage's
 // grid (over the list on a wide screen) without becoming client code.

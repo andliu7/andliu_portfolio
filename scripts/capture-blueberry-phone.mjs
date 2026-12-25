@@ -60,6 +60,13 @@ const SHOTS = [
   { name: 'game-feed', hash: '#/app/feed' },
   { name: 'game-periodic', hash: '#/app/periodic' },
   { name: 'game-search', hash: '#/app/search' },
+  // Added 2026-12-24 (Andrew: "update the images to what blueberry is now with the eyes and focus
+  // page and everything").
+  { name: 'game-home', hash: '#/app/home' },
+  { name: 'game-focus', hash: '#/app/focus' },
+  { name: 'game-sandbox', hash: '#/app/focus/sandbox' },
+  { name: 'game-draw', hash: '#/app/naming/draw' },
+  { name: 'game-train', hash: '#/app/pathway/train' },
 ];
 
 // One screen: load the route, wait for it to settle, screenshot, convert, print its size and
@@ -76,6 +83,14 @@ async function shoot(page, shot) {
   // entrance motion finish.
   await page.waitForFunction(() => (document.body.innerText || '').trim().length > 40, { timeout: 20000 }).catch(() => {});
   await sleep(2500);
+  // A guest who has unopened reward chests gets a "You earned 2 chests!" sheet over every game
+  // screen (seen 2026-12-24). Tap its "Save for later" so the shot shows the screen underneath.
+  const sheet = await page.evaluate(() => {
+    const later = [...document.querySelectorAll('button, a')].find(b => /save for later/i.test(b.textContent || ''));
+    later?.click();
+    return Boolean(later);
+  });
+  if (sheet) await sleep(1200);
   if (shot.prepare) { await shot.prepare(page); await sleep(800); }
   const png = Buffer.from(await page.screenshot({ type: 'png' }));
   const out = join(outDir, `${shot.name}.webp`);
@@ -106,6 +121,10 @@ try {
   await page.evaluateOnNewDocument(() => {
     if (location.hostname !== 'andliu7.github.io') return;
     try {
+      // Since 16 Dec 2026 the game routes send a signed-out visitor to the sign-in page, which has a
+      // "Continue as guest" button. This is the flag that button sets (Blueberry's src/lib/guest.ts),
+      // so the shots show the game a guest sees and not the sign-in card.
+      localStorage.setItem('blueberry.guest.v1', '1');
       localStorage.setItem('blueberry.progress.v2', JSON.stringify({
         course: 'orgo_2', startTopics: [], lessons: {}, attemptedProblems: [],
         onboardingDone: true, displayName: null, journal: [],

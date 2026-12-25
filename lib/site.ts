@@ -307,7 +307,7 @@ const PHONE_SHOT = (file: string, where: 'Site' | 'Game', title: string, alt: st
 export const PHONES = {
   eyebrow: '01 / UI and UX I shipped', // [Andrew 2026-10-29] the screens show real, deployed work (needs sign-off)
   headline: 'DESIGNED,\nBUILT, *live.*', // [Andrew 2026-10-29] (needs sign-off)
-  line: 'Blueberry started as flashcards for my classmates. I designed and built every screen here, and all of it is live. Tap the phone to flip through, or try it yourself.', // [P] BLUEBERRY_CHAPTER.story and [Andrew 2026-10-29]; reworded 2026-11-23 (Andrew: the old line "seems ai") (needs sign-off)
+  line: 'Blueberry started as flashcards for my classmates. I designed and built every screen here, and all of it is live. Tap or scroll over the phone to flip through, or try it yourself.', // [P] BLUEBERRY_CHAPTER.story and [Andrew 2026-10-29]; reworded 2026-11-23 (Andrew: the old line "seems ai") (needs sign-off)
   link: 'Open it on your phone', // [Andrew 2026-10-20] (needs sign-off)
   // Blueberry's hidden #/phone page: the real game in a phone frame, with the app stores as
   // plain "coming soon" text. Nothing on Blueberry links to it (Andrew 2026-10-21; built in
@@ -330,16 +330,19 @@ export const PHONES = {
   // next page horizontally"): a tap, click or sideways swipe on the phone's screen pages it.
   nextScreen: 'Next screen', // [Andrew 2026-11-11] the screen button's name and hover bubble, read as "Next screen: Learn" (needs sign-off)
   tapHint: 'Tap for the next screen', // the chip on the screen until its first tap (needs sign-off)
+  scrollHint: 'Scroll over the phone or the list to flip through', // the line under the progress bar (Andrew 2026-12-24) (needs sign-off)
   nowShowing: 'Now showing', // the polite announcement after a tap or swipe, read as "Now showing: Learn" (needs sign-off)
+  // Recaptured 2026-12-24 from the live site (Andrew: "update the images to what blueberry is now
+  // with the eyes and focus page and everything"). Focus and Sandbox are new; Learn and Schedule
+  // left the list to keep it at eight (their captures are still in public/work/blueberry-phone).
   shots: [
-    PHONE_SHOT('game-periodic', 'Game', 'Periodic table', "Blueberry's periodic table on a phone: colour-coded elements by category with carbon selected, showing atomic number 6, mass 12.011 and its electron configuration", 'So nobody has to leave a lesson to look up an element. Tap one and its number, mass and electron configuration are right there.'), // [S] live game tool (needs sign-off)
-    PHONE_SHOT('site-learn', 'Site', 'Learn', "Blueberry's Learn page on a phone: a banner showing butadiene and HBr giving 1-bromobut-2-ene, then Up next, Dienes and Diels-Alder, with a Start Unit 1 button", "One place to start. The next unit's notes sit up top with the reaction they cover drawn out, and one button begins them."), // [S] live #/learn (needs sign-off)
-    PHONE_SHOT('game-search', 'Game', 'Reaction search', "Blueberry's reaction search on a phone: a search box and tappable chips for reagents like PCC and NaBH4, starting groups like ketone, and named reactions like Grignard and Diels-Alder", 'Find a reaction by what you already have: a reagent like PCC, a starting group like a ketone, or a name like Grignard.'), // [S] live game tool (needs sign-off)
+    PHONE_SHOT('game-focus', 'Game', 'Focus timer', "Blueberry's focus timer on a phone: the berry mascot smiling inside a blue ring over a 25:00 countdown, session lengths of 25, 50 and 90 minutes, a Block apps row and a Start a session button", 'A study timer inside the app, so starting a session is one tap. Pick 25, 50 or 90 minutes, block other apps, and the berry keeps you company.'), // [S] live #/app/focus, captured 2026-12-24 (needs sign-off)
     PHONE_SHOT('game-path', 'Game', 'Pathway', "Blueberry's learning game on a phone: the Organic Chemistry II Unit 1 pathway, a glowing start node beside the berry mascot and a trail of locked lessons down to a trophy", "The game's front door. Lessons run in order down one trail, so you always know what comes next."), // [S] live #/app/pathway (needs sign-off)
-    PHONE_SHOT('site-schedule', 'Site', 'Schedule', "Blueberry's Schedule page on a phone: an October 2026 month calendar for CHEM241 exams and deadlines, with today's date circled", 'Exams and deadlines for CHEM241 on one calendar, so the next test is never a surprise.'), // [S] live #/schedule (needs sign-off)
-    PHONE_SHOT('game-lesson', 'Game', 'Lesson', 'A Blueberry game lesson on a phone: the berry asks which of two products wins, with a drawing of 1-bromobut-2-ene and four answer choices about kinetic and thermodynamic control', 'You answer the chemistry here: a real question with the molecule drawn, like which product wins and why.'), // [S] live #/app/lesson/u1-kvt (needs sign-off)
-    // Added 2026-11-23 (Andrew: "is it missing any sections?"): the two things Blueberry is known for were not among the six.
-    PHONE_SHOT('game-cards', 'Game', 'Flashcards', "Blueberry's flashcards on a phone: Today's review with 6 cards ready and a Start review button, then two decks, Starter reactions and My mistakes", 'Where Blueberry started. Cards come back when they are due, and the ones you miss collect in a deck of their own.'), // [S] live #/app/cards; [P] "It started as flashcards" (needs sign-off)
+    PHONE_SHOT('game-lesson', 'Game', 'Lesson', 'A Blueberry game lesson on a phone: the berry introduces kinetic versus thermodynamic control with butadiene and HBr drawn out, three things you will learn, and a Start lesson button', 'Each lesson opens with the reaction drawn and what you will learn, in plain words, before it asks you anything.'), // [S] live #/app/lesson/u1-kvt, captured 2026-12-24 (needs sign-off)
+    PHONE_SHOT('game-sandbox', 'Game', 'Sandbox', "Blueberry's sandbox on a phone: 2-butanol as a 3-D ball and stick model you can turn, a Flat and 3-D switch, and tools named Look, Mark, Rank and Wedges", 'Type a name or draw a molecule and turn it in 3-D. Built for stereochemistry, where a flat drawing hides which way a group points.'), // [S] live #/app/sandbox, captured 2026-12-24 (needs sign-off)
+    PHONE_SHOT('game-periodic', 'Game', 'Periodic table', "Blueberry's periodic table on a phone: colour-coded elements by category with carbon selected, showing atomic number 6, mass 12.011 and its electron configuration", 'So nobody has to leave a lesson to look up an element. Tap one and its number, mass and electron configuration are there.'), // [S] live #/app/periodic (needs sign-off)
+    PHONE_SHOT('game-search', 'Game', 'Reaction search', "Blueberry's reaction search on a phone: a search box and tappable chips for reagents like PCC and NaBH4, starting groups like ketone, and named reactions like Grignard and Diels-Alder", 'Find a reaction by what you already have: a reagent like PCC, a starting group like a ketone, or a name like Grignard.'), // [S] live #/app/search (needs sign-off)
+    PHONE_SHOT('game-cards', 'Game', 'Flashcards', "Blueberry's flashcards on a phone: Today's review with 6 cards ready and a Start review button, then two decks, Starter reactions and My mistakes", 'Where Blueberry started. Cards come back when they are due, and the ones you miss collect in a deck of their own.'), // [S] live #/app/cards (needs sign-off)
     PHONE_SHOT('site-lesson-aldol', 'Site', 'Draw the product', "Blueberry's aldol addition page on a phone: two acetaldehyde molecules drawn, hydroxide as the reagent, and a Draw the product button", 'Every reaction asks you to draw what comes out before it shows you the answer.'), // [S] live #/lessons/enolate/aldol-addition (needs sign-off)
   ],
 } as const;
@@ -365,6 +368,8 @@ export const HOVER = {
   // #phones: each phone opens its own screen on the live site, at the route it was captured on
   // (scripts/capture-blueberry-phone.mjs SHOTS). Keyed by the shot's title.
   phones: {
+    'Focus timer': { text: 'Open the focus timer', icon: 'open', href: `${BB_LIVE}#/app/focus` }, // 2026-12-24 (needs sign-off)
+    Sandbox: { text: 'Turn a molecule in 3-D', icon: 'open', href: `${BB_LIVE}#/app/sandbox` }, // 2026-12-24 (needs sign-off)
     'Periodic table': { text: 'Open the periodic table', icon: 'open', href: `${BB_LIVE}#/app/periodic` }, // [Andrew 2026-10-20] (needs sign-off)
     Learn: { text: 'Open the Learn page', icon: 'open', href: `${BB_LIVE}#/learn` }, // [Andrew 2026-10-20] (needs sign-off)
     'Reaction search': { text: 'Search the reactions', icon: 'open', href: `${BB_LIVE}#/app/search` }, // [Andrew 2026-10-20] (needs sign-off)
