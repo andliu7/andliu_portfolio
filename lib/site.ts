@@ -1007,9 +1007,10 @@ export const ISLAND = {
     { at: 0, label: 'Coming in from the sea' },
     { at: 6.4, label: 'The Island Loop' },
     { at: 12.8, label: 'Spring at the chapel' },
-    { at: 18.2, label: 'Skills Alley' },
-    { at: 22.6, label: 'Autumn' },
-    { at: 28, label: 'Winter' },
+    { at: 17.2, label: 'Inside the Blueberry Lab' }, // added 2026-12-24 with the interior shot (Andrew 2026-12-03: "add one view shot of the interior of one of the buildings")
+    { at: 21.1, label: 'Skills Alley' },
+    { at: 25.5, label: 'Autumn' },
+    { at: 30.4, label: 'Winter' },
   ],
 } as const;
 
