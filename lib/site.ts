@@ -975,7 +975,7 @@ export const RESUME_PREVIEW = {
 // The island, project 07: the page's finale (app/sections/island.tsx).
 // Read by app/sections/island.tsx, components/site/closing/island-door.tsx,
 // components/site/menu.tsx and the prompt builder (also by
-// components/site/island3d/island-stage.tsx, which nothing imports any more).
+// the live 3D island, deleted 2026-12-05; it is in git history).
 export const ISLAND = {
   eyebrow: '05 / The island', // [P] renumbered after On a phone (2026-10-20); numbered as its Contents row, like every other eyebrow (calibrate F1, 2026-10-08)
   titleTop: 'THE RÉSUMÉ', // [inventory 2.4]
@@ -1291,7 +1291,7 @@ export type ImageEntry = {
 
 // Read by app/sections/projects.tsx, components/site/work/shot.tsx,
 // components/chat/chat-panel.tsx and scripts/check-text.mjs (also by
-// components/site/island3d/island-stage.tsx, which nothing imports any more).
+// the live 3D island, deleted 2026-12-05; it is in git history).
 export const IMAGES = {
   skyCloudSea: { src: '/images/photo/sky-cloud-sea.webp', w: 2000, h: 1333, alt: '', owner: 'exists', sections: ['offclock'] },
   // Blueberry's own drawing of a Grignard reagent and a ketone (its lessons render it with RDKit),
@@ -1447,6 +1447,43 @@ export const A11Y = {
   menuDialog: 'Site menu', // UI
   loader: 'Andrew Liu', // [P] the loader's word
   berryHome: 'andliu.dev, back to top', // [P] the site's domain (public/CNAME), as MICROCOPY.back; the header's centre berry (needs sign-off)
+} as const;
+
+// The sections the home page really renders, in app/page.tsx order: SECTIONS without the
+// 'blueberry' row, whose chapter is cut (see the note over SECTIONS). The "next up" pills count
+// with it and the number keys index into it, so 1 is the hero and the last number is the island.
+// If app/page.tsx gains, loses or reorders a section, this list must follow.
+// Read by components/site/next-up.tsx and app/motion.tsx (keyMap); KEYS below reads its length.
+export const PAGE_SECTIONS = SECTIONS.filter(s => s.id !== 'blueberry');
+
+// The "next up" pill between sections and the three links after the last one
+// (components/site/next-up.tsx, Andrew 2026-12-05). A section's name here is its header label
+// (SECTIONS.label), so the pill and the header's centre pill always say the same word.
+export const NEXT_UP = {
+  line: (n: number, total: number, next: string) => `${n} of ${total} · Next: ${next}`, // [UI] (needs sign-off)
+  top: 'Back to top', // [UI] (needs sign-off)
+  resume: MICROCOPY.resume, // [P] the same words as the header's Résumé pill
+  hi: 'Say hi', // [P] CONTENTS' row for the letter
+} as const;
+
+// The keyboard map and its cheat sheet (Andrew 2026-12-05). The keys are handled by keyMap in
+// app/motion.tsx; this is only what the sheet prints. `to: true` joins a row's two keys with the
+// word `to` (a range); otherwise each key is shown on its own. `menu` is the menu's one line.
+// Read by components/site/key-sheet.tsx and components/site/menu.tsx.
+export const KEYS = {
+  title: 'Keyboard shortcuts', // [UI] the sheet's heading (needs sign-off)
+  menu: 'Keyboard: press ?', // [UI] the menu's line, which also opens the sheet (needs sign-off)
+  close: MICROCOPY.close, // [UI]
+  to: 'to', // [UI] between the two ends of a range
+  rows: [
+    { keys: ['1', String(PAGE_SECTIONS.length)], to: true, does: 'Jump to a section of the home page' }, // [UI] (needs sign-off)
+    { keys: ['j', 'k'], to: false, does: 'Next or previous section' }, // [UI] (needs sign-off)
+    { keys: ['r'], to: false, does: MICROCOPY.resume }, // [P]
+    { keys: ['c'], to: false, does: MICROCOPY.contactMe }, // [UI]
+    { keys: ['/'], to: false, does: MICROCOPY.ask }, // research 3.1
+    { keys: ['?'], to: false, does: 'Show or hide this list' }, // [UI] (needs sign-off)
+    { keys: ['Esc'], to: false, does: 'Close this list' }, // [UI] (needs sign-off)
+  ],
 } as const;
 
 // Read by app/sections/projects.tsx, which shows the Second Brain picture only while

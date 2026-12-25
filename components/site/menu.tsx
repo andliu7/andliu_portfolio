@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  A11Y, ABOUT, CONTACT, EXPERIENCE_HEAD, GITHUB, IMPACT, IMPACT_HEAD, ISLAND, JOBS, LINKEDIN,
+  A11Y, ABOUT, CONTACT, EXPERIENCE_HEAD, GITHUB, IMPACT, IMPACT_HEAD, ISLAND, JOBS, KEYS, LINKEDIN,
   MICROCOPY, NAV, PROJECTS, WORK_HEAD,
 } from '@/lib/site';
 import { FlipLink } from '@/components/ui/flip-links';
@@ -10,7 +10,7 @@ import { freezeScroll } from '@/app/smooth';
 import { Switch } from './switch';
 import { Portrait } from './portrait';
 import { TwoVoice } from './type';
-import { EVENTS, PREFS, on, readPref, writePref } from './handoffs';
+import { EVENTS, KEY_SHEET, PREFS, on, readPref, writePref } from './handoffs';
 import { useReducedMotion } from './use-reduced-motion';
 import { useFinePointer } from './use-fine-pointer';
 import { SocialButton } from './social-button';
@@ -35,7 +35,8 @@ import { FlashcardSticker } from './stickers/stickers';
 //
 // Used by: header.tsx only (`{open && <Menu onClose={close} home={home} />}`).
 // Uses: freezeScroll (app/smooth.ts), the prefs and events in handoffs.ts, Switch, Portrait,
-// TwoVoice, SocialButton and FlashcardSticker (this folder), FlipLink (components/ui). Its CSS is
+// TwoVoice, SocialButton and FlashcardSticker (this folder), FlipLink (components/ui), and KEY_SHEET
+// (handoffs.ts, the cheat sheet its "Keyboard" line opens). Its CSS is
 // the .menu rules in app/globals.css. In this file: Menu, then MenuPreview and its data.
 
 const REVEAL_MS = 600; // the circle growing on open
@@ -130,6 +131,9 @@ export function Menu({ onClose, home }: Props) {
     const panel = panelRef.current;
     if (!panel) return;
     const onKey = (event: KeyboardEvent) => {
+      // Esc with the keyboard cheat sheet up closes only the sheet (the browser does that for a
+      // popover, as long as nobody cancels the key), and the menu stays.
+      if (event.key === 'Escape' && document.querySelector(`#${KEY_SHEET}:popover-open`)) return;
       if (event.key === 'Escape') { event.preventDefault(); requestClose(true); return; }
       if (event.key !== 'Tab') return;
       // The focus trap: Tab past the last control wraps to the first, Shift+Tab the other way.
@@ -227,6 +231,10 @@ export function Menu({ onClose, home }: Props) {
           <Switch on={mascot && fine} onChange={setMascotPref} label={MICROCOPY.mascot} disabled={!fine} describedBy={fine ? undefined : 'menu-mascot-why'} />
           {!fine && <p id="menu-mascot-why" className="menu-note">{MICROCOPY.mascotNeedsPointer}</p>}
         </div>
+        {/* Says the keyboard map exists, and opens its cheat sheet on a click too, so nobody has to
+            guess a key (components/site/key-sheet.tsx). popoverTarget is the native way a button
+            shows a popover: no handler. Hidden where there is no keyboard to speak of (globals.css). */}
+        <button type="button" className="menu-note menu-keys" popoverTarget={KEY_SHEET}>{KEYS.menu}</button>
       </div>
       <MenuPreview index={active} />
     </div>

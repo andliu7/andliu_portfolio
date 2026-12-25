@@ -9,6 +9,7 @@ import Contact from './sections/contact';
 import Resume from './sections/resume';
 import { SiteFooter } from '@/components/site/footer';
 import Ground from '@/components/site/ground';
+import { NextUp } from '@/components/site/next-up';
 
 // The landing page (SITE-PLAN.md 1.1): the director, then the sections in SECTIONS order
 // (lib/site.ts), then the one site footer, which the page slides up off (components/site/footer.tsx). Each section is its own file under app/sections/ with its own CSS, so pieces
@@ -31,16 +32,25 @@ export default function Home() {
     <>
       <Motion />
       <Hero />
+      {/* After every section but the hero (its scroll arrow does the job), a zero-height "next up"
+          pill: where you are in the page and a link to the section below; three closing links after
+          the island (components/site/next-up.tsx). Its `after` is the id of the section above it. */}
       {/* "From flashcards to a platform" (the Blueberry chapter) is cut and "Where to?" is back (Andrew 2026-10-29); Blueberry lives on in the phones and the work list */}
       <Contents />
+      <NextUp after="contents" />
       <Phones />
+      <NextUp after="phones" />
       <Projects />
+      <NextUp after="work" />
       {/* Measured impact and the stack strip live in the project captions now (2026-11-03, "one
           day, scrolled"): each project shows its own numbers and its own stack, said once. */}
       <Experience />
+      <NextUp after="experience" />
       <Contact />
       <Resume />
+      <NextUp after="resume" />
       <Island />
+      <NextUp after="island" />
       <SiteFooter />
       {/* The one ground under every section, hero to footer (components/site/ground.tsx). After the
           footer in the page so it paints over the footer's sticky layer and under everything else. */}

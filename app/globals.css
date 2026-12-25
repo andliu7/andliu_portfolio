@@ -531,6 +531,73 @@ html[data-motion="reduced"] .loader-berry { opacity:1; animation:none; }
    carries on up and out the top. Reduced motion: no wipe, the page simply changes. */
 .jump-veil { position:fixed; inset:0; z-index:300; background:var(--ink); translate:0 100%; pointer-events:none; }
 
+/* ---------- The long jump as a slide (components/site/jump.ts, Andrew 2026-12-05) ----------
+   Where the browser has view transitions the sheet above is not used. jump.ts puts jump-vt and
+   jump-vt-down or jump-vt-up on <html> for the length of the transition. Going down the page,
+   the old view (a photograph of the screen) slides up and out while the new one slides up in
+   from below; going up, the same played backwards. The ease is symmetric, so a reversed run
+   feels the same. Whatever is fixed to the screen gets its own view-transition-name, only while
+   the jump runs, so it is photographed apart from the page and holds still on top of the slide:
+   the header, the day rail, the phone thumb bar and the berry cursor. (The chat panel already
+   has a name of its own, chat.css.) Reduced motion never starts a transition (jump.ts). */
+@keyframes jump-slide-out { to { transform:translateY(-100%); } }
+@keyframes jump-slide-in { from { transform:translateY(100%); } }
+html.jump-vt .site-header { view-transition-name:jump-header; }
+html.jump-vt .rv-rail { view-transition-name:jump-rail; }
+html.jump-vt .rv-thumb { view-transition-name:jump-thumb; }
+html.jump-vt .mascot { view-transition-name:jump-mascot; }
+html.jump-vt::view-transition-old(root), html.jump-vt::view-transition-new(root) { mix-blend-mode:normal; animation-duration:300ms; animation-timing-function:var(--ease-wipe); animation-fill-mode:both; }
+html.jump-vt-down::view-transition-old(root) { animation-name:jump-slide-out; }
+html.jump-vt-down::view-transition-new(root) { animation-name:jump-slide-in; }
+html.jump-vt-up::view-transition-old(root) { animation-name:jump-slide-in; animation-direction:reverse; }
+html.jump-vt-up::view-transition-new(root) { animation-name:jump-slide-out; animation-direction:reverse; }
+
+/* ---------- The "next up" pill (components/site/next-up.tsx) ----------
+   The wrapper is a zero-height line between two sections, so it adds nothing to the page's
+   length and the seam (--seam) stays the seam. The pill hangs down from it, centred in the seam
+   the next section opens with; --nu-y nudges one pill where its seam is not the plain one. The
+   closing links (data-end) hang upward instead, into the island's own foot.
+   One quiet look on every sky: an opaque card face with an ink outline and a short ink lip, so
+   it reads on the pale morning and on the night alike (ink on --card is 16:1). No motion of its
+   own; the hover is a colour change. z-index 2 puts it over the next section, which is its own
+   stacking context and would otherwise take its clicks. */
+.next-up { position:relative; z-index:2; display:flex; justify-content:center; align-items:flex-start; gap:10px; height:0; margin:0; padding:0 var(--gutter); pointer-events:none; }
+.next-up a { position:relative; top:calc((var(--seam) - 36px) / 2 + var(--nu-y, 0px)); flex:none; display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px; border:var(--bw) solid var(--ink); border-radius:var(--r-pill); background:var(--card); color:var(--ink); box-shadow:0 3px 0 var(--ink); font:600 12px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; font-variant-ligatures:none; white-space:nowrap; pointer-events:auto; }
+.next-up a:focus-visible { border-radius:var(--r-pill); }
+@media (hover:hover) { .next-up a:hover { background:var(--berry-soft); } }
+.next-up[data-end] { flex-wrap:wrap-reverse; align-items:flex-end; }
+.next-up[data-end] a { top:calc((var(--seam) - 36px) / -2); }
+/* Three seams do not start at the section's edge, so their pills move up to stay centred: the
+   timeline's frame keeps 84px above its eyebrow and Selected work's foot is the rest of the seam;
+   the timeline's bar sits 14px above its section's foot; the résumé ends 20px under its card. */
+.next-up[data-after="work"] { --nu-y:min(0px, calc(var(--header-h) + 8px - var(--seam))); }
+.next-up[data-after="experience"] { --nu-y:-14px; }
+.next-up[data-after="resume"] { --nu-y:-20px; }
+@media (max-width:480px) { .next-up { gap:6px; } .next-up a { padding:0 11px; font-size:11px; letter-spacing:.02em; } }
+
+/* ---------- The keyboard cheat sheet (components/site/key-sheet.tsx) ----------
+   A popover: hidden until shown, then in the browser's top layer, centred by inset 0 and margin auto
+   (the browser's own popover rules, said again here because the reset clears every margin). Styled as the site's sticker card: card face,
+   ink outline, solid ink lip. The keys are small caps of their own, like keys on a board. */
+.key-sheet { inset:0; margin:auto; width:min(420px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:20px 22px 22px; border:var(--bw) solid var(--ink); border-radius:var(--r-card); background:var(--card); color:var(--ink); box-shadow:0 8px 0 var(--ink); overflow:auto; }
+.key-sheet::backdrop { background:color-mix(in srgb, var(--ink) 35%, transparent); }
+.key-sheet .ks-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:14px; }
+.key-sheet .ks-title { font:700 18px/1.2 var(--display); letter-spacing:-.01em; font-variant-ligatures:none; }
+.key-sheet .ks-close { --lip:3px; --ring:var(--berry); flex:none; display:inline-grid; place-items:center; width:var(--hit); height:var(--hit); padding:0; border:var(--bw) solid var(--ink); border-radius:50%; background:var(--card); color:var(--ink); font:500 28px/1 var(--body); cursor:pointer; }
+.key-sheet .ks-close:focus-visible { border-radius:50%; }
+@media (hover:hover) { .key-sheet .ks-close:hover { background:var(--berry-soft); } }
+.key-sheet .ks-rows { display:grid; margin:0; }
+.key-sheet .ks-row { display:flex; align-items:center; gap:14px; padding:9px 0; border-top:1px solid var(--line); }
+.key-sheet dt { flex:none; display:flex; align-items:center; gap:6px; min-width:104px; }
+.key-sheet dt > span { display:inline-flex; align-items:center; gap:6px; }
+.key-sheet dd { margin:0; font:500 16px/1.35 var(--body); }
+.key-sheet kbd { display:inline-grid; place-items:center; min-width:28px; height:28px; padding:0 7px; border:var(--bw) solid var(--ink); border-radius:8px; background:var(--paper); box-shadow:0 2px 0 var(--ink); font:600 13px/1 var(--mono); font-variant-ligatures:none; }
+.key-sheet .ks-to { font:500 12px/1 var(--mono); color:var(--muted); }
+/* The menu's line that opens it: the menu's note text, as a button. Not shown on a touch-only
+   device, where there is no keyboard to press ? on. */
+.menu-keys { justify-self:start; align-self:flex-start; min-height:var(--hit); padding:0; border:0; background:none; font:500 13px/1 var(--mono); letter-spacing:.04em; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+@media (hover:none) and (pointer:coarse) { .menu-keys { display:none; } }
+
 /* ---------- Card (ported from Blueberry's ui/card.tsx): a plain surface, used as class="card" ---------- */
 .card { --card-fill:var(--card); --card-on:var(--ink);
   position:relative; display:block; border-radius:var(--r-card); background:var(--card-fill); color:var(--card-on); }

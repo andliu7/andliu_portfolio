@@ -5,7 +5,8 @@
 // (ATTRS, documentation in code form), and the stored preferences (PREFS, readPref, writePref).
 // Used by: app/layout.tsx and loader.tsx (PREFS), menu.tsx (PREFS, readPref, writePref, on),
 // jump.ts (emit), near-viewport.tsx (EVENTS), strip-autoplay.tsx (readPref, writePref),
-// components/chat/chat-dock.tsx (emit, on) and components/mascot/mascot.tsx (on).
+// components/chat/chat-dock.tsx (emit, on), components/mascot/mascot.tsx (on), and key-sheet.tsx
+// and app/motion.tsx (KEY_SHEET; motion.tsx also emits chat:request for the / key).
 // No React here: plain TypeScript, so any file may import it.
 
 // ---------------------------------------------------------------------------------------------
@@ -18,8 +19,9 @@
 export type Mood = 'cheer' | 'shy' | 'curious' | 'happy';
 
 // Each event name with the type of its `detail`. `undefined` means no payload.
-// The trailing notes are the plan's intent. As of 2026-12-04 only three are emitted: chat:open
-// and chat:close (chat-dock.tsx) and jump:end (jump.ts).
+// The trailing notes are the plan's intent. As of 2026-12-04 only three were emitted: chat:open
+// and chat:close (chat-dock.tsx) and jump:end (jump.ts). Since 2026-12-05 chat:request is too, by
+// the / key (keyMap in app/motion.tsx).
 // Unused as of 2026-12-04: nothing emits island:active, mascot:peek, mascot:mood or chat:request
 // (chat-dock.tsx and mascot.tsx still listen for island:active, chat-dock.tsx for chat:request,
 // and nothing listens for the two mascot events or for chat:close).
@@ -67,6 +69,10 @@ export function on<K extends EventName>(name: K, handler: (detail: EventMap[K]) 
   window.addEventListener(name, listener);
   return () => window.removeEventListener(name, listener);
 }
+
+// The keyboard cheat sheet's element id (components/site/key-sheet.tsx renders it). The director's
+// key map (app/motion.tsx) and the menu's "Keyboard" line (menu.tsx) find the popover by it.
+export const KEY_SHEET = 'key-sheet';
 
 // ---------------------------------------------------------------------------------------------
 // Attributes on <html>, each with exactly one writer.

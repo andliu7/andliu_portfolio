@@ -9,7 +9,7 @@ import { EVENTS } from './handoffs';
 //
 // Use it with a lazy component, so the heavy code is not even downloaded until it is needed:
 //
-//   const Gallery = lazy(() => import('@/components/ui/morph-gallery'));
+//   const Gallery = lazy(() => import('@/components/ui/some-heavy-thing'));
 //   <NearViewport placeholder={<StaticGallery />} margin="100%" unmountMargin="150%">
 //     <Gallery ... />
 //   </NearViewport>

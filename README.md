@@ -138,8 +138,9 @@ One line per file or folder, in reading order. "Unused" means nothing imports it
 
 - `components/site/flip-heading.tsx`: every section's display heading. `type.tsx`: display type helpers. `pill-faces.tsx`: the two faces of a pill button.
 - `components/ui/text-block-animation.tsx`: the block-wipe text reveal used by headings and eyebrows.
-- `components/site/section-state.ts`: the one writer of `html[data-section]` and `html[data-ground]`. `jump.ts`: long in-page jumps. `handoffs.ts`: names of the events and attributes files share.
+- `components/site/section-state.ts`: the one writer of `html[data-section]` and `html[data-ground]`. `jump.ts`: long in-page jumps (a view-transition slide, or an ink sheet where the browser has none). `handoffs.ts`: names of the events and attributes files share.
 - `components/site/near-viewport.tsx`: mounts heavy things only near the screen.
+- `components/site/next-up.tsx`: the small "3 of 8 · Next: Projects" pill after each section on the home page, and the three closing links after the island. `key-sheet.tsx`: the keyboard cheat sheet, a popover the `?` key and the menu open (the keys themselves are `keyMap` in `app/motion.tsx`).
 - `components/site/use-reduced-motion.ts`, `use-fine-pointer.ts`: hooks for the Motion setting and for "has a mouse".
 - `components/ui/button.tsx`, `dialog.tsx`, `alert-dialog.tsx`: shadcn/ui parts on Base UI (`components.json` is the shadcn config).
 - `components/ui/gradient-backgrounds.tsx`: a gradient layer, used by `/about` only.
@@ -147,10 +148,6 @@ One line per file or folder, in reading order. "Unused" means nothing imports it
 
 ### Unused at the moment (kept, not deleted)
 
-- `components/site/island3d/` (`island-stage.tsx`, `island-scene.tsx`, `island-shading.ts`, `landmarks.ts`, `town-layout.ts`): the earlier live 3D island, replaced by the reel.
-- `components/site/corner-stickers/` (`corner-stickers.tsx`, `.css`): corner stickers, imported by nothing.
-- `components/ui/morph-gallery.tsx`: a WebGL photo gallery, imported by nothing.
-- `hooks/use-mobile.ts`: a `useIsMobile` hook, imported by nothing.
 - `CINEMATIC-PHONE.md`: notes for an earlier phone section.
 
 ### Data

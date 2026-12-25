@@ -8,6 +8,7 @@ import ChatDock from '@/components/chat/chat-dock';
 import MascotSlot from '@/components/mascot/mascot-slot';
 import HoverBubble from '@/components/site/hover-bubble';
 import Review from '@/components/review/review';
+import { KeySheet } from '@/components/site/key-sheet';
 import { RV_FLAGS } from '@/components/review/flags';
 import './globals.css';
 
@@ -101,6 +102,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             the day rail, the thumb bar and two small scroll effects. Their layouts are the rvf-
             classes on <html> above. */}
         <Review />
+        {/* The keyboard cheat sheet, a hidden popover until ? or the menu's line shows it
+            (components/site/key-sheet.tsx) */}
+        <KeySheet />
       </body>
     </html>
   );

@@ -24,7 +24,7 @@ export default function Review() {
     const frame = requestAnimationFrame(() => {
       setOn(true);
       // The island scene framed itself on this event (island-scene.tsx Framing).
-      // Unused as of 2026-12-04: that scene is retired (components/site/island3d), nothing listens.
+      // Unused as of 2026-12-04: that scene was deleted 2026-12-05, nothing listens.
       window.dispatchEvent(new Event('rv:flags'));
     });
     return () => cancelAnimationFrame(frame);

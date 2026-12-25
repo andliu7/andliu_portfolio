@@ -4,10 +4,12 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
-import { SECTIONS, type Ground, type SectionId } from '@/lib/site';
+import { PAGE_SECTIONS, RESUME, SECTIONS, type Ground, type SectionId } from '@/lib/site';
 import { setLenis, getLenis } from './smooth';
-import { registerResync, setSection } from '@/components/site/section-state';
+import { getSection, registerResync, setSection } from '@/components/site/section-state';
 import { jumpTo } from '@/components/site/jump';
+import { EVENTS, KEY_SHEET, emit } from '@/components/site/handoffs';
+import { OPEN_LETTER } from '@/components/site/open-letter';
 import { useReducedMotion } from '@/components/site/use-reduced-motion';
 
 // The page's motion director. It renders nothing; it only owns what every section shares:
@@ -22,6 +24,7 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 //      never mounts every heavy component on the way (1.6).
 //   5. FlipHeading taps and Enter: data-flipped for 900ms, so touch and keyboard see the flip
 //   6. data-away on off-screen sections, which pauses their CSS animations (pauseAway below)
+//   7. the keyboard map: number keys, j and k, r, c, / and ? (keyMap below)
 // Section motion lives in each section's own client enhancer, not here.
 //
 // Pattern: an "effect-only" component. useEffect runs in the browser after the page mounts, and
@@ -32,7 +35,8 @@ import { useReducedMotion } from '@/components/site/use-reduced-motion';
 //
 // Used by: app/page.tsx, app/about/page.tsx and app/draft/page.tsx, each as <Motion /> at the top.
 // Uses: gsap (ScrollTrigger, SplitText), Lenis, app/smooth.ts (where the Lenis instance is kept),
-// components/site/section-state.ts, components/site/jump.ts and useReducedMotion.
+// components/site/section-state.ts, components/site/jump.ts, handoffs.ts and open-letter.tsx (the
+// events the keys and the letter link fire) and useReducedMotion.
 //
 // Pattern: 'use client' on line 1 marks this file, and everything it imports, as code that also
 // runs in the browser. Without it a component runs only on the server and cannot use useEffect,
@@ -67,6 +71,7 @@ export default function Motion() {
       pauseAway(),
       linkDelegate(),
       flipTaps(),
+      keyMap(),
       remeasure(),
     ];
     // Tells the BOOT failsafe (app/layout.tsx) that the director is running.
@@ -266,7 +271,9 @@ function pauseAway() {
 
 // In-page anchors. Near targets scroll smoothly (Lenis, or native under reduced motion); a
 // target more than two viewports away goes through jumpTo. #main (the skip link)
-// is left to the browser, which also moves keyboard focus there.
+// is left to the browser, which also moves keyboard focus there. A link marked data-letter (the
+// closing "Say hi", components/site/next-up.tsx) opens the letter instead, by the same event the
+// header's Contact me pill fires; the header then glides the page to it (header.tsx).
 // Pattern: event delegation. One click listener on the document handles every link, present or
 // added later; closest('a[href]') walks up from whatever was clicked to the link around it. A
 // click with a modifier key or a non-left button is left to the browser (new tab and so on).
@@ -275,6 +282,7 @@ function linkDelegate() {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
     if (!link || link.target === '_blank') return;
+    if (link.hasAttribute('data-letter')) { event.preventDefault(); window.dispatchEvent(new Event(OPEN_LETTER)); return; }
     const href = link.getAttribute('href') ?? '';
     const hash = href.startsWith('#') ? href : href.startsWith('/#') && location.pathname === '/' ? href.slice(1) : null;
     if (!hash || hash === '#' || hash === '#main') return;
@@ -331,4 +339,53 @@ function flipTaps() {
     document.removeEventListener('keydown', onKey);
     timers.forEach((timer, el) => { window.clearTimeout(timer); el.removeAttribute('data-flipped'); });
   };
+}
+
+// The keyboard map (Andrew 2026-12-05). One keydown listener on the document:
+//   1 to 8   jump to that section of the home page (PAGE_SECTIONS, lib/site.ts)
+//   j, k     the next and the previous section
+//   r        the résumé PDF in a new tab, as the header's Résumé pill
+//   c        the letter, by the event the header's Contact me pill fires
+//   /        the chat, by the event the chat dock listens for
+//   ?        show or hide the cheat sheet (components/site/key-sheet.tsx); Esc closes it, which
+//            the browser does itself for a popover
+// A key is left alone when Ctrl, Cmd or Alt is down, when it is held and repeating, when focus is
+// in a field, an editable block or the signature pad, and while any dialog is open (the letter's
+// popup, the résumé viewer, the island's question, the chat sheet on a phone, the menu). One
+// exception: ? still works over the menu, because the menu's own line says to press it. The arrow
+// keys are never taken; the timeline and the project fan use them.
+// Keyboard jumps are instant (jumpTo's `instant`): someone stepping with j and k wants the next
+// section now, not a show each time. Any key that does something also puts the sheet away.
+// preventDefault marks the key as used, which is how the timeline's "any key skips" listener
+// (use-horizontal-scroll.ts, on window, so it runs after this one) knows to leave it alone, and
+// it stops Firefox opening its quick find on /.
+function keyMap() {
+  const ids: string[] = PAGE_SECTIONS.map(s => s.id);
+  const onKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key;
+    const from = event.target instanceof Element ? event.target : null;
+    if (from?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .sig-board')) return;
+    // The cheat sheet is a dialog too, but a popover, and its keys must keep working.
+    const dialog = document.querySelector('dialog:modal, [role="dialog"]:not([popover]), [role="alertdialog"], [aria-modal="true"]');
+    if (dialog && !(key === '?' && dialog.id === 'site-menu')) return;
+    const sheet = document.getElementById(KEY_SHEET);
+
+    let to = -1; // the section to jump to, as an index into ids
+    if (key === '?') { event.preventDefault(); sheet?.togglePopover(); return; }
+    else if (key.length === 1 && key >= '1' && key <= '9') to = Number(key) - 1;
+    else if (key === 'j' || key === 'k') to = Math.max(0, ids.indexOf(getSection() ?? ids[0])) + (key === 'j' ? 1 : -1);
+    else if (key === 'r') window.open(RESUME, '_blank', 'noopener');
+    else if (key === 'c') window.dispatchEvent(new Event(OPEN_LETTER));
+    else if (key === '/') emit(EVENTS.chatRequest);
+    else return;
+
+    const target = to < 0 ? null : document.getElementById(ids[to] ?? '');
+    if (to >= 0 && !target) return; // 9, k on the first section, j on the last, or not the home page
+    event.preventDefault();
+    if (sheet?.matches(':popover-open')) sheet.hidePopover();
+    if (target) jumpTo(target, { instant: true });
+  };
+  document.addEventListener('keydown', onKey);
+  return () => document.removeEventListener('keydown', onKey);
 }
