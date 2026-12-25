@@ -55,7 +55,7 @@ export function build(ctx, kit){
     ],
     onEnter(){
       // the kit's hint still names E; this room already speaks round 5 (F interacts)
-      setTimeout(() => { if(ctx.state.interior === room) ctx.hud?.setHint?.('interior', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · drag to look · <kbd>1</kbd>-<kbd>2</kbd> rooms · <kbd>Esc</kbd> leave'); }, 0);
+      setTimeout(() => { if(ctx.state.interior === room) ctx.hud?.setHint?.('interior', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>Esc</kbd> leave'); }, 0);
     },
   });
   ctx.bus.on('interior:exit', ({ zoneId }) => { if(zoneId === zone.id){ form.close(true); toast.hide(); } });

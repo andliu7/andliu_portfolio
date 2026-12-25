@@ -439,12 +439,28 @@ export function init(ctx){
   }
 
   /* ---------- F: the one priority rule for interact ---------- */
-  // dialog open > pickup within 1.6 m > pet > door > car (CONTRACT, round 5; talking moved to C on
-  // 2026-09-30). inventory.js and pets.js have no F listeners of their own; this calls them, so one
-  // F press does exactly one thing.
-  const PICK_R = 1.6, TALK_R = 3;
-  function pickNear(){ const n = ctx.modules.inventory?.nearest?.(); return n && !(n.dist > PICK_R) ? n : null; }
+  // On foot, the closest usable thing wins: someone to talk to, a pet, the drone box, a garage bay, a
+  // door or the car. fTarget() names it, interact() does it, and each module shows its own prompt only
+  // while fTarget() names it, so what the screen says is always what F does (2026-12-25; talking used
+  // to be C). Items are not here: walking into one picks it up (ui/inventory.js).
+  const TALK_R = 3, chatted = new WeakSet();   // who you have already talked to with F
   function talkNear(){ const v = ctx.modules.voices?.nearest?.(); return v && !(v.dist > TALK_R) ? v : null; }
+  function fTarget(){
+    if(!state.started || state.mode !== 'walk' || anim || busy) return null;
+    if(ctx.modules.drone?.active?.() || ctx.modules.dialog?.busy?.()) return null;
+    let best = null, bd = 1e9;
+    const offer = (kind, dist) => { if(dist < bd){ bd = dist; best = kind; } };
+    const pet = ctx.modules.pets?.nearest?.(), v = talkNear();
+    // A berry or a robot can both chat and be adopted or poked: the first F talks, the next ones do the
+    // other. A pet you already have trails at your heels, so anything else in reach goes before it.
+    if(v && !(pet && pet.kind !== 'pet' && chatted.has(v.char))) offer('talk', v.dist);
+    if(pet && (pet.kind === 'pet' || !v || chatted.has(v.char))) offer('pet', pet.dist + (pet.kind === 'pet' ? 3 : 0));
+    const dr = ctx.modules.drone?.nearest?.(); if(dr) offer('drone', dr.dist);
+    const g = ctx.modules.garage?.nearest?.(); if(g) offer('garage', g.dist);
+    const d = nearestDoor(DOOR_R); if(d) offer('door', Math.hypot(ch.x - d.x, ch.z - d.z));
+    const cd = carDist(); if(cd <= 3.4) offer('car', cd - 1);   // its centre is about a metre inside its door
+    return best;
+  }
   function interact(){
     if(!state.started) return 'none';
     if(ctx.modules.drone?.active?.()) return 'drone';          // piloting: drone.js lands on F
@@ -456,28 +472,23 @@ export function init(ctx){
       return 'none';
     }
     if(state.mode !== 'walk' || anim || busy) return 'none';
-    if(pickNear()){ ctx.modules.inventory?.pickupNearest?.(); return 'pickup'; }
-    if(ctx.modules.pets?.nearest?.()){ ctx.modules.pets.interactNearest?.(); return 'pet'; }
-    if(ctx.modules.drone?.nearest?.()){ ctx.modules.drone.interactNearest?.(); return 'drone'; }
-    if(ctx.modules.garage?.nearest?.()){ ctx.modules.garage.chooseNearest(); return 'garage'; }
-    // door against car: whichever is closer, the same rule the prompt uses (the parked car often
-    // sits right in a door approach, and a strict door-first rule would lock you out of it)
-    const d = nearestDoor(DOOR_R), cd = carDist();
-    if(d && (cd > 3.4 || Math.hypot(ch.x - d.x, ch.z - d.z) < cd)){ enterDoor(d); return 'door'; }
-    if(cd <= 3.4){ enterCar(); return 'vehicle'; }
+    switch(fTarget()){
+      case 'talk': talk(); return 'talk';
+      case 'pet': ctx.modules.pets.interactNearest?.(); return 'pet';
+      case 'drone': ctx.modules.drone.interactNearest?.(); return 'drone';
+      case 'garage': ctx.modules.garage.chooseNearest(); return 'garage';
+      case 'door': enterDoor(nearestDoor(DOOR_R)); return 'door';
+      case 'car': enterCar(); return 'vehicle';
+    }
     return 'none';
   }
   input.on('interact', interact);
 
-  // C talks to the nearest character within 3 m (voices.js); with nobody there it says so.
+  // F on an islander: voices.js opens the chat with the nearest one within 3 m.
   function talk(){
-    if(!state.started || state.mode !== 'walk' || anim || busy) return 'none';
-    if(ctx.modules.drone?.active?.() || ctx.modules.dialog?.busy?.()) return 'none';
-    if(talkNear() && ctx.modules.voices?.talkNearest?.()) return 'talk';
-    flash('Nobody to talk to', true);
-    return 'none';
+    const v = talkNear(); if(!v) return;
+    chatted.add(v.char); ctx.modules.voices.talkNearest?.();
   }
-  input.on('talk', talk);
   // H on foot whistles for the car; car.js starts the call from the same 'honk' action while walking.
   function whistle(){ sound.tone(1250, 0.13, 'sine', 0.07, 1900); setTimeout(() => sound.tone(1350, 0.22, 'sine', 0.07, 2300), 170); }
   input.on('honk', () => { if(state.started && state.mode === 'walk' && !ctx.modules.drone?.active?.()) whistle(); });
@@ -756,14 +767,13 @@ export function init(ctx){
       // prompt: door beats car when it is the closer of the two
       let text = '', info = false, at = null;
       if(notice){ text = notice.text; info = notice.calm ? 'calm' : true; }
-      else if(!anim && state.started && !pickNear() && !ctx.modules.pets?.nearest?.() && !ctx.modules.garage?.nearest?.() && !ctx.modules.drone?.nearest?.() && !ctx.modules.drone?.active?.()){
-        // a pickup or a pet in reach wins F, and brings its own prompt (talking is C, with its own badge)
-        const d = nearestDoor(DOOR_R), cd = carDist();
-        if(d && (cd > 3.4 || Math.hypot(ch.x - d.x, ch.z - d.z) < cd)){
+      else {
+        const f = fTarget();
+        if(f === 'door'){
           // pinned over the doorway, not over his head, so it reads as a sign on the building
+          const d = nearestDoor(DOOR_R);
           text = 'Enter ' + d.name; at = [d.x - Math.sin(d.heading)*1.2, 3.1, d.z - Math.cos(d.heading)*1.2];
-        }
-        else if(cd <= 3.4) text = 'Drive';
+        } else if(f === 'car') text = 'Drive';
       }
       if(busy) text = '';
       showPrompt(text, at ? at[0] : ch.x, at ? at[1] : ch.y + 2.35, at ? at[2] : ch.z, ctx.camera, info);
@@ -847,10 +857,9 @@ export function init(ctx){
   try {
     const driveHint = ctx.hud?.hint?.innerHTML || '';
     // Each line names only what this mode needs: how to move, the one action key and the way
-    // out. Every other key still works and is listed in the Menu's Controls tab (ui/menu.js).
-    const more = ' · every key: <b>Menu</b>, Controls';
-    if(driveHint && !/hop out/i.test(driveHint)) ctx.hud.setHint('drive', driveHint + ' · <kbd>F</kbd> hop out' + more);
-    ctx.hud?.setHint('walk', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>H</kbd> call car' + more);
+    // out. The few others are in the Menu's Controls tab (ui/menu.js).
+    if(driveHint && !/hop out/i.test(driveHint)) ctx.hud.setHint('drive', driveHint + ' · <kbd>F</kbd> hop out');
+    ctx.hud?.setHint('walk', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>H</kbd> call car');
     ctx.hud?.setHint('interior', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>Esc</kbd> leave');
   } catch(e){ /* the hint line is optional */ }
 
@@ -877,6 +886,7 @@ export function init(ctx){
     enterCar,
     enterDoorById(id){ if(state.mode !== 'walk') return false; const d = doorList().find(q => q.id === id); return d ? enterDoor(d) : false; },   // touch.js: a tapped door walks in like F
     interact,                          // the F resolver; returns what it did
+    fTarget,                           // what F would do on foot: 'talk' | 'pet' | 'drone' | 'garage' | 'door' | 'car' | null
     swimming: () => swim.on,
     onDock: () => !!swim.deck && swim.deck.kind !== 'bridge' && state.mode === 'walk',
     get position(){ return { x:ch.x, z:ch.z, heading:ch.yaw, speed:ch.speed }; },

@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const KEY = 'island.vehicle';
 const BAY = 4.2, HALF_D = 3.6, NOSE = 3.1, REACH = 1.6;   // bay width, half depth, where the noses line up
-const TINT = { jeep:'#4a5fd0', ev:'#2fd6c6', rv:'#e98a5a', truck:'#d9534f' };
+const TINT = { jeep:'#4a5fd0', rv:'#e98a5a', truck:'#d9534f' };
 
 // Signed distance from (x, z) to the nearest collider (negative inside one).
 function clearance(colliders, x, z){
@@ -143,21 +143,15 @@ export function init(ctx){
   box(W + 0.4, 0.22, 1.3, BEAM, 0, 3.95, -HALF_D + 0.65, src);
   for(let i = 0; i <= ids.length; i++) box(0.3, 0.35, HALF_D*2 + 0.4, BEAM, -halfW + 0.3 + i*BAY, 3.75, 0, src);
   for(let k = 0; k < 5; k++) box(W, 0.1, 0.24, BEAM, 0, 3.98, -HALF_D + 1.6 + k*1.25, src);
-  // back of the shop: a workbench with a pegboard, a tyre stack, and an EV charger behind its bay
+  // back of the shop: a workbench with a pegboard and a tyre stack
   box(2.6, 0.9, 0.7, BEAM, bays[ids[0]].lx, 0.57, -HALF_D + 0.72, src);
   box(2.4, 1.2, 0.06, '#e8c89a', bays[ids[0]].lx, 2.2, -HALF_D + 0.38, src);
   for(const [tx, ty, c] of [[-0.8, 2.3, '#e5484d'], [-0.2, 2.1, '#1f2a44'], [0.5, 2.4, '#ffd166'], [0.9, 2.0, '#9aa3b8']]) box(0.12, 0.5, 0.06, c, bays[ids[0]].lx + tx, ty, -HALF_D + 0.43, src);
   const tyres = bays[ids[ids.length - 1]].lx + 1.2;
   for(let k = 0; k < 3; k++) cyl(0.45, 0.45, 0.28, '#1f2a44', tyres, 0.26 + k*0.3, -HALF_D + 0.8, src, 14);
   const glow = new THREE.MeshStandardMaterial({ color:'#fff4d6', emissive:'#ffe9b0', emissiveIntensity:1.6, opacity:0.45, roughness:0.4 });
-  const teal = new THREE.MeshStandardMaterial({ color:'#63f2e2', emissive:'#2fd6c6', emissiveIntensity:1.5, opacity:0.45, roughness:0.4 });
   // glowing tags, same as car.js: opaque, alpha written as 1 - glow for the bloom pass
-  for(const m of [glow, teal]){ Object.assign(m, { blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.ZeroFactor }); m.userData.atmo = true; }
-  if(bays.ev){
-    box(0.6, 0.9, 0.3, '#eef3f6', bays.ev.lx + 1.2, 1.5, -HALF_D + 0.5, src);
-    box(0.4, 0.26, 0.04, teal, bays.ev.lx + 1.2, 1.65, -HALF_D + 0.66, src);
-    const cable = mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 14, Math.PI), '#1f2a44', bays.ev.lx + 1.2, 0.95, -HALF_D + 0.66, src); cable.rotation.z = Math.PI;
-  }
+  for(const m of [glow]){ Object.assign(m, { blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.ZeroFactor }); m.userData.atmo = true; }
   // a glowing strip light under the header over every bay
   for(const id of ids) box(BAY - 1, 0.08, 0.14, glow, bays[id].lx, 3.55, HALF_D - 0.2, src);
   // sign board standing on the header
@@ -187,7 +181,7 @@ export function init(ctx){
   floorMesh.rotation.x = -Math.PI/2; floorMesh.position.y = 0.125; floorMesh.receiveShadow = true; G.add(floorMesh);
   const redrawFloor = () => { floor.g.clearRect(0, 0, floor.w, floor.h); floor.draw(floor.g, floor.w, floor.h, 0); floor.tex.needsUpdate = true; };
 
-  // Walls stop the car and the walker. The back strip covers the bench, tyres and charger too.
+  // Walls stop the car and the walker. The back strip covers the bench and tyres too.
   { const [bx, bz] = toWorld(0, -HALF_D + 0.5); H.solidBox(bx, bz, site.ang, W, 1.0, 3.6); }
   for(const s of [-1, 1]){ const [x, z] = toWorld(s*(halfW - 0.17), 0); H.solidBox(x, z, site.ang, 0.35, HALF_D*2, 3.6); }
 
@@ -285,7 +279,7 @@ export function init(ctx){
       lastSpeed = car.car.speed;
     }
     against = hit;
-    const n = nearest();
+    const n = ctx.modules.character?.fTarget?.() === 'garage' ? nearest() : null;   // only when F would really swap
     for(const id of ids){
       const s = prompts[id], on = !!n && n.id === id && !ctx.modules.dialog?.busy?.();
       s.visible = on;

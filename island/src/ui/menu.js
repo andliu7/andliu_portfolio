@@ -1,5 +1,5 @@
-// Menu and teleport. Owned by the menu builder. Mounts four HUD pills in #menu-root (Map, Menu,
-// Respawn, Next), a tabbed dialog (Map, Island, Resume, Controls, Sound) and a full-screen halftone
+// Menu and teleport. Owned by the menu builder. Mounts two HUD pills in #menu-root (Map, Menu; Respawn
+// and Next live in the Island tab since 2026-12-25), a tabbed dialog (Map, Island, Resume, Controls, Sound) and a full-screen halftone
 // wipe for teleports. The Island tab holds quick travel, night, season, vehicle, drone, pets and the
 // road guide; it calls the other modules through ctx.modules with ?. so a missing one only greys a row.
 // The map is a real top-down render of the island scene, taken once with an orthographic camera
@@ -11,9 +11,8 @@
 export function nextAfter(route, here){ return route.length ? route[(route.indexOf(here) + 1) % route.length] : null; }
 
 const CSS = `
-#mn-open,#mn-map,#mn-respawn,#mn-next{gap:8px}
-#mn-open svg,#mn-map svg,#mn-respawn svg,#mn-next svg{width:16px;height:16px;flex:none}
-@media (max-width:1100px),(pointer:coarse){#mn-respawn .lb,#mn-next .lb{display:none}}
+#mn-open,#mn-map{gap:8px}
+#mn-open svg,#mn-map svg{width:16px;height:16px;flex:none}
 #mn-map kbd{font:600 10px/1 Fredoka,system-ui,sans-serif;background:var(--ink);color:var(--paper);border-radius:5px;padding:3px 5px}
 #map{cursor:pointer}
 #mn{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;
@@ -150,6 +149,7 @@ const CSS = `
 `;
 
 const ICON = {
+  drone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   cv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>',
@@ -177,18 +177,13 @@ export function init(ctx){
   mapBtn.id = 'mn-map'; mapBtn.type = 'button'; mapBtn.setAttribute('aria-haspopup', 'dialog');
   const openBtn = el('button', 'pill', `${ICON.menu}<span class="lb">Menu</span>`);
   openBtn.id = 'mn-open'; openBtn.type = 'button'; openBtn.setAttribute('aria-haspopup', 'dialog');
-  // Quick travel, asked for so nobody has to drive back or hunt for the next building.
-  // They sit in the top-left row, clear of the hotbar (bottom centre), the touch pad and the minimap.
-  const respawnBtn = el('button', 'pill', `${ICON.home}<span class="lb">Respawn</span>`);
-  respawnBtn.id = 'mn-respawn'; respawnBtn.type = 'button'; respawnBtn.title = 'Respawn at the plaza (R)'; respawnBtn.setAttribute('aria-label', 'Respawn at the plaza');
-  const nextBtn = el('button', 'pill', `${ICON.next}<span class="lb">Next</span>`);
-  nextBtn.id = 'mn-next'; nextBtn.type = 'button';
-  ctx.hud.menuRoot.append(mapBtn, openBtn, respawnBtn, nextBtn);
+  ctx.hud.menuRoot.append(mapBtn, openBtn);
 
   /* Places: spawn plus every zone, numbered in data order */
   const spawnP = { id:'spawn', name:'Spawn plaza', sub:'Where you start', color:'#1f2a44', num:ICON.home };
-  const places = [spawnP, ...ctx.zones.map((z, i) => ({ id:z.id, name:z.name, sub:z.title === z.name ? z.role : z.title, color:z.color, num:String(i + 1), zone:z }))];
-  const posOf = p => p.id === 'spawn' ? ctx.island.spawn : p.zone;
+  const places = [spawnP, ...ctx.zones.map((z, i) => ({ id:z.id, name:z.name, sub:z.title === z.name ? z.role : z.title, color:z.color, num:String(i + 1), zone:z })),
+    { id:'drone', name:'Drone', sub:'Stand by its box on the plaza, F to fly', color:'#c98f58', num:ICON.drone }];
+  const posOf = p => p.id === 'spawn' ? ctx.island.spawn : p.id === 'drone' ? ctx.modules.drone?.box : p.zone;
 
   /* Dialog */
   const root = el('div'); root.id = 'mn'; root.hidden = true;
@@ -245,15 +240,17 @@ export function init(ctx){
     <button class="btn" type="button" data-a="next">${ICON.next} Next destination <small></small></button></div>
     <h3>World</h3>
     <div class="row"><button class="switch" type="button" role="switch" data-a="night"><i></i><span>Night</span></button>
-    <button class="switch" type="button" role="switch" data-a="guide"><i></i><span>Road guide</span></button></div>
+    <button class="switch" type="button" role="switch" data-a="guide"><i></i><span>Steering help</span></button></div>
     <div class="chips" data-g="season" role="group" aria-label="Season"></div>
     <h3>Vehicle</h3><div class="chips" data-g="ride" role="group" aria-label="Vehicle"></div>
-    <div class="row"><button class="btn soft" type="button" data-a="drone">Launch the drone</button></div>
+    <div class="row"><button class="btn soft" type="button" data-a="drone">Launch the drone</button>
+    <button class="btn soft" type="button" data-a="tutorial">Replay the tutorial</button></div>
     <h3>Pets</h3><ul class="pets"></ul>`;
   const q = s => panels.play.querySelector(s);
   const nightSw = q('[data-a=night]'), guideSw = q('[data-a=guide]'), droneBtn = q('[data-a=drone]'), petsEl = q('.pets');
   q('[data-a=respawn]').addEventListener('click', () => go('spawn'));
   q('[data-a=next]').addEventListener('click', goNext);
+  q('[data-a=tutorial]').addEventListener('click', () => { close(false); M('tutorial')?.start?.(); });
   nightSw.addEventListener('click', () => { const a = M('atmosphere'); try { a?.setNight?.(!a.isNight()); } catch(e){ console.warn('[menu] night failed', e); } syncPlay(); });
   guideSw.addEventListener('click', () => { const a = M('assist'); try { a?.set?.(!a.on()); } catch(e){ console.warn('[menu] guide failed', e); } syncPlay(); });
   droneBtn.addEventListener('click', () => {
@@ -287,14 +284,14 @@ export function init(ctx){
     const names = M('pets')?.pets?.() || [];
     petsEl.innerHTML = names.length ? names.map(s => `<li>${esc(s)}</li>`).join('') : '<li>No pets yet. Press F next to a berry to adopt one.</li>';
   }
-  // On foot beside the drone box, then F's own launch. Same steps as the drone's toBox critic hook.
-  function toDrone(){
+  // On foot beside the drone box, then (fly) F's own launch. Same steps as the drone's toBox critic hook.
+  function toDrone(fly = true){
     const d = M('drone'), b = d?.box; if(!b) return false;
     if(state.mode === 'interior') ctx.modes.exitInterior();
     if(state.mode !== 'walk') ctx.modes.setMode('walk');
     const a = Math.atan2(-b.x, -b.z);   // stand on the plaza side of the box, facing it
     ctx.modes.placePlayer(b.x + Math.sin(a)*1.9, b.z + Math.cos(a)*1.9, a + Math.PI);
-    return !!d.interactNearest?.();
+    return fly ? !!d.interactNearest?.() : true;
   }
 
   /* Next destination: the tour's route order, from wherever you are now */
@@ -312,11 +309,6 @@ export function init(ctx){
     const id = nextStop(); if(!id) return;
     lastNext = id; go(id);
   }
-  function syncNext(){ const n = places.find(p => p.id === nextStop()); nextBtn.title = n ? `Next destination: ${n.name}` : 'Next destination'; nextBtn.setAttribute('aria-label', nextBtn.title); }
-  respawnBtn.addEventListener('click', () => go('spawn'));
-  nextBtn.addEventListener('click', goNext);
-  nextBtn.addEventListener('pointerenter', syncNext); nextBtn.addEventListener('focus', syncNext);
-  syncNext();
 
   /* Resume tab */
   const contact = ctx.zones.find(z => z.id === 'contact');
@@ -344,25 +336,15 @@ export function init(ctx){
   const K = s => s.split(',').map(k => `<kbd>${k}</kbd>`).join('');
   const T = s => s.split(',').map(k => `<kbd class="tch">${k}</kbd>`).join('');
   const board = [
+    // Eight keys, and that is all of them (Andrew 2026-12-25: "should be nice and concise").
     ['Move', '#5b6fd6', [
-      [K('W,A,S,D'), 'Drive or walk (arrows too)'], [K('Shift'), 'Boost, or run on foot'],
-      [K('Space'), 'Brake, or hop on foot'], [K('R'), 'Back to the spawn plaza']]],
-    ['Look', '#2f9e8f', [
-      [K('V'), 'First person on or off'], [K('P'), 'Camera presets'], [K('O'), 'High overview'],
-      [K('Click'), 'Capture the mouse (first person)'], [K('Drag'), 'Look around'],
-      [K('Wheel'), 'Zoom'], [K('Esc'), 'Free the mouse']]],
-    ['Actions', '#e98a5a', [
-      [K('F'), 'Use: doors, items, pets, car in or out'], [K('H'), 'On foot: call the car to you'],
-      [K('H'), 'Driving: honk'], [K('C'), 'Talk'], [K('Q,E'), 'Turn signals']]],
-    ['World', '#6fae4a', [
-      [K('L'), 'Night on or off'], [K('G'), 'Road guide on or off'], [K('T'), 'Start the tour'],
-      [K('N,B'), 'Tour: next, back']]],
-    ['Menus', '#1f2a44', [
-      [K('M'), 'Map and teleport'], [K('I'), 'Bag'], [K('J'), 'Explored checklist'],
-      [K('Esc'), 'Leave a room, close a menu']]],
-    ['Wormhole Lab', '#a78bfa', [
-      [K('Click'), 'Capture the mouse to aim'], [K('Left click'), 'Blue portal'],
-      [K('Right click'), 'Orange portal'], [K('Q,E'), 'Blue, orange on keys'], [K('Esc'), 'Free the mouse, then leave']]],
+      [K('W,A,S,D'), 'Drive or walk (arrows too)'], [K('Shift'), 'Boost, or run'], [K('Space'), 'Brake, or hop']]],
+    ['Do', '#e98a5a', [
+      [K('F'), 'Use whatever is in reach: doors, people, pets, the car'], [K('H'), 'Honk. On foot: call the car'],
+      [K('Walk into it'), 'Pick up an item']]],
+    ['See', '#2f9e8f', [
+      [K('V'), 'First person on or off'], [K('Drag'), 'Look around'], [K('Wheel'), 'Zoom'],
+      [K('M'), 'Map: jump anywhere'], [K('Esc'), 'Leave, close, or free the mouse']]],
     ['Phone', '#d6689a', [
       [T('Left stick'), 'Move'], [T('Right stick'), 'Look around'], [T('Tap'), 'Use what you tap'],
       [T('Call car'), 'On foot: the car comes to you'], [T('Run') + T('Jump'), 'On foot'],
@@ -590,9 +572,8 @@ export function init(ctx){
     const place = places.find(p => p.id === id);
     if(!place){ console.warn(`[menu] unknown place "${id}"`); return false; }
     if(wiping) return false;
-    const ok = await travel(place, () => doTeleport(id), pins[id]);
+    const ok = await travel(place, () => id === 'drone' ? toDrone(false) : doTeleport(id), pins[id]);
     bus.emit('menu:teleported', { id, ok });
-    syncNext();
     return ok;
   }
   // The wipe around any jump: place { name, color } labels it, act() moves the player at full cover

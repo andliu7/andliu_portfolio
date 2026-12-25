@@ -2,8 +2,11 @@
 // presses become bus events "action:<name>". Works with real keys and with CDP
 // Input.dispatchKeyEvent (rawKeyDown / keyUp), including events that carry only a keyCode or key.
 const MOVE = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'brake', ShiftLeft:'boost', ShiftRight:'boost' };
-// Round 5 keys: F (and Enter) interact, Q / E turn signals, C talks. H honks (on foot it calls the vehicle, car.js).
-const ACTIONS = { KeyH:'honk', KeyR:'reset', KeyF:'interact', Enter:'interact', Escape:'exit', KeyQ:'signalLeft', KeyE:'signalRight', KeyC:'talk' };
+// The whole keyboard (Andrew 2026-12-25: "less commands for everything, should be nice and concise"):
+// WASD, Shift, Space, F, H, V (camera.js), M (menu.js) and Esc. F (and Enter) does the one thing in
+// reach, talking included. H honks (on foot it calls the vehicle, car.js). Respawn, night, season, the
+// bag and the checklist are buttons. Mini-games add their own keys and show them while they run.
+const ACTIONS = { KeyH:'honk', KeyF:'interact', Enter:'interact', Escape:'exit' };
 const KEYCODES = { 8:'Backspace', 9:'Tab', 13:'Enter', 16:'ShiftLeft', 17:'ControlLeft', 18:'AltLeft', 27:'Escape', 32:'Space', 37:'ArrowLeft', 38:'ArrowUp', 39:'ArrowRight', 40:'ArrowDown' };
 const KEYNAMES = { ' ':'Space', Shift:'ShiftLeft', Enter:'Enter', Escape:'Escape', Esc:'Escape', ArrowUp:'ArrowUp', ArrowDown:'ArrowDown', ArrowLeft:'ArrowLeft', ArrowRight:'ArrowRight', Tab:'Tab' };
 
@@ -49,7 +52,7 @@ export function createInput({ state, bus }){
     keys,                                   // movement intent, read every frame
     stick,                                  // analog movement intent from the phone stick, see above
     isDown: code => held.has(code),         // any key by KeyboardEvent.code
-    on: (action, fn) => bus.on('action:' + action, fn),   // 'honk' | 'reset' | 'interact' | 'exit' | 'signalLeft' | 'signalRight' | 'talk' | anything you emit
+    on: (action, fn) => bus.on('action:' + action, fn),   // 'honk' | 'interact' | 'exit' | anything you emit
     trigger: action => bus.emit('action:' + action, { code:'synthetic' }),
     press: (code, down) => press(code, down),             // synthetic key, bypasses the started gate
     clear,

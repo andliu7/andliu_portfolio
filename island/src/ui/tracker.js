@@ -162,7 +162,7 @@ export async function init(ctx){
 
   function paint(pop = false){
     const c = counts(S, defs);
-    chip.innerHTML = `${ring(c.done, c.of, 22, 4, '#6fae4a')}<span>Explored ${c.done}/${c.of}</span><kbd>J</kbd>`;
+    chip.innerHTML = `${ring(c.done, c.of, 22, 4, '#6fae4a')}<span>Explored ${c.done}/${c.of}</span>`;
     chip.title = `Explored ${c.done} of ${c.of}`;
     if(pop && !state.reduced){ chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop'); }
     if(open) render();
@@ -307,7 +307,7 @@ export async function init(ctx){
     }
     const foot = confirming
       ? `<span class="q">Reset the checklist? Star shards and souvenirs stay found, they live in their own saves.</span><button class="go" type="button" data-reset="no">Keep it</button><button class="go red" type="button" data-reset="yes">Reset</button>`
-      : `<span class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> tabs · <kbd>J</kbd> or <kbd>Esc</kbd> close</span><button class="go" type="button" data-reset="ask">Reset progress</button>`;
+      : `<span class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> tabs · <kbd>Esc</kbd> close</span><button class="go" type="button" data-reset="ask">Reset progress</button>`;
     const label = { places: `Places ${c.places.visited}/${c.places.of}`, games: `Games ${c.games.played + c.tour.done}/${c.games.of + c.tour.of}`, secrets: `Secrets ${c.secrets.found}/${c.secrets.of}` };
     const scroll = root.querySelector('.body')?.scrollTop || 0;
     root.innerHTML = `<div class="box"><div class="bar"><div class="ring">${ring(c.done, c.of, 58, 8, '#6fae4a')}<b>${pct}%</b></div>` +
@@ -319,14 +319,13 @@ export async function init(ctx){
   }
 
   /* ---------- keys: J opens (bus 'key'); while open every key is captured before the game sees it ---------- */
-  bus.on('key', ({ code, down, repeat }) => { if(code === 'KeyJ' && down && !repeat && !open) show(); });
   const codeOf = e => e.code || (e.key === 'Escape' || e.key === 'Esc' ? 'Escape' : e.key?.length === 1 ? 'Key' + e.key.toUpperCase() : e.key || '');
   addEventListener('keydown', e => {
     if(!open) return;
     const code = codeOf(e); e.stopPropagation();
     if(code === 'Tab' || code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
     if(e.repeat) return;
-    if(code === 'Escape' || code === 'KeyJ'){ e.preventDefault(); close(); }
+    if(code === 'Escape'){ e.preventDefault(); close(); }
     else if(/^Digit[1-3]$/.test(code)){ tab = TABS[+code.slice(5) - 1]; confirming = false; render(); }
     else if(code === 'ArrowLeft' || code === 'ArrowRight'){ tab = TABS[(TABS.indexOf(tab) + (code === 'ArrowLeft' ? 2 : 1)) % 3]; confirming = false; render(); }
   }, true);

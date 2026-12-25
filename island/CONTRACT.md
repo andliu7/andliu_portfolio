@@ -457,7 +457,8 @@ Wave 2 (after wave 1 lands): `world` owns `src/world/map.js` (except trees) and 
 `Space` = brake (brake lights on). `C` = talk to the nearest NPC. On foot `H` whistles the vehicle over (drives itself to your right side).
 `J` = exploration checklist (src/ui/tracker.js). `V` = first-person view (camera.js). `P` = cycle camera presets (moved off V on 2026-09-30).
 Every visible hint that says "E" for interact must say "F". `input.js` emits actions
-`interact` (F, Enter), `signalLeft` (Q), `signalRight` (E), `talk` (C), `honk` (H; on foot car.js turns it into the call).
+`interact` (F, Enter), `exit` (Esc), `honk` (H; on foot car.js turns it into the call). Since 2026-12-25 those, WASD, Shift,
+Space, V and M are every key on the island. Mini-games and the tour add their own only while they run. Do not add more: make a button.
 
 ### Cross-module interfaces (implement yours; call others with `?.` so a missing one never throws)
 
@@ -488,15 +489,16 @@ ctx.modules.inventory.add({ id, name, icon?, count?=1 }) -> bool   any module ca
     (fishing: each catch; hunt: each berry; contact: a stamp; rooms: a souvenir)
 ctx.modules.inventory.has(id) -> count     remove(id, n=1)     items() -> [{ id, name, count }]
 ctx.modules.inventory.pickable(obj3d, { id, name, icon }) registers a world object that F picks up
-ctx.modules.inventory.nearest() -> { id, dist } | null     lets the character resolve F priority
+ctx.modules.inventory.spawn(info, x, z) -> { x, z, off() }  put an item on the island; walking or driving into it picks it up
 I opens the bag (Tab no longer does, 2026-12). bus 'inventory' { items } on change.
 ```
-F priority when several things are in reach: dialog open > pickup within 1.6 m > NPC / pet > door > vehicle.
+F does the closest usable thing: ctx.modules.character.fTarget() -> 'talk' | 'pet' | 'drone' | 'garage' | 'door' | 'car' | null.
+Show an F prompt only while fTarget() names your thing. Items need no key.
 
 ### Driving assist (added mid-round 5)
 
 `src/player/assist.js` runs at frame order 11 (right after the vehicle moves at 10) and only in drive mode.
-G toggles the guide (on by default, saved in localStorage). ctx.modules.assist { on(), set(bool) }, bus 'assist' {on}.
+The road guide is off by default; the Menu's Island tab has the switch (saved in localStorage). ctx.modules.assist { on(), set(bool) }, bus 'assist' {on}.
 It reads and nudges car.heading / x / z / speed; it never replaces car.js movement. Vehicle builders:
 keep `car.x, car.z, car.heading, car.speed` on ctx.modules.car.car for whichever vehicle is active.
 
@@ -506,7 +508,7 @@ Round 5 was stopped at calibration. The reports are in the session scratchpad `c
 Tested as working: night (L), pet adoption, inventory pickup and the bag, and the guide toggle (G).
 Tested as broken: F does nothing through input.js (only E and Enter interact). drone.js, garage.js
 and dialog.js are still stubs. The swim and dock code in character.js is never called. houses.js,
-assist.corridor and hunt:berry are not wired in.
+hunt:berry is not wired in.
 Restart order: D1 put the game live on andliu.dev, D3 make F the only interact key with one priority
 rule, D4 dialog/vehicles/drone and then the rooms, D5 wire in the dead code, D2 the scroll site,
 D6 wave 2, D7 trees to the EZ-Tree bar (`_ref/TREES-EZTREE.md`). At most 3 builders at a time, and

@@ -11,7 +11,8 @@
 // cast a line (phase 'fish'); one catch and it carries on. Stops come from room.tour ({ id, title, text, at:[x,y,z] });
 // without one, one stop per room from room.tourRooms / room.rooms, else one stop for the building.
 //
-// Keys: N next, B back, T opens the tour, Esc pauses it (progress is kept in localStorage).
+// Keys, only while the guide is up and shown on its buttons: N next, B back, Esc pauses it (progress is
+// kept in localStorage). It opens from its pill, not a key (Andrew 2026-12-25: "less commands").
 // Critic hooks: window.__island.tourGuide. See CONTRACT.md, TOUR.
 import { kit } from './ui.js';
 import { codeOf } from '../core/input.js';
@@ -47,7 +48,7 @@ const CSS = `
 .tr-card .gm-btn.skip{background:#ffd166}
 .tr-pill{position:fixed;left:12px;top:calc(62px + env(safe-area-inset-top,0px));z-index:5;appearance:none;border:0;background:#1f2a44;color:#fffaf0;
   font:600 13px/1 Fredoka,system-ui,sans-serif;padding:10px 14px;border-radius:999px;box-shadow:0 4px 0 #0000001f;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
-.tr-pill[hidden]{display:none}
+.tr-pill[hidden],.tutoring .tr-pill{display:none}
 .tr-pill kbd{font:600 10px/1 Fredoka,system-ui,sans-serif;background:#fffaf0;color:#1f2a44;border-radius:5px;padding:3px 5px}
 .tr-pill:focus-visible{outline:3px solid #5b6fd6;outline-offset:2px}
 @media (max-width:600px),(pointer:coarse){.tr-card{top:calc(170px + env(safe-area-inset-top,0px));bottom:auto;padding:9px 12px 11px;border-radius:20px}.tr-text{font-size:13px;line-height:1.35;margin:4px 0 8px}.tr-title{font-size:18px}
@@ -175,7 +176,7 @@ export function setup(ctx){
   document.body.append(pill);
   function paintPill(){
     const sv = loadSave();
-    pill.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.4 4.5 8.5 4.5 8.5s4.5-5.1 4.5-8.5A4.5 4.5 0 0 0 8 1.5z" fill="#ffd84a"/><circle cx="8" cy="6" r="1.8" fill="#1f2a44"/></svg>${sv?.k > 0 ? `Resume tour ${sv.k + 1}/${route.length}` : 'Take the tour'} <kbd>T</kbd>`;
+    pill.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.4 4.5 8.5 4.5 8.5s4.5-5.1 4.5-8.5A4.5 4.5 0 0 0 8 1.5z" fill="#ffd84a"/><circle cx="8" cy="6" r="1.8" fill="#1f2a44"/></svg>${sv?.k > 0 ? `Resume tour ${sv.k + 1}/${route.length}` : 'Take the tour'} `;
     pill.hidden = !state.started || G.on;
   }
   pill.addEventListener('click', () => { open({}); ctx.renderer.domElement.focus?.({ preventScroll: true }); });
@@ -251,12 +252,8 @@ export function setup(ctx){
   function paintDist(){ if(distEl) distEl.textContent = G.dist > 0 ? `${Math.max(1, Math.round(G.dist))} m to go` : ''; }
 
   /* ---------- steps ---------- */
-  // Soft walls along the trail come from assist.js while driving in the travel phase; any other
-  // phase, a pause, closing or hopping out drops them. ?. keeps the guide working without assist.
-  const dropWalls = () => ctx.modules.assist?.clear?.();
   function go(phase){
     G.phase = phase; G.path = null; G.planAt = null;
-    if(phase !== 'travel') dropWalls();
     if(phase === 'inside') showStop(false);
     else hideRoomMark();
     save(); render();
@@ -358,8 +355,8 @@ export function setup(ctx){
       hideRoomMark(); G.room = null;
       if(G.on && !G.leaving && G.phase === 'inside' && zoneId === route[G.k]){ G.i = G.stops.length - 1; advance(); }
     }));
-    offs.push(ctx.bus.on('mode', () => { if(state.mode !== 'drive') dropWalls(); if(G.on && G.phase === 'arrive') render(); }));
-    offs.push(ctx.bus.on('game:start', ({ id }) => { if(id !== 'tour'){ G.paused = true; dropWalls(); render(); } }));
+    offs.push(ctx.bus.on('mode', () => { if(G.on && G.phase === 'arrive') render(); }));
+    offs.push(ctx.bus.on('game:start', ({ id }) => { if(id !== 'tour'){ G.paused = true; render(); } }));
     offs.push(ctx.bus.on('fishing:catch', () => { if(G.on && G.phase === 'fish') G.fishDone = true; }));
     offs.push(ctx.bus.on('game:stop', ({ id }) => {
       if(id === 'tour' || !G.paused) return;
@@ -383,14 +380,14 @@ export function setup(ctx){
   function close(){
     if(!G.K) return;
     if(G.on) save();
-    G.on = false; G.paused = false; offs.forEach(f => { try { f(); } catch {} }); offs = []; dropWalls();
+    G.on = false; G.paused = false; offs.forEach(f => { try { f(); } catch {} }); offs = [];
     hideRoomMark(); trail.count = 0; arrow.visible = doorMark.g.visible = false;
     restoreLook();
     G.K.destroy(); G.K = null; card = null; distEl = null;
     paintPill();
   }
 
-  /* ---------- keys: N next, B back, T open, Esc pause. Esc is caught before core sees it,
+  /* ---------- keys: N next, B back, Esc pause. Esc is caught before core sees it,
      so pausing the tour inside a room does not also leave the room. ---------- */
   addEventListener('keydown', e => {
     if(!state.started || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
@@ -399,8 +396,7 @@ export function setup(ctx){
   }, true);
   bus.on('key', ({ code, down, repeat }) => {
     if(!down || repeat) return;
-    if(code === 'KeyT' && !G.on && !otherGame() && !ctx.modules.menu?.isOpen?.()) open({});
-    else if(G.on && !G.paused && !G.K?.cardOpen){ if(code === 'KeyN') next(); else if(code === 'KeyB') back(); }
+    if(G.on && !G.paused && !G.K?.cardOpen){ if(code === 'KeyN') next(); else if(code === 'KeyB') back(); }
   });
 
   /* ---------- per frame ---------- */
@@ -434,10 +430,6 @@ export function setup(ctx){
       const trailOn = G.phase === 'travel' || fish;
       if(trailOn && (!G.path || !G.planAt || G.planT <= 0 || Math.hypot(P.x - G.planAt.x, P.z - G.planAt.z) > 4)){
         G.path = plan(P.x, P.z, door.x, door.z); G.planAt = { x: P.x, z: P.z }; G.planT = 2;
-        // Refresh the walls on every replan (assist drops them after 5 s without one). Not inside
-        // assist's own 12 m arrival radius, or they would be rebuilt there and dropped next frame.
-        if(G.phase === 'travel' && mode === 'drive' && dd > 14) ctx.modules.assist?.corridor?.(G.path.pts);
-        else dropWalls();
       }
       if(trailOn && G.path){
         const pts = G.path.pts; G.dist = G.path.len;

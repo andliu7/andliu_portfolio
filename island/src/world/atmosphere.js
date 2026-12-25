@@ -846,7 +846,6 @@ export function init(ctx){
     try { ctx.modules.trees?.setSeason?.(name); } catch(e){ console.error('[atmosphere] trees.setSeason threw', e); }
     emit(); return season;
   }
-  bus.on('key', ({ code, down, repeat }) => { if(code === 'KeyL' && down && !repeat) setNight(!night); });
   // Late listeners (trees.js, lanterns elsewhere) get the restored state once everything is up.
   bus.once('ready', () => { if(season !== 'summer') try { ctx.modules.trees?.setSeason?.(season); } catch(e){ /* optional */ } emit(); });
 

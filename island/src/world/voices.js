@@ -444,27 +444,23 @@ export function init(ctx){
   }
 
   const talkBtn = document.createElement('button'); talkBtn.type = 'button'; talkBtn.id = 'talk-prompt';
-  talkBtn.innerHTML = '<span class="k"><b>C</b></span><span class="lbl">Talk</span>'; document.body.appendChild(talkBtn);
+  talkBtn.innerHTML = '<span class="k"><b>F</b></span><span class="lbl">Talk</span>'; document.body.appendChild(talkBtn);
   talkBtn.addEventListener('click', () => { api.talkNearest(); ctx.renderer.domElement.focus?.({ preventScroll:true }); });
   const talkLbl = talkBtn.querySelector('.lbl');
   let talkFor = null;
-  function hideTalk(){ if(talkFor){ talkFor = null; talkBtn.classList.remove('on', 'stack'); } }
-  // Order 98: after the camera moved. Talk is on C, so a pickup in reach (F) no longer hides it.
+  function hideTalk(){ if(talkFor){ talkFor = null; talkBtn.classList.remove('on'); } }
+  // Order 98: after the camera moved. Shown only while F would talk (fTarget in character.js).
   ctx.onUpdate(() => {
-    const h = talkTarget();
+    const h = ctx.modules.character?.fTarget?.() === 'talk' ? talkTarget() : null;
     if(!h){ hideTalk(); return; }
     const c = h.c;
-    if(talkFor !== c){ talkFor = c; talkLbl.textContent = 'Talk'; talkBtn.setAttribute('aria-label', `Talk to ${TYPES[c.voice.type]?.name || 'Islander'} (C)`); talkBtn.classList.add('on'); }
-    // pets.js puts its own F prompt over berries and robots; when that shows, stack this C one under it
-    const pet = document.getElementById('pet-prompt'), pr = pet?.classList.contains('on') ? pet.getBoundingClientRect() : null;
-    if(pr && pr.width > 2){ talkBtn.classList.add('stack'); talkBtn.style.left = `${pr.left + pr.width/2}px`; talkBtn.style.top = `${pr.bottom + 6}px`; return; }
-    talkBtn.classList.remove('stack');
+    if(talkFor !== c){ talkFor = c; talkLbl.textContent = 'Talk'; talkBtn.setAttribute('aria-label', `Talk to ${TYPES[c.voice.type]?.name || 'Islander'} (F)`); talkBtn.classList.add('on'); }
     tmp.set(c.g.position.x, c.g.position.y + c.voice.head + 0.35, c.g.position.z).project(ctx.camera);
     talkBtn.style.left = `${(tmp.x*0.5 + 0.5)*innerWidth}px`; talkBtn.style.top = `${(-tmp.y*0.5 + 0.5)*innerHeight}px`;
   }, 98);
 
   const api = {
-    /** For the C (talk) key in character.js: the character a Talk would reach, within 3 m on foot. { dist, name, type } or null.
+    /** For the F key in character.js: the character a Talk would reach, within 3 m on foot. { dist, name, type } or null.
      *  `.char` is the character itself, non-enumerable so the result still serialises over CDP. */
     nearest(){
       const h = talkTarget(); if(!h) return null;

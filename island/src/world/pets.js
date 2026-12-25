@@ -195,8 +195,8 @@ export function init(ctx){
     }
     return best ? Object.assign(best, { dist: bd }) : null;
   }
-  // F goes to a pickup first (inventory owns those) and never fires while a dialog is up.
-  const blocked = () => !!ctx.modules.dialog?.busy?.() || !!ctx.modules.inventory?.nearest?.();
+  // F never fires while a dialog is up.
+  const blocked = () => !!ctx.modules.dialog?.busy?.();
   function interact(){
     if(blocked()) return false;
     const h = target(); if(!h) return false;
@@ -216,7 +216,7 @@ export function init(ctx){
   const lbl = prompt.querySelector('.lbl'), wp = new THREE.Vector3();
   let promptKey = '';
   function updatePrompt(){
-    const h = (state.mode === 'walk' && !blocked()) ? target() : null;
+    const h = ctx.modules.character?.fTarget?.() === 'pet' ? target() : null;
     if(!h){ if(promptKey){ promptKey = ''; prompt.classList.remove('on'); } return; }
     const text = h.kind === 'pet' ? `Pet ${h.pet.name}` : h.kind === 'berry' ? (pets.length >= MAX ? 'Line is full' : 'Adopt') : 'Say hi';
     if(text !== promptKey){ promptKey = text; lbl.textContent = text; prompt.classList.add('on'); }

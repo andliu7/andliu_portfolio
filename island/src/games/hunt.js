@@ -1,11 +1,15 @@
-// Blueberry Hunt: twelve giant blueberries hide round the island; collect them before the clock runs out.
+// Blueberry Hunt: eight giant blueberries hide round the middle of the island; collect them before the
+// clock runs out. Made easier on 2026-12-25 (Andrew: "blueberry hunt game is a bit hard"): it was twelve
+// across the whole island in 90 s. Now eight, within REACH_R of the plaza and beside a road, in 3 minutes.
 // setup() puts a berry basket and its start mat near the spawn plaza. Each berry wears a light
 // pillar so it can be spotted from afar, and shows on the minimap.
 import { kit, best, fmtTime, clearance, prng } from './ui.js';
 
 export const meta = { title: 'Blueberry Hunt', zoneId: null, kind: 'world' };
 
-const COUNT = 12, LIMIT = 90, PICK = 2.7;
+const COUNT = 8, LIMIT = 180, PICK = 4.5, REACH_R = 75;   // PICK: how close counts as grabbing one, metres
+// The best run. A best from the old twelve-berry hunt cannot be beaten with eight, so it is ignored.
+const bestRun = () => { const b = best.get('hunt'); return b && b.berries <= COUNT ? b : null; };
 let W = null;
 
 const ICON = `<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="23" r="12" fill="#5b6fd6" stroke="#1f2a44" stroke-width="2"/><path d="M15 13l2.5 3 2.5-4 2.5 4 2.5-3-1 5h-8z" fill="#27306b"/><ellipse cx="15.5" cy="20" rx="3" ry="2" fill="#fff" opacity=".6"/></svg>`;
@@ -30,7 +34,7 @@ export function setup(ctx, reg){
 
   // Shared berry parts.
   const bodyGeo = new THREE.SphereGeometry(0.62, 20, 16), crownGeo = new THREE.CylinderGeometry(0.24, 0.13, 0.2, 5), leafGeo = new THREE.SphereGeometry(0.3, 10, 8);
-  const beamGeo = new THREE.CylinderGeometry(0.45, 0.45, 10, 12, 1, true);
+  const beamGeo = new THREE.CylinderGeometry(0.6, 0.6, 26, 12, 1, true);
   const bodyMat = new THREE.MeshStandardMaterial({ color: '#4a5fc9', roughness: .35, emissive: '#1a237e', emissiveIntensity: .25 });
   const crownMat = new THREE.MeshStandardMaterial({ color: '#27306b', roughness: .8 }), leafMat = new THREE.MeshStandardMaterial({ color: '#6fae4a', roughness: .8 });
   const beamMat = new THREE.MeshBasicMaterial({ color: '#b9c6ff', transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide });
@@ -39,7 +43,7 @@ export function setup(ctx, reg){
     const b = new THREE.Mesh(bodyGeo, bodyMat); b.castShadow = true; g.add(b);
     const c = new THREE.Mesh(crownGeo, crownMat); c.position.y = 0.6; g.add(c);
     const l = new THREE.Mesh(leafGeo, leafMat); l.scale.set(1, 0.35, 0.6); l.position.set(0.28, 0.62, 0); l.rotation.z = -0.5; g.add(l);
-    if(beam){ const m = new THREE.Mesh(beamGeo, beamMat); m.position.y = 5; m.renderOrder = 2; g.add(m); }
+    if(beam){ const m = new THREE.Mesh(beamGeo, beamMat); m.position.y = 13; m.renderOrder = 2; g.add(m); }
     parent.add(g); return g;
   }
 
@@ -85,20 +89,20 @@ export function setup(ctx, reg){
   reg.station({ id: 'hunt', x: bx, z: bz, r: 2.1, when: m => m === 'drive' || m === 'walk' });
 }
 
-// Twelve spots, one per 30 degree slice so they spread round the whole island. When map.js
+// One spot per slice of the circle, so they spread round the plaza. When map.js
 // publishes its layout, spots must be on dry land and within reach of a road (so never on an
 // islet with no bridge); otherwise only collider clearance counts.
 function scatter(ctx, seed){
   const L = ctx.modules.map?.layout, lay = typeof L?.landAt === 'function' && typeof L?.roadDistAt === 'function' ? L : null;
-  const rnd = prng(seed), R = ctx.island.radius || 90, out = [];
+  const rnd = prng(seed), R = Math.min(REACH_R, ctx.island.radius || 90), out = [];
   for(let k=0;k<COUNT;k++){
     let pick = null, score = -1e9;
     for(let tries=0; tries<50; tries++){
-      const a = (k + 0.1 + rnd()*0.8)/COUNT*Math.PI*2, r = 16 + rnd()*(R - 28);
+      const a = (k + 0.1 + rnd()*0.8)/COUNT*Math.PI*2, r = 18 + rnd()*(R - 18);
       const x = Math.cos(a)*r, z = Math.sin(a)*r;
       const c = clearance(ctx, x, z); if(c < 2.2) continue;
       let s = Math.min(c, 5) - (Math.hypot(x - W.station.x, z - W.station.z) < 14 ? 10 : 0);
-      if(lay){ if(!lay.landAt(x, z) || (lay.dLandAt?.(x, z) ?? 9) < 3) continue; const rd = lay.roadDistAt(x, z); if(rd > 16) continue; if(rd > 4 && rd < 11) s += 2; }
+      if(lay){ if(!lay.landAt(x, z) || (lay.dLandAt?.(x, z) ?? 9) < 3) continue; const rd = lay.roadDistAt(x, z); if(rd > 9) continue; if(rd > 4) s += 2; }
       if(s > score){ score = s; pick = { x, z }; }
       if(s >= 7 || (!lay && s >= 5)) break;
     }
@@ -116,10 +120,10 @@ export function start(ctx, api){
 
   function intro(){
     S.phase = 'intro'; K.hud.show(false);
-    const b = best.get('hunt');
+    const b = bestRun();
     K.card({ icon: ICON, color: '#5b6fd6', eyebrow: 'Collect hunt', title: 'Blueberry Hunt',
-      body: `${COUNT} giant blueberries are hiding round the island. Follow the light pillars and the arrow, and grab them all in ${LIMIT} seconds.`,
-      stats: [['Best', b ? `${b.berries}/${COUNT}` + (b.berries === COUNT ? ` in ${fmtTime(b.time)}` : '') : 'none yet'], ['Time', `${LIMIT} s`]],
+      body: `${COUNT} giant blueberries are hiding round the island. Follow the light pillars and the arrow, and drive or walk into each one. You have ${LIMIT/60} minutes.`,
+      stats: [['Best', b ? `${b.berries}/${COUNT}` + (b.berries === COUNT ? ` in ${fmtTime(b.time)}` : '') : 'none yet'], ['Time', `${LIMIT/60} min`]],
       keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> boost · <kbd>Esc</kbd> quit',
       primary: ['Start hunting', go], secondary: ['Not now', () => api.stop()] });
   }
@@ -132,7 +136,7 @@ export function start(ctx, api){
     }
     S.phase = 'run'; S.left = LIMIT; S.got = 0; S.t0 = performance.now(); S.total = W.live.length;
     K.hud.chips([['got', 'Berries', true], ['left', 'Time left'], ['best', 'Best']]);
-    const b = best.get('hunt'); K.hud.set('got', `0/${W.live.length}`); K.hud.set('best', b ? `${b.berries}/${COUNT}` : '-'); K.hud.show(true);
+    const b = bestRun(); K.hud.set('got', `0/${W.live.length}`); K.hud.set('best', b ? `${b.berries}/${COUNT}` : '-'); K.hud.show(true);
     K.big('Go!'); K.sfx.go(); K.hint('Follow the blue arrow · <kbd>Esc</kbd> quit');
     // Berries fished since the last hunt start in the basket (at most all but one, so a hunt is never won before it starts).
     const head = Math.min(W.banked, W.live.length - 1); W.banked -= head;
@@ -152,7 +156,7 @@ export function start(ctx, api){
   function finish(all){
     S.phase = 'done'; W.onBerry = null; K.hint(null); W.arrow.visible = false;
     const time = (performance.now() - S.t0)/1000;
-    const old = best.get('hunt');
+    const old = bestRun();
     const isBest = !S.test && S.got > 0 && (!old || S.got > old.berries || (S.got === old.berries && all && time < old.time));
     if(isBest) best.set('hunt', { berries: S.got, time });
     all ? (K.big('ALL BERRIES!', true), K.sfx.win(), K.confetti(90)) : (K.big("Time's up", true), K.sfx.bad());

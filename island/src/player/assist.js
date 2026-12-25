@@ -1,12 +1,14 @@
 // Driving assist: the road guide and soft barriers. It only touches the active vehicle's x, z, heading and speed.
-// 1. Road guide (G, on by default): eases the heading toward the lane ahead while you drive
+// 1. Road guide (off by default since 2026-12-25: Andrew, "idk about the automatic steering"; a
+//    switch in the Menu's Island tab turns it on): eases the heading toward the lane ahead while you drive
 //    forward on or near a road. Strongest on bridges, weak on the verge, off on open ground.
 //    Any steering input scales it down to nothing, and it lets go once you point off the road.
 // 2. Wall sliding moved to car.js (resolveCar), so there is one implementation and nothing here
 //    fights it.
 // 3. Soft barriers: striped kerb walls with tyre stacks on the corners along a path, used by the
-//    race (barriers() below) and by the tour through api.corridor(points).
-const KEY = 'island.assist.guide';
+//    race (barriers() below).
+// The save key is new, so a visitor whose old save said "on" (the old default) starts with it off too.
+const KEY = 'island.assist.steer';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function init(ctx){
@@ -14,8 +16,8 @@ export function init(ctx){
   const car = () => { const c = ctx.modules.car?.car; return c && Number.isFinite(c.x) && Number.isFinite(c.heading) ? c : null; };
   const lay = () => ctx.modules.map?.layout;
 
-  let on = true;
-  try { on = localStorage.getItem(KEY) !== '0'; } catch(e){}
+  let on = false;
+  try { on = localStorage.getItem(KEY) === '1'; } catch(e){}
 
   /* ---------- road index: every other road sample, bucketed in 8 m cells ---------- */
   const CELL = 8, cellKey = (i, j) => (i + 512)*1024 + (j + 512);
@@ -119,7 +121,6 @@ export function init(ctx){
     line.visible = lineA > 0.02;
     if(lane && line.visible) drawLine(lane.r, lane.k, lane.dir, lane.lat);
     lineMat.opacity = lineA*(0.55 + 0.15*Math.sin(t*5));
-    pill.hidden = !state.started || state.mode !== 'drive';
   }, 11);
 
   /* ---------- 3. bridge rails: add solid edges only where a bridge has none ---------- */
@@ -140,44 +141,15 @@ export function init(ctx){
     }
   })();
 
-  /* ---------- HUD pill and the G key ---------- */
-  const pill = document.createElement('button'); pill.type = 'button'; pill.className = 'pill'; pill.hidden = true; pill.id = 'assist-pill';
-  pill.title = 'Road guide: keeps you on the road and off the bridge rails';
-  (document.getElementById('topright') || document.body).append(pill);
-  function paint(){ pill.innerHTML = `<span class="dot" style="background:${on ? 'var(--leaf)' : '#9aa3b8'}"></span>Guide ${on ? 'on' : 'off'} (G)`; pill.setAttribute('aria-pressed', String(on)); }
+  /* ---------- the switch (Menu, Island tab) ---------- */
   function set(v){
-    on = !!v; paint();
+    on = !!v;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch(e){}
     ctx.bus.emit('assist', { on });
   }
-  paint();
-  pill.addEventListener('click', () => { set(!on); ctx.renderer.domElement.focus?.({ preventScroll: true }); });
-  ctx.bus.on('key', ({ code, down, repeat }) => { if(code === 'KeyG' && down && !repeat && state.mode === 'drive') set(!on); });
-
-  /* ---------- tour corridor: call it on every replan; it keeps one set of walls per destination ---------- */
-  let cor = null;
-  function clear(){ cor?.walls.remove(); cor = null; }
-  function corridor(points){
-    const pts = (points || []).map(p => Array.isArray(p) ? { x: p[0], z: p[1] } : { x: p.x, z: p.z });
-    if(pts.length < 2){ clear(); return false; }
-    const end = pts[pts.length - 1];
-    if(cor && Math.hypot(cor.end.x - end.x, cor.end.z - end.z) < 1){ cor.seen = 0; return true; }
-    clear();
-    cor = { end, seen: 0, walls: barriers(ctx, pts, { half: 4.6, trimStart: 4, trimEnd: 12 }) };
-    return true;
-  }
-  // The walls fall away at the end of the path, on leaving the island, or when nobody has
-  // refreshed them for 5 s (the tour replans every 2 s while it is guiding).
-  ctx.onUpdate((dt, t, mode) => {
-    if(!cor) return; cor.seen += dt;
-    const P = state.player;
-    if(mode === 'interior' || cor.seen > 5 || Math.hypot(P.x - cor.end.x, P.z - cor.end.z) < 12) clear();
-  }, 12);
-  ctx.bus.on('teleport', clear);
-
   const api = {
-    on: () => on, set, corridor, clear,
-    state: () => ({ on, ...G, corridor: cor ? cor.walls.count : 0 }),
+    on: () => on, set,
+    state: () => ({ on, ...G }),
   };
   ctx.expose('assist', api);
   return api;

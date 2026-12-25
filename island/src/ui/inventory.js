@@ -1,14 +1,14 @@
 // Inventory. Owned by the round 5 inventory builder. See CONTRACT.md, ROUND 5, "Inventory".
 // Small things lie around the island (shells on the beaches, a wrench, a lost stamp, a flower, a
-// flask). Walk within 1.6 m and the nearest one glows with an "F pick up" prompt; F (or tapping
-// the prompt) arcs it into the player. The hotbar at the bottom centre shows the first slots; the
-// full bag opens with I or Tab, the Bag button, or a click on a slot.
+// flask). Each wears a soft glow; walk or drive into one and it arcs into you, no key (Andrew 2026-12-25:
+// "you can't always pick things up": F did nothing for an item inside a building, and from the car it hopped
+// you out instead). The Bag button at the bottom centre counts them and opens the bag.
 // On the tour every building has one souvenir: at its door while the tour is on that stop, and
 // inside the room at the first tour stop. Finding all 12 fills the souvenir page.
 // State lives in localStorage 'island.inventory'. Never calls ctx.helpers.rng().
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const REACH = 1.6, KEY = 'island.inventory';
+const REACH = 1.8, KEY = 'island.inventory';
 
 // Souvenirs, one per building. Names and lines come only from zones.js.
 const SOUVENIRS = {
@@ -94,12 +94,12 @@ function iconCanvas(key, px, silhouette){
   return cv;
 }
 
-// The hotbar. Where it sits (layoutBar() below does the measuring):
+// The hotbar: just the Bag button since 2026-12-25 (it had eight slots, usually all empty). Where it sits (layoutBar() below does the measuring):
 // - Bottom centre, as asked. On a desktop the controls hint is a centred pill at the very bottom,
 //   so the bar sits 8 px above the hint rather than beside it: the hint text changes per mode and
 //   can be wide, and stacking never collides however long it gets.
 // - On touch screens the hint is hidden and the two sticks own the bottom corners, so the bar drops
-//   to the bottom edge between them, showing fewer slots if a phone is narrow.
+//   to the bottom edge between them.
 // - The zone card owns the bottom left: when it is up the bar slides right to clear it, and if
 //   there is no room it hides until the card goes.
 // - While the talk box is open the bar hides (see dialog.js for why).
@@ -108,7 +108,6 @@ const CSS = `
   transform:translateX(-50%);transition:opacity .2s ease,transform .25s cubic-bezier(.3,1.4,.5,1)}
 #hotbar.off{opacity:0;transform:translate(-50%,18px)}
 #hotbar.off,#hotbar.off *{pointer-events:none}
-#hotbar .slots{display:flex;gap:6px}
 #hotbar .hs{appearance:none;position:relative;flex:none;width:48px;height:48px;border:0;border-radius:14px;background:#f1e9d8;box-shadow:inset 0 2px 0 #0000000f;padding:6px;cursor:pointer;touch-action:manipulation;color:#1f2a44}
 #hotbar .hs canvas{width:100%;height:100%;display:block}
 #hotbar .hs.empty{background:#efe7d6;box-shadow:inset 0 0 0 2px #e6dcc8;cursor:default}
@@ -122,13 +121,6 @@ const CSS = `
 #hotbar .bump{animation:inv-bump .45s cubic-bezier(.2,1.8,.4,1)}
 @keyframes inv-bump{30%{transform:scale(1.18) rotate(-4deg)}}
 @media (pointer:coarse){#hotbar .hs{width:44px;height:44px}#hotbar .bag span{display:none}}
-#inv-prompt{position:fixed;left:0;top:0;z-index:6;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:0;border-radius:999px;background:#1f2a44;color:#fffaf0;
-  font:600 13px/1 Fredoka,system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap;box-shadow:0 4px 0 #00000026;cursor:pointer;touch-action:manipulation;
-  opacity:0;pointer-events:none;transform:translate(-50%,-100%) scale(.6);transition:opacity .16s ease,transform .22s cubic-bezier(.3,1.6,.5,1)}
-#inv-prompt.on{opacity:1;pointer-events:auto;transform:translate(-50%,-100%) scale(1)}
-#inv-prompt .k{width:22px;height:22px;display:grid;place-items:center;position:relative;font:700 12px/1 Fredoka,system-ui,sans-serif;color:#1f2a44}
-#inv-prompt .k::before{content:"";position:absolute;inset:2px;background:#ffd166;border-radius:4px;transform:rotate(45deg)}
-#inv-prompt .k b{position:relative}
 .inv-toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));z-index:7;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#fffaf0;border:3px solid #1f2a44;border-radius:999px;
   padding:4px 14px 4px 6px;font:700 14px/1.2 Fredoka,system-ui,sans-serif;color:#1f2a44;box-shadow:0 4px 0 #0000002a;animation:inv-toast 1.9s ease forwards;white-space:nowrap;pointer-events:none}
 .inv-toast canvas{width:30px;height:30px}
@@ -174,7 +166,7 @@ const CSS = `
 #inv .keys{font:500 12px/1.6 Fredoka,system-ui,sans-serif;color:#4b5675;padding:0 18px 12px}
 @media (pointer:coarse){#inv .keys,#inv .tab kbd,#inv .drop kbd{display:none}}
 @media (max-width:600px){#inv{padding:10px;align-items:end}#inv .box{border-radius:24px}#inv .grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}#inv .slot{border-radius:16px;padding:6px}#inv h2{font-size:19px}}
-@media (prefers-reduced-motion:reduce){#inv,#inv .box,#inv-prompt,#hotbar{transition:none}.inv-toast{animation-duration:.01s}#hotbar .bump{animation:none}}
+@media (prefers-reduced-motion:reduce){#inv,#inv .box,#hotbar{transition:none}.inv-toast{animation-duration:.01s}#hotbar .bump{animation:none}}
 `;
 const BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h14l-1.2 10.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg>';
 
@@ -241,21 +233,31 @@ export function init(ctx){
   const STANDING = new Set(['molecule', 'seeds', 'reel', 'guide', 'apple', 'terrapin', 'toothbrush', 'digest', 'trowel', 'hardhat', 'pin', 'envelope', 'berry', 'gift', 'fish', 'floss', 'bolt', 'testudo', 'page']);
 
   /* ---------- pickables ---------- */
+  // One soft additive glow, shared by every item's sprite (so pulsing the material pulses them all).
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+  { const g = gc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff6cfcc'); gr.addColorStop(0.4, '#ffd16666'); gr.addColorStop(1, '#ffd16600'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  const glowTex = new THREE.CanvasTexture(gc); glowTex.colorSpace = THREE.SRGBColorSpace;
+  const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
   // entry: { obj, id, name, icon, spot?, drop?, souvenir?, inst?, i?, base, spin, gone }
   const entries = new Set();
   const rootOf = o => { while(o.parent) o = o.parent; return o; };
   function pickable(obj, info = {}){
-    const e = { obj, id: info.id || 'thing', name: info.name || 'Something', icon: info.icon || info.id || 'gift', spot: info.spot, drop: info.drop, souvenir: info.souvenir, inst: info.inst, i: info.i,
+    const e = { obj, id: info.id || 'thing', name: info.name || 'Something', icon: info.icon || info.id || 'gift', spot: info.spot, drop: info.drop, souvenir: info.souvenir, wait: !!info.wait, inst: info.inst, i: info.i,
       base: obj?.position?.y ?? 0, spin: !!info.spin, count: info.count || 1, onPick: info.onPick };
+    // The glow is a sibling of the item, so the item's own spin and bob leave it alone.
+    e.glow = new THREE.Sprite(glowMat); e.glow.renderOrder = 5;
+    (e.inst || e.obj).parent?.add(e.glow) ?? scene.add(e.glow);
+    posOf(e, wp); e.glow.parent.worldToLocal(e.glow.position.set(wp.x, wp.y + 0.15, wp.z));
     entries.add(e);
-    return () => { entries.delete(e); };
+    return () => forget(e);
   }
+  function forget(e){ entries.delete(e); e.glow.removeFromParent(); }
   function place(parent, key, x, z, y0 = 0, extra = {}){
     const m = model(key); const stand = STANDING.has(key);
     m.position.set(x, y0 + m.userData.bottom + (stand ? 0.35 : 0), z); m.rotation.y = extra.rotY ?? 0;
     parent.add(m);
     const off = pickable(m, { spin: stand, ...extra });
-    return { m, off };
+    return { m, off };   // off() forgets the entry; the caller removes the mesh
   }
   const curScene = () => state.mode === 'interior' ? state.interior?.scene : scene;
   const playerPos = () => state.mode === 'interior' ? (state.interior?.player || state.player) : state.player;
@@ -271,6 +273,7 @@ export function init(ctx){
       if(e.flying) continue;
       if((e.inst ? rootOf(e.inst) : rootOf(e.obj)) !== sc) continue;
       posOf(e, wp); const d = Math.hypot(wp.x - P.x, wp.z - P.z);
+      if(e.wait){ if(d > 3) e.wait = false; continue; }   // just dropped by you: not picked up again until you step away
       if(d < bd){ bd = d; best = e; }
     }
     return best ? { e: best, dist: bd } : null;
@@ -288,7 +291,7 @@ export function init(ctx){
     if(it) it.count += n; else S.items.push(it = { id: item.id, name: item.name || item.id, icon: item.icon || item.id, count: n, ...(item.desc ? { desc: String(item.desc) } : {}) });
     if(item.id.startsWith('souvenir-')) found.add(item.id.slice(9));
     changed();
-    if(!quiet){ toast(`+${n} ${it.name}`, it.icon, item.id.startsWith('souvenir-')); popSound(); bumpBar(S.items.indexOf(it)); }
+    if(!quiet){ toast(`+${n} ${it.name}`, it.icon, item.id.startsWith('souvenir-')); popSound(); bump(bagBtn); }
     if(found.size >= TOUR.length && !S.done) celebrate();
     return true;
   }
@@ -314,10 +317,9 @@ export function init(ctx){
     if(e.spot){ picked.add(e.spot); }
     if(e.drop){ S.drops = S.drops.filter(d => d !== e.drop); }
     if(doorS && doorS.m === obj) doorS = null;   // it is flying now; the door spot is simply empty
-    entries.delete(e);
+    forget(e);
     add({ id: e.id, name: e.name, icon: e.icon, count: e.count });
     try { e.onPick?.(); } catch(err){ console.error('[inventory] onPick threw', err); }
-    hidePrompt();
   }
   function stepFlights(dt){
     for(let k = flights.length - 1; k >= 0; k--){
@@ -330,66 +332,24 @@ export function init(ctx){
   }
   const popSound = () => { try { ctx.sound.tone(520, 0.1, 'sine', 0.12, 980); setTimeout(() => ctx.sound.tone(1040, 0.12, 'triangle', 0.07), 70); } catch {} };
 
-  /* ---------- glow and prompt ---------- */
-  // Soft glow: one additive sprite with a radial gradient, moved to whichever item is in reach.
-  const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const g = gc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff6cfcc'); gr.addColorStop(0.4, '#ffd16666'); gr.addColorStop(1, '#ffd16600'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
-  const glowTex = new THREE.CanvasTexture(gc); glowTex.colorSpace = THREE.SRGBColorSpace;
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  glow.visible = false; glow.renderOrder = 5;
-
+  /* ---------- reach ---------- */
   const style = document.createElement('style'); style.id = 'inv-css'; style.textContent = CSS; document.head.append(style);
-  const prompt = document.createElement('button'); prompt.type = 'button'; prompt.id = 'inv-prompt'; prompt.setAttribute('aria-label', 'Pick up');
-  prompt.innerHTML = '<span class="k"><b>F</b></span><span class="lbl">Pick up</span>';
-  document.body.append(prompt);
-  let promptFor = null;
-  prompt.addEventListener('click', () => { const h = reach(); if(h) pickUp(h); ctx.renderer.domElement.focus?.({ preventScroll: true }); });
-  function hidePrompt(){ promptFor = null; prompt.classList.remove('on'); glow.visible = false; }
-  const reach = () => (!state.started || open || ctx.modules.dialog?.busy?.()) ? null : nearestEntry(REACH);
-
-  /* ---------- F: no key listener here. The one F resolver in character.js asks nearest() and calls
-     pickupNearest(), so F never fires two things at once (CONTRACT: pickup beats NPC, pet, door, car). */
-  function pickupNearest(){ const h = reach(); if(!h) return false; pickUp(h); return true; }
+  // The item close enough to take, or null. From the car the reach starts at its bumper.
+  const reach = () => (!state.started || open || ctx.modules.dialog?.busy?.() || ctx.modules.drone?.active?.()) ? null
+    : nearestEntry(state.mode === 'drive' ? (ctx.modules.car?.radius || 1.5) + 0.9 : REACH);
 
   /* ---------- the hotbar (bottom centre) and toasts ---------- */
-  const SLOTS = 8;
-  const bar = document.createElement('div'); bar.className = 'hud off'; bar.id = 'hotbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Inventory');
-  const slotRow = document.createElement('div'); slotRow.className = 'slots'; bar.append(slotRow);
-  const slots = [];
-  for(let k = 0; k < SLOTS; k++){
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'hs empty';
-    b.addEventListener('click', () => { if(state.started && b.dataset.key) openAt(k); });
-    slotRow.append(b); slots.push(b);
-  }
-  const bagBtn = document.createElement('button'); bagBtn.type = 'button'; bagBtn.className = 'hs bag'; bagBtn.setAttribute('aria-label', 'Open the bag (I)');
+  const bar = document.createElement('div'); bar.className = 'hud off'; bar.id = 'hotbar'; 
+  const bagBtn = document.createElement('button'); bagBtn.type = 'button'; bagBtn.className = 'hs bag'; bagBtn.setAttribute('aria-label', 'Open the bag');
   bagBtn.innerHTML = `${BAG}<span>Bag</span><b>0</b>`;
   bagBtn.addEventListener('click', () => { if(state.started) toggle(); });
   bar.append(bagBtn); document.body.append(bar);
-  let fit = SLOTS;   // how many slots fit on this screen right now (layoutBar)
-  function paintBar(){
-    const L = S.items;
-    slots.forEach((b, k) => {
-      b.hidden = k >= fit;
-      const more = L.length > fit && k === fit - 1, it = more ? null : L[k];
-      const key = it ? `${it.icon}:${it.count}:${it.name}` : more ? `+${L.length - k}` : '';
-      if(b.dataset.key === key) return;   // repaint a slot only when what it shows changed
-      b.dataset.key = key; b.innerHTML = ''; b.className = 'hs' + (key ? '' : ' empty');
-      if(it){
-        b.append(iconCanvas(it.icon, 96));
-        if(it.count > 1){ const s = document.createElement('span'); s.className = 'n'; s.textContent = it.count; b.append(s); }
-        b.setAttribute('aria-label', it.name + (it.count > 1 ? ` x${it.count}` : ''));
-      } else if(more){ const s = document.createElement('span'); s.className = 'more'; s.textContent = key; b.append(s); b.setAttribute('aria-label', `${L.length - k} more in the bag`); }
-      else b.setAttribute('aria-label', 'Empty slot');
-      b.tabIndex = key ? 0 : -1;
-    });
-    bagBtn.querySelector('b').textContent = total();
-  }
+  function paintBar(){ bagBtn.querySelector('b').textContent = total(); }
   function bump(el){ el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }   // reading offsetWidth restarts the CSS animation
-  function bumpBar(k){ bump(bagBtn); if(k >= 0 && k < fit && !slots[k].hidden) bump(slots[k]); }
-  function openAt(k){ tab = 'items'; sel = k; if(open) render(); else show(); }
 
   // Placement, measured a few times a second (the hint text, the zone card and the touch pad all
   // come and go). See the note above CSS for the rules.
-  const GAP = 6, PAD = 6;
+  const PAD = 6;
   let dialogUp = false, shy = false, layClock = 1;
   const rectOf = el => { if(!el) return null; const r = el.getBoundingClientRect(); if(r.width < 2 || r.height < 2) return null; const cs = getComputedStyle(el); return cs.display === 'none' || cs.visibility === 'hidden' ? null : r; };
   function layoutBar(){
@@ -399,17 +359,13 @@ export function init(ctx){
     bar.style.bottom = hint ? `${Math.round(H - hint.top + 8)}px` : '';
     const bottom = parseFloat(getComputedStyle(bar).bottom) || 14, top = H - bottom - (bar.offsetHeight || 60);
     const over = r => !!r && r.top < H - bottom && r.bottom > top;
-    const s = (slots[0].offsetWidth || 48) + GAP, fixed = 2*PAD + bagBtn.offsetWidth;
-    const fitIn = (a, b) => Math.max(0, Math.min(SLOTS, Math.floor((b - a - fixed)/s)));
+    const w = 2*PAD + bagBtn.offsetWidth;
     let lo = 8, hi = W - 8;
     if(over(touch)) hi = Math.min(hi, touch.left - 8);
     if(over(stickL)) lo = Math.max(lo, stickL.right + 8);
-    let n = fitIn(lo, hi); shy = false;
-    if(over(card)){ const lo2 = Math.max(lo, card.right + 8), n2 = fitIn(lo2, hi); if(n2 >= Math.min(3, n)){ lo = lo2; n = n2; } else shy = true; }
-    n = Math.max(1, n);
-    const w = fixed + n*s;
+    shy = false;
+    if(over(card)){ const lo2 = Math.max(lo, card.right + 8); if(hi - lo2 >= w) lo = lo2; else shy = true; }
     bar.style.left = `${Math.round(Math.max(lo + w/2, Math.min(hi - w/2, W/2)))}px`;
-    if(n !== fit){ fit = n; paintBar(); }
     bar.classList.toggle('off', !state.started || dialogUp || shy);
   }
   bus.on('dialog', ({ open: o }) => { dialogUp = !!o; bar.classList.toggle('off', !state.started || dialogUp || shy); if(!o) layClock = 1; });
@@ -430,18 +386,18 @@ export function init(ctx){
   function celebrate(){
     S.done = true; save(); confetti();
     try { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => ctx.sound.tone(f, 0.22, 'triangle', 0.1), i*110)); } catch {}
-    ctx.modules.dialog?.say?.({ name: 'Tour souvenirs', portrait: 'berry', lines: ['You found all 12 souvenirs, one from every building on the island!', 'They are in your bag. Press I or Tab to look at the whole set.'] });
+    ctx.modules.dialog?.say?.({ name: 'Tour souvenirs', portrait: 'berry', lines: ['You found all 12 souvenirs, one from every building on the island!', 'They are in your bag: open it to look at the whole set.'] });
   }
 
   /* ---------- the bag ---------- */
   let open = false, root = null, tab = 'items', sel = 0;
   function toggle(){ open ? close() : show(); }
   function show(){
-    if(open) return; open = true; hidePrompt(); ctx.input.clear();
+    if(open) return; open = true; ctx.input.clear();
     root = document.createElement('div'); root.id = 'inv'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Bag');
     root.innerHTML = `<div class="box"><div class="bar"><h2>${BAG}Bag</h2><button class="x" type="button" aria-label="Close bag">X</button></div>
       <div class="tabs" role="tablist"><button class="tab" role="tab" data-t="items" type="button">Items<kbd>1</kbd></button><button class="tab" role="tab" data-t="tour" type="button">Tour souvenirs<kbd>2</kbd></button></div>
-      <div class="body"></div><div><div class="info"></div><div class="keys"><kbd>Arrows</kbd> choose · <kbd>X</kbd> drop · <kbd>1</kbd> <kbd>2</kbd> pages · <kbd>I</kbd> or <kbd>Esc</kbd> close</div></div></div>`;
+      <div class="body"></div><div><div class="info"></div><div class="keys"><kbd>Arrows</kbd> choose · <kbd>X</kbd> drop · <kbd>1</kbd> <kbd>2</kbd> pages · <kbd>Esc</kbd> close</div></div></div>`;
     root.addEventListener('pointerdown', ev => { if(ev.target === root) close(); });
     root.querySelector('.x').onclick = close;
     root.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; sel = 0; render(); });
@@ -485,7 +441,7 @@ export function init(ctx){
   function info(q){
     const el = root?.querySelector('.info'); if(!el) return;
     el.innerHTML = '';
-    if(!q){ el.innerHTML = `<div class="t"><b>${tab === 'items' ? 'Your bag is empty' : ''}</b><span>${tab === 'items' ? 'Walk up to something small and press F to pick it up.' : ''}</span></div>`; return; }
+    if(!q){ el.innerHTML = `<div class="t"><b>${tab === 'items' ? 'Your bag is empty' : ''}</b><span>${tab === 'items' ? 'Look for small things with a glow, and walk or drive into them.' : ''}</span></div>`; return; }
     el.append(iconCanvas(q.key, 112, q.miss));
     const t = document.createElement('div'); t.className = 't'; t.innerHTML = `<b>${esc(q.name)}${q.count > 1 ? ` <small>x${q.count}</small>` : ''}</b><span>${esc(q.desc)}</span>`; el.append(t);
     if(q.it){ const d = document.createElement('button'); d.type = 'button'; d.className = 'drop'; d.innerHTML = 'Drop<kbd>X</kbd>'; d.onclick = () => drop(q.it); el.append(d); }
@@ -497,24 +453,23 @@ export function init(ctx){
   }
 
   /* ---------- dropping: back into the world, a step in front of the player ---------- */
-  function spawnDrop(parent, d){ place(parent, d.icon, d.x, d.z, 0, { id: d.id, name: d.name, icon: d.icon, drop: d, rotY: d.x*3.1 }); }
+  function spawnDrop(parent, d, wait = false){ place(parent, d.icon, d.x, d.z, 0, { id: d.id, name: d.name, icon: d.icon, drop: d, wait, rotY: d.x*3.1 }); }
   function drop(it){
     const P = playerPos(), sc = curScene(); if(!P || !sc) return;
     const h = P.heading || 0, d = { id: it.id, name: it.name, icon: it.icon, x: +(P.x + Math.sin(h)*1.9).toFixed(2), z: +(P.z + Math.cos(h)*1.9).toFixed(2), zone: state.mode === 'interior' ? state.interior.zoneId : null };
-    S.drops.push(d); spawnDrop(state.mode === 'interior' ? roomGroup(state.interior) : scene, d);
+    S.drops.push(d); spawnDrop(state.mode === 'interior' ? roomGroup(state.interior) : scene, d, true);
     remove(it.id, 1);
     try { ctx.sound.tone(300, 0.14, 'triangle', 0.1, 160); } catch {}
   }
 
   /* ---------- keys while the bag is open (captured before the car, the tour or anything else) ---------- */
   const codeOf = e => e.code || (e.key === 'Tab' ? 'Tab' : e.key === 'Escape' || e.key === 'Esc' ? 'Escape' : e.key?.length === 1 ? 'Key' + e.key.toUpperCase() : e.key || '');
-  const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   addEventListener('keydown', e => {
     if(!open) return;
     const code = codeOf(e); e.stopPropagation();
     if(code === 'Tab' || code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
     if(e.repeat && !code.startsWith('Arrow')) return;
-    if(code === 'Escape' || code === 'KeyI' || code === 'Tab'){ e.preventDefault(); close(); }
+    if(code === 'Escape' || code === 'Tab'){ e.preventDefault(); close(); }
     else if(code === 'ArrowLeft' || code === 'KeyA') move(-1, 0);
     else if(code === 'ArrowRight' || code === 'KeyD') move(1, 0);
     else if(code === 'ArrowUp' || code === 'KeyW') move(0, -1);
@@ -523,13 +478,6 @@ export function init(ctx){
     else if((code === 'KeyX' || code === 'Delete' || code === 'Backspace') && tab === 'items'){ const q = list()[sel]; if(q?.it) drop(q.it); }
   }, true);
   addEventListener('keyup', e => { if(open) e.stopPropagation(); }, true);
-  // Opening listens in the bubble phase on document, so a game card or the menu that captured the key first keeps it.
-  document.addEventListener('keydown', e => {
-    if(open || !state.started || e.repeat || typing(e.target) || document.querySelector('#mn.on') || ctx.modules.menu?.isOpen?.()) return;
-    const code = codeOf(e);
-    // Tab used to open the bag too. It is the browser's own "next control" key, and one key is enough.
-    if(code === 'KeyI'){ e.preventDefault(); show(); }
-  });
 
   /* ---------- the scatter: shells on the beaches and a few lost things by the buildings ---------- */
   const R = prng(0x5eed1e5), Lay = ctx.modules.map?.layout;
@@ -556,6 +504,7 @@ export function init(ctx){
     }
   }
   const shells = new THREE.InstancedMesh(shellGeo, mat, Math.max(1, shellSpots.length)); shells.count = shellSpots.length; shells.castShadow = true; shells.name = 'inventory-shells';
+  if(shells.count) scene.add(shells);   // before the loop: pickable() hangs each glow off the shells' parent
   const tints = ['#ffc9b5', '#fff1dc', '#ffb4a2', '#f7d9a8'];
   shellSpots.forEach(([x, z], i) => {
     const hide = picked.has('shell-' + i);
@@ -563,7 +512,6 @@ export function init(ctx){
     shells.setColorAt(i, new THREE.Color(tints[i % tints.length]));
     if(!hide) pickable(null, { id: 'shell', name: 'Sea shell', icon: 'shell', inst: shells, i, spot: 'shell-' + i });
   });
-  if(shells.count) scene.add(shells);
   const LOST = [['wrench', 'Wrench', ctx.island.spawn.x, ctx.island.spawn.z, 7, 12], ['stamp', 'Lost stamp', 'contact', 0, 6, 10], ['flower', 'Flower', 'yard', 0, 10, 15], ['flask', 'Chemistry flask', 'blueberry', 0, 14, 19]];
   for(const [id, name, a, b, r0, r1] of LOST){
     const z0 = typeof a === 'string' ? zoneAt(a) : { x: a, z: b }; const s = z0 && spotNear(z0.x, z0.z, r0, r1);
@@ -623,27 +571,18 @@ export function init(ctx){
   });
   bus.on('interior:exit', () => {
     if(!inRoom) return;
-    for(const e of [...entries]) if(rootOf(e.obj || e.inst) === inRoom.room.scene) entries.delete(e);
+    for(const e of [...entries]) if(rootOf(e.obj || e.inst) === inRoom.room.scene) forget(e);
     inRoom.g.clear(); inRoom.g.parent?.remove(inRoom.g); inRoom = null;
   });
 
-  /* ---------- per frame: idle motion, glow, prompt, flights ---------- */
-  const cam = () => state.mode === 'interior' ? (state.interior?.camera || ctx.interiorCamera) : ctx.camera;
+  /* ---------- per frame: idle motion, glow, picking up, flights ---------- */
   ctx.onUpdate((dt, t, mode) => {
     if((layClock += dt) > 0.25){ layClock = 0; layoutBar(); }
     if(mode !== 'interior') tourDoor(dt);
-    const sc = curScene();
-    for(const e of entries) if(e.spin && e.obj && !e.flying){ e.obj.rotation.y += dt*1.2; e.obj.position.y = e.base + Math.sin(t*2 + e.base*9)*0.08; }
+    glowMat.opacity = state.reduced ? 0.75 : 0.72 + 0.22*Math.sin(t*3);
+    for(const e of entries){ e.glow.scale.setScalar(1.9); if(e.spin && e.obj && !e.flying){ e.obj.rotation.y += dt*1.2; e.obj.position.y = e.base + Math.sin(t*2 + e.base*9)*0.08; } }
     stepFlights(dt);
-    const h = reach();
-    if(!h){ if(promptFor) hidePrompt(); return; }
-    posOf(h.e, wp);
-    if(glow.parent !== sc) sc.add(glow);   // one glow sprite, moved into whichever scene the player is in
-    glow.visible = true; glow.position.set(wp.x, wp.y + 0.1, wp.z); glow.scale.setScalar(1.5 + Math.sin(t*4)*0.15);
-    if(promptFor !== h.e){ promptFor = h.e; prompt.querySelector('.lbl').textContent = `Pick up ${h.e.name}`; prompt.classList.add('on'); }
-    const c = cam(); if(!c) return;
-    wp.y += 0.7; wp.project(c);
-    prompt.style.left = `${(wp.x*0.5 + 0.5)*innerWidth}px`; prompt.style.top = `${(-wp.y*0.5 + 0.5)*innerHeight}px`;
+    const h = reach(); if(h) pickUp(h);
   }, 96);
 
   paintBar();
@@ -653,16 +592,14 @@ export function init(ctx){
     remove,
     items: () => S.items.map(({ id, name, count, icon }) => ({ id, name, count, icon })),
     pickable: (obj, info) => pickable(obj, info),
-    nearest: () => { const h = reach(); return h ? { id: h.e.id, dist: +h.dist.toFixed(2) } : null; },
-    pickupNearest,   // F resolver in character.js: picks up whatever nearest() named; false if nothing is in reach
+    // Put an item in the island at (x, z); it is picked up by walking into it. Returns { x, z, off } (ui/tutorial.js).
+    spawn(info, x, z){ const r = place(scene, info.icon || info.id, x, z, 0, info); return { x, z, off(){ r.off(); r.m.removeFromParent(); } }; },
     open: show, close, isOpen: () => open,
     souvenirs: () => ({ found: TOUR.filter(id => found.has(id)), of: TOUR.length }),
   };
   // Test hooks: the API plus a few probes for the critic scripts.
   ctx.expose('inventory', Object.assign({}, api, {
     world: () => [...entries].map(e => { posOf(e, wp); return { id: e.id, spot: e.spot || null, souvenir: e.souvenir || null, x: +wp.x.toFixed(2), z: +wp.z.toFixed(2), scene: rootOf(e.obj || e.inst) === scene ? 'island' : 'room' }; }),
-    pick: pickupNearest,
-    hotbar: () => ({ shown: !bar.classList.contains('off'), fit, slots: slots.filter(b => !b.hidden).map(b => b.dataset.key || null), rect: bar.getBoundingClientRect().toJSON() }),
     reset: () => { try { localStorage.removeItem(KEY); } catch {} },
   }));
   return api;

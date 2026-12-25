@@ -625,7 +625,7 @@ export function tour(ctx, zone, spec){
     onEnter(ctx2, rm){
       rm._armed = false; lift = 0;
       look.set(first.cx, 1.5, 0); aimCamera(true);
-      if(ownWalker()) ctx.hud?.setHint?.('interior', '<kbd>WASD</kbd> walk &nbsp; <kbd>F</kbd> use &nbsp; <kbd>1</kbd>-<kbd>' + rooms.length + '</kbd> rooms &nbsp; <kbd>Esc</kbd> leave');
+      if(ownWalker()) ctx.hud?.setHint?.('interior', '<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>Esc</kbd> leave');
       ctx.renderer.domElement.addEventListener('pointerdown', onClick);
       spec.onEnter?.();
     },

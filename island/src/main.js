@@ -36,6 +36,7 @@ const MODULES = [
   ['space',      './space/index.js'],
   ['touch',      './ui/touch.js'],
   ['tracker',    './ui/tracker.js'],
+  ['tutorial',   './ui/tutorial.js'],
 ];
 
 const failures = [];

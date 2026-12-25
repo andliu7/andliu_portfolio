@@ -191,14 +191,13 @@ export function start(ctx, api){
     if(!hasTour) return;
     const row = c.querySelector('.gm-row'), [race, later] = row.children;
     const tour = document.createElement('button'); tour.type = 'button'; tour.className = 'gm-btn'; tour.dataset.tour = '';
-    tour.style.background = '#ffd166'; tour.innerHTML = 'Take the tour <kbd>T</kbd>';
+    tour.style.background = '#ffd166'; tour.innerHTML = 'Take the tour';
     tour.onclick = () => { K.closeCard(); games.start('tour', { direct: true }); };
     row.insertBefore(tour, later);
     let armed = false; K.later(() => { armed = true; }, 250);   // same guard as the kit's own card keys
     K.capture((code, down) => {
       if(!down || !armed) return;
       if(code === 'Enter' || code === 'Space' || code === 'KeyF') race.click();
-      else if(code === 'KeyT') tour.click();
       else if(code === 'Escape') later.click();
     });
   }

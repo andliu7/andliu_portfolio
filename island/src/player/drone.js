@@ -3,7 +3,8 @@
 // controller: the flaps pop open, the quadcopter spins up and rises out, and a halftone wipe hands
 // the camera to a god's-eye view that follows it (camera.js setMode('god') + setTarget).
 //   WASD / arrows fly (relative to the screen), Space climbs, Shift descends.
-//   F   land here: the drone sets down and the walker is put beside it.
+//   F   go there: the wipe closes and you are standing under the drone (Andrew 2026-12-25: "the drone
+//       I should be able to teleport to"; it used to fly down first).
 //   Esc land next to me: the drone flies back and lands beside the walker. (C did the same until 2026-12.)
 // Either way the view comes back to the walker (first person too, if it was on), the controller
 // pops back onto the box, and the drone flies itself home and the flaps close, ready again.
@@ -20,8 +21,7 @@ const BOX_W = 1.8, BOX_H = 0.95, DOCK_Y = 0.1, LAUNCH_Y = 3.2, USE_R = 2.8;
 const MAXV = 13, CLIMB = 6, MIN_ALT = 1.2, MAX_ALT = 24;
 const TIP = 0.51, PROP_R = 0.34;   // arm tips sit on the diagonals, so docked the props just fit the box
 const OWN = new Set(['KeyF', 'Enter', 'NumpadEnter', 'KeyC', 'Escape', 'KeyV', 'KeyQ', 'KeyE', 'KeyH', 'KeyR']);
-// C used to land the drone next to you as well; Esc does the same thing, so only Esc is shown.
-const HINT = '<kbd>WASD</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>F</kbd> land here · <kbd>Esc</kbd> back to me';
+const HINT = '<kbd>WASD</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>F</kbd> teleport to the drone · <kbd>Esc</kbd> back to me';
 
 const CSS = `
 #drone-prompt{position:fixed;left:0;top:0;z-index:6;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:0;border-radius:999px;background:#1f2a44;color:#fffaf0;
@@ -384,13 +384,17 @@ export function init(ctx){
       s = s || spotNear(P.x + rx*1.8, P.z + rz*1.8, 0.9) || { x:P.x + rx*1.8, z:P.z + rz*1.8 };
       g = { x:s.x, z:s.z, player:null, cruise:Math.max(D.y, 6), vmax:16 };
     }
-    D.goal = g; D.how = how; D.phase = 'descend'; D.t = 0;
+    D.goal = g; D.how = how; D.t = 0;
+    // 'here' skips the flight down: 'landed' with its pause already over starts the wipe on the next
+    // step, and handOff() sets the drone on the ground while the screen is covered.
+    if(how === 'here'){ D.phase = 'landed'; D.t = 1; D.vx = D.vy = D.vz = 0; } else D.phase = 'descend';
     try { ctx.sound.tone(660, 0.12, 'sine', 0.05, 440); } catch(e){}
     return true;
   }
   function handOff(){
     if(D.how === 'here' && D.goal?.player){
       const p = D.goal.player;
+      D.x = D.goal.x; D.z = D.goal.z; D.y = groundAt(D.x, D.z);
       if(state.mode !== 'walk') ctx.modes.setMode('walk');
       ctx.modes.placePlayer(p.x, p.z, p.heading);
     }
@@ -588,9 +592,7 @@ export function init(ctx){
 
   function stepPrompt(){
     if(state.mode !== 'walk' || D.owned || !state.started){ showPrompt(''); return; }
-    // F goes to a pickup or a pet first (character.js), so their pills win. Talk is on C, so a talker does not hide this.
-    const other = (ctx.modules.inventory?.nearest?.()?.dist ?? 9) <= 1.6 || !!ctx.modules.pets?.nearest?.();
-    if(nearest() && !other) showPrompt('Fly the drone', false, BX, BOX_H + 1.1, BZ);
+    if(ctx.modules.character?.fTarget?.() === 'drone') showPrompt('Fly the drone', false, BX, BOX_H + 1.1, BZ);
     else if(D.phase !== 'docked' && boxDist() < USE_R) showPrompt('Drone flying home', true, BX, BOX_H + 1.1, BZ);
     else showPrompt('');
   }

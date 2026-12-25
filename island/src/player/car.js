@@ -1,14 +1,14 @@
 // The car: a kinematic arcade vehicle with a cannon twin that knocks props over.
 // Owns state.player while mode === 'drive'. Parked (still solid, not steering) in any other mode.
-// Four vehicles share one driving code with their own tuning (VEHICLES below): the open-top jeep,
-// an electric speedster, a camper RV and a pickup. garage.js picks one with setVehicle(id); the
+// Three vehicles share one driving code with their own tuning (VEHICLES below): the open-top jeep,
+// a camper RV and a pickup (the sports car went on 2026-12-25). garage.js picks one with setVehicle(id); the
 // active one's model hangs off car.group, so everything that holds car / car.group keeps working.
 // The driver (character.js parents itself to api.seat) is visible from the high follow camera in
 // the open cars. The body sits on a fake spring: it pitches when you accelerate or brake, rolls
 // into turns, and squashes on a honk. Rear wheels kick up pooled dust puffs.
-// Lights: Shift shoots cartoon flames out of the exhaust, Space lights the brake lights, Q / E
-// blink the turn signals (with a tick), and the headlights brighten and throw a pool at night.
-// Walls guide it along instead of bouncing it back (resolveCar). H while walking calls it: from
+// Lights: Shift shoots cartoon flames out of the exhaust, Space lights the brake lights, and the
+// headlights brighten and throw a pool at night.
+// Hitting something square on bounces it back; a graze slides along (resolveCar). H while walking calls it: from
 // far off it pops in on screen, then drives in fast, wades the shallows, hops low obstacles (never
 // trees), circles you once, honks and parks on your right side facing your way.
 
@@ -19,8 +19,6 @@
 const VEHICLES = {
   jeep:  { name:'Blueberry Jeep', max:20, boost:30, accel:24, brake:42, rev:9, turn:2.3, coast:1.6, hand:7, k:90, d:11, roll:1, pitch:1, sound:1, honk:[415, 523],
            hw:0.98, hl:1.62, bh:0.55, r:1.45 },
-  ev:    { name:'Volt Speedster', max:23, boost:34, accel:34, brake:48, rev:10, turn:2.6, coast:1.1, hand:8, k:115, d:13, roll:0.7, pitch:0.8, sound:1.6, honk:[659, 880],
-           hw:0.98, hl:2.05, bh:0.5, r:1.66 },
   rv:    { name:'Camper RV', max:14, boost:21, accel:11, brake:26, rev:6, turn:1.45, coast:0.8, hand:4.5, k:50, d:6.5, roll:1.9, pitch:1.5, sound:0.65, honk:[233, 294],
            hw:1.18, hl:2.72, bh:1.3, r:2.1 },
   truck: { name:'Pickup Truck', max:19, boost:28, accel:18, brake:36, rev:8, turn:1.9, coast:1.3, hand:6, k:72, d:8.5, roll:1.3, pitch:1.2, sound:0.8, honk:[311, 392],
@@ -81,34 +79,6 @@ export function init(ctx){
         wheel:{ r:0.4, w:0.32, at:[[0.98, 1.0], [0.98, -1.05]], hub:'#e8edf2' },
         head:{ at:[0.62, 0.66, 1.56], ball:0.14 }, tail:{ at:[0.62, 0.66, -1.56], size:[0.3, 0.14, 0.06] },
         sigF:[0.86, 0.66, 1.55], sigR:[0.87, 0.66, -1.57], exhaust:[[-0.5, 0.4, -1.62]], flame:['#ff7a1a', '#ffe066'] };
-    },
-    // Electric speedster: low pearl wedge, teal light strips (they bloom), glowing charge port and
-    // hubs, twin thrusters instead of a tailpipe. Open top so the driver shows.
-    ev(c){
-      const PEARL = '#eef3f6', SKIRT = '#2b3a4a', SEAT = '#1f5f66';
-      box(1.9, 0.42, 3.5, PEARL, 0, 0.58, -0.05, c);
-      box(1.95, 0.16, 3.6, SKIRT, 0, 0.34, -0.05, c);
-      box(1.8, 0.26, 0.6, PEARL, 0, 0.55, 1.95, c);              // low nose
-      box(1.7, 0.1, 1.0, PEARL, 0, 0.84, 1.05, c);               // bonnet
-      box(1.8, 0.2, 1.0, PEARL, 0, 0.88, -1.35, c);              // rear deck
-      const well = box(1.5, 0.08, 1.2, '#22303c', 0, 0.8, -0.3, c); well.castShadow = false;
-      box(1.0, 0.2, 0.6, SEAT, 0, 0.9, -0.45, c); box(1.0, 0.6, 0.16, SEAT, 0, 1.17, -0.8, c);
-      const screen = mesh(new THREE.BoxGeometry(1.55, 0.42, 0.04), GLASS, 0, 1.08, 0.45, c); screen.rotation.x = -0.45; screen.castShadow = false;
-      const spoiler = box(1.8, 0.08, 0.35, SKIRT, 0, 1.04, -1.78, c); spoiler.rotation.x = -0.2;
-      for(const sx of [-0.7, 0.7]) cyl(0.05, 0.05, 0.6, PEARL, sx, 1.25, -1.0, c, 8);
-      const hoop = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.45, 8), ACC.teal, 0, 1.56, -1.0, c); hoop.rotation.z = Math.PI/2;
-      box(1.5, 0.05, 0.05, ACC.teal, 0, 0.72, 2.26, c);          // light strip across the nose
-      box(1.2, 0.06, 0.05, ACC.teal, 0, 0.7, -1.84, c);          // and across the tail
-      for(const sx of [-0.985, 0.985]) box(0.03, 0.05, 3.3, ACC.teal, sx, 0.44, -0.05, c);   // side sills
-      // charge port on the left rear flank: a glowing ring round a glowing plug
-      const port = mesh(new THREE.TorusGeometry(0.1, 0.028, 6, 16), ACC.teal, 0.965, 0.64, -1.2, c); port.rotation.y = Math.PI/2;
-      mesh(new THREE.CircleGeometry(0.07, 12), ACC.teal, 0.97, 0.64, -1.2, c).rotation.y = Math.PI/2;
-      for(const sx of [-0.4, 0.4]) cyl(0.09, 0.11, 0.16, SKIRT, sx, 0.46, -1.86, c, 10).rotation.x = Math.PI/2;
-      eyes(c, 0.58, 2.26, 0.3, 0.08, false);
-      return { seat:[0, 0.98, -0.45], door:{ at:[0.97, 0.6, 0.15], h:0.38, l:0.9, color:PEARL, trim:'#2fd6c6' },
-        wheel:{ r:0.38, w:0.3, at:[[0.99, 1.3], [0.99, -1.2]], hub:ACC.teal },
-        head:{ at:[0.58, 0.63, 2.25], size:[0.34, 0.08, 0.05] }, tail:{ at:[0.55, 0.88, -1.86], size:[0.4, 0.07, 0.05] },
-        sigF:[0.84, 0.52, 2.25], sigR:[0.86, 0.88, -1.86], exhaust:[[-0.4, 0.46, -1.95], [0.4, 0.46, -1.95]], flame:['#2fd6ff', '#d9fbff'] };
     },
     // Camper RV: tall cream box, orange and teal stripes, a bunk over the cab, little windows that
     // glow warm at night, a striped awning over the camper door, roof unit, ladder and spare wheel.
@@ -223,7 +193,7 @@ export function init(ctx){
     }
     // exhaust pipes, and on the live copy a two-layer flame at each
     for(const [ex, ey, ez] of spec.exhaust){
-      if(id !== 'ev') cyl(0.08, 0.08, 0.3, '#5b6170', ex, ey, ez + 0.1, chassis, 8).rotation.x = Math.PI/2;
+      cyl(0.08, 0.08, 0.3, '#5b6170', ex, ey, ez + 0.1, chassis, 8).rotation.x = Math.PI/2;
       if(!live) continue;
       const fg = new THREE.Group(); fg.position.set(ex, ey, ez - 0.05); fg.visible = false; chassis.add(fg);
       const outer = new THREE.Mesh(flameGeo, flameMat(spec.flame[0])), inner = new THREE.Mesh(flameGeo, flameMat(spec.flame[1]));
@@ -287,16 +257,23 @@ export function init(ctx){
 
   // Walls guide instead of bouncing. After the push-out, the push direction is the wall normal
   // (summed over every collider touched, so a chain of rail posts reads as one smooth wall).
-  // Within 25 degrees of square on, the car just stops with a soft bump. Otherwise the part of
+  // Within 40 degrees of square on, the car bounces back off it (Andrew 2026-12-25: "if you hit
+  // obstacles maybe bounce back"; it used to stop dead). The bounce is a separate push (`knock`),
+  // away from the wall, that fades in about half a second: car.speed stays "speed along the nose",
+  // so steering and the engine sound are untouched. Otherwise it is a graze: the part of
   // the velocity going into the wall is dropped, the along-wall part is kept, and the nose eases
   // round to the along-wall direction you were already going. This is the only wall slide:
   // assist.js does the road guide and nothing else.
-  const HEAD_ON = Math.cos(25*Math.PI/180);
+  const HEAD_ON = Math.cos(40*Math.PI/180);
+  const knock = { x:0, z:0 };   // the bounce's velocity, m/s
+  let lively = 1, sinceHit = 9; // each bounce within 1.5 s of the last is a third as strong, so holding W into a wall settles
+  let stun = 0;                 // seconds the throttle is ignored after a hard hit, so a held W does not swallow the bounce
   let touching = false, scrapeT = 0;
-  const wall = { hits:0, slides:0, stops:0 };          // critic counters, see api.wall()
+  const wall = { hits:0, slides:0, stops:0, bounces:0 };          // critic counters, see api.wall()
   function softBump(v){ sound.tone(95, 0.14, 'sine', 0.05 + 0.05*v, 60); spring.pv += car.speed*0.02; spring.bv -= 0.5 + 0.5*v; }
   // skip(c) true = ignore that collider (the call wades past the shoreline chain and hops low stuff).
-  function resolveCar(dt, skip = null){
+  // ai = the call autopilot is driving: it finds its own way round things, so it never bounces.
+  function resolveCar(dt, skip = null, ai = false){
     const x0 = car.x, z0 = car.z;
     let hit = false;
     for(const c of ctx.colliders){
@@ -329,14 +306,17 @@ export function init(ctx){
     if(first) wall.hits++;
     const into = -vn/sp;                                // 1 = square on, 0 = grazing
     if(into > HEAD_ON){
-      if(first && sp > 3) softBump(Math.min(1, sp/20));
+      if(first && sp > 3){
+        softBump(Math.min(1, sp/20));
+        if(!ai){ lively = sinceHit < 1.5 ? lively/3 : 1; sinceHit = 0; const k = lively*Math.min(11, 2.5 + sp*into*0.36); knock.x = nx*k; knock.z = nz*k; stun = 0.3*lively; wall.bounces++; }
+      }
       car.speed = 0; wall.stops++;
       return;
     }
     const tx = vx - vn*nx, tz = vz - vn*nz, vt = Math.hypot(tx, tz);
     // The speed into the wall goes on the first touch only; later frames of the same scrape keep
     // the speed while the nose turns, so a long slide does not bleed it away frame after frame.
-    if(first){ car.speed = sg*vt*(1 - 0.1*into); if(sp > 5) softBump(0.3*into); }
+    if(first){ car.speed = sg*vt*(1 - 0.1*into); if(sp > 5) softBump(0.3*into); if(!ai && sp > 5){ const k = Math.min(4, sp*into*0.25); knock.x = nx*k; knock.z = nz*k; } }
     else car.speed *= Math.exp(-0.4*dt);
     car.heading = H.lerpAngle(car.heading, Math.atan2(sg*tx, sg*tz), Math.min(1, dt*12));
     wall.slides++;
@@ -344,7 +324,7 @@ export function init(ctx){
   }
 
   // Fake suspension: pitch (p), roll (r) and bounce (b) are damped springs driven by the motion.
-  // Stiffness, damping and lean come from the vehicle, so the RV wallows and the speedster stays flat.
+  // Stiffness, damping and lean come from the vehicle, so the RV wallows and the jeep stays flat.
   const spring = { p:0, pv:0, r:0, rv:0, b:0, bv:0, squash:0, road:0 };
   function stepSpring(dt, accel, lateral){
     const k = V.k, d = V.d;
@@ -388,7 +368,8 @@ export function init(ctx){
     const v0 = car.speed;
     const boost = !ai && keys.boost;
     const st = !ai && input.stick.on ? stickIntent() : null;
-    const thr = ai ? ai.thr : st ? st.thr : (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+    stun = Math.max(0, stun - dt); sinceHit += dt;
+    const thr = ai ? ai.thr : stun > 0 ? 0 : st ? st.thr : (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
     const max = ai?.max ?? (boost ? V.boost : V.max);
     if(thr !== 0){ const opposing = thr * car.speed < 0; car.speed += thr * (opposing ? (ai?.brake ?? V.brake) : (ai?.accel ?? V.accel)) * dt; }
     else car.speed *= Math.exp(-V.coast*dt);
@@ -398,8 +379,10 @@ export function init(ctx){
     car.steer += (steerIn - car.steer) * Math.min(1, dt*10);
     car.heading += car.steer * V.turn * dt * Math.max(-1, Math.min(1, car.speed/6));
     const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
-    car.x += fx*car.speed*dt; car.z += fz*car.speed*dt;
-    resolveCar(dt, ai?.skip);
+    car.x += (fx*car.speed + knock.x)*dt; car.z += (fz*car.speed + knock.z)*dt;
+    // exp(-rate*dt) fades the bounce by the same amount per second at any frame rate
+    const fade = Math.exp(-5*dt); knock.x *= fade; knock.z *= fade;
+    resolveCar(dt, ai?.skip, !!ai);
     // physics twin
     car.body.position.set(car.x, 0.2 + V.bh, car.z);
     car.body.velocity.set(fx*car.speed, 0, fz*car.speed);
@@ -426,14 +409,8 @@ export function init(ctx){
   }
 
   /* ---------- lights: brake, turn signals, headlights, boost flames ---------- */
-  const ls = { night:0, flame:0, sig:null, sigOn:false, sigT:0, turn:0, lastH:0, brake:false, boosting:false };
+  const ls = { night:0, flame:0, brake:false, boosting:false };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  function signal(dir){
-    if(state.mode !== 'drive' || !state.started) return;
-    ls.sig = ls.sig === dir ? null : dir;
-    ls.sigOn = false; ls.sigT = 0; ls.turn = 0;
-    ctx.bus.emit('car:signal', { dir:ls.sig });
-  }
   const glowOn = (m, i, a) => { m.emissiveIntensity = i; m.opacity = a; };
   function stepLights(dt, mode){
     const driving = mode === 'drive' && state.started;
@@ -450,17 +427,7 @@ export function init(ctx){
     // brake lights on Space; tail lights glow softly at night
     ls.brake = driving && keys.brake;
     if(ls.brake) glowOn(LAMP.tail, 3.2, 0.25); else glowOn(LAMP.tail, 0.2 + 0.9*n, 1 - 0.35*n);
-    // turn signals: blink with a tick and a tock; cancel themselves once a turn of about 60 degrees
-    // that way is done and the wheel is back straight (heading grows turning left)
-    if(!driving) ls.sig = null;
-    if(ls.sig){
-      if((ls.sigT -= dt) <= 0){ ls.sigT = 0.36; ls.sigOn = !ls.sigOn; sound.tone(ls.sigOn ? 1560 : 1180, 0.035, 'square', 0.025); }
-      ls.turn += wrap(car.heading - ls.lastH);
-      if(((ls.sig === 'left' && ls.turn > 1.1) || (ls.sig === 'right' && ls.turn < -1.1)) && Math.abs(car.steer) < 0.2){ ls.sig = null; ctx.bus.emit('car:signal', { dir:null }); }
-    }
-    ls.lastH = car.heading;
-    const L = ls.sig === 'left' && ls.sigOn, R = ls.sig === 'right' && ls.sigOn;
-    glowOn(LAMP.left, L ? 3 : 0, L ? 0.3 : 1); glowOn(LAMP.right, R ? 3 : 0, R ? 0.3 : 1);
+    glowOn(LAMP.left, 0, 1); glowOn(LAMP.right, 0, 1);   // the amber lamps are paint only; blinkers went with their keys (2026-12-25)
     // boost flames: flicker in fast, die out a little slower; a whoomp on light-up, a pop on release
     const want = driving && keys.boost && (keys.up || car.speed > 2) ? 1 : 0;
     if(want && !ls.boosting) sound.tone(120, 0.25, 'sawtooth', 0.05, 45);
@@ -893,8 +860,6 @@ export function init(ctx){
   ctx.bus.on('teleport', stopCall);
   // H on foot whistles for the car (character.js plays the whistle); in a vehicle H honks below.
   input.on('honk', () => { if(state.mode === 'walk' && !ctx.modules.drone?.active?.()) startCall(); });
-  input.on('signalLeft', () => signal('left'));
-  input.on('signalRight', () => signal('right'));
 
   input.on('honk', () => {
     if(state.mode !== 'drive') return;
@@ -907,7 +872,7 @@ export function init(ctx){
     if(!VEHICLES[id]) return false;
     if(id !== cur){
       stopCall(); useRig(id);
-      ls.sig = null; ls.flame = 0; doorT = 0;
+      ls.flame = 0; doorT = 0;
       for(const f of rig.flames) f.g.visible = false;
       spring.squash = 1; spring.bv += 1.2;
     }
@@ -919,7 +884,7 @@ export function init(ctx){
   const api = {
     car,
     seat,                              // Group in the cockpit; the driver parents itself here
-    placeAt(x, z, heading){ stopCall(); car.x = x; car.z = z; car.heading = heading; car.speed = 0; car.steer = 0; park(); if(state.mode === 'drive') syncPlayer(); },
+    placeAt(x, z, heading){ stopCall(); knock.x = knock.z = stun = 0; car.x = x; car.z = z; car.heading = heading; car.speed = 0; car.steer = 0; park(); if(state.mode === 'drive') syncPlayer(); },
     get position(){ return { x:car.x, z:car.z, heading:car.heading }; },
     get radius(){ return R_CAR; },
     get halfWidth(){ return V.hw; },   // footprint for walkers to collide against
@@ -937,7 +902,7 @@ export function init(ctx){
     setVehicle,
     model: id => MODELS[id] ? makeRig(id, false).root : null,   // a static display copy
     poof,
-    lights: () => ({ vehicle:cur, brake:ls.brake, signal:ls.sig, blink:ls.sigOn, flame:+ls.flame.toFixed(2), night:+ls.night.toFixed(2),
+    lights: () => ({ vehicle:cur, brake:ls.brake, flame:+ls.flame.toFixed(2), night:+ls.night.toFixed(2),
       head:+LAMP.head.emissiveIntensity.toFixed(2), tail:+LAMP.tail.emissiveIntensity.toFixed(2), pool:pool.visible }),
   };
   ctx.modes.registerPlayer('drive', api);

@@ -6,6 +6,9 @@ export async function init(ctx){
   const { mats, mat, mesh, box, cyl, ball, rng, rr, canvasTex, label, frameOf, segDist, F, arrowCurve, board,
     solidBox, solidCircle, prop, crate, trafficCone, blob, berry, tooth, terrapin, robot, brainBuddy } = ctx.helpers;
 
+  // Building names as painted on the plaza floor (the signpost in buildRoads): short, | is a line break.
+  const SIGN = { blueberry:'Blueberry|Lab', brain:'Second|Brain', studio:'Animation|Studio', dock:'Browser|Use', school:'Education|One', umd:'UMD', clinic:'Clinic',
+    chapel:'Focus|Family', skills:'Skills|Alley', yard:'Off the|Clock', now:'Now|Building', contact:'Mailbox' };
   const DRAW = {
     welcome(g,w,h){ g.fillStyle = '#fffaf0'; g.fillRect(0,0,w,h); g.fillStyle = '#1f2a44'; F(g,700,58); g.fillText('Andrew Liu', 34, 86); g.fillStyle = '#3b4f9e'; F(g,600,28); g.fillText('CS + pre-dental at UMD', 36, 132); g.fillStyle = '#4b5675'; F(g,500,24,'Nunito'); g.fillText('Every building here is a line of my résumé.', 36, 184); g.fillText('Drive around. Honk with H. Knock things over.', 36, 220); },
     blueberry(g,w,h,t){ g.fillStyle = '#26306b'; g.fillRect(0,0,w,h); g.fillStyle = '#fff'; F(g,700,56); g.fillText('Blueberry', 32, 78); g.fillStyle = '#b9c4ff'; F(g,500,24,'Nunito'); g.fillText('Organic chemistry, one step at a time', 34, 116);
@@ -283,6 +286,41 @@ export async function init(ctx){
     const rims = zones.map(z => { const [px, pz] = frameOf(z).w(0, 11); return [new THREE.RingGeometry(6.0, 6.45, 48).rotateX(-Math.PI/2).translate(px, 0.075, pz), z.color]; });
     const rim = new THREE.Mesh(painted(rims), padGlow); rim.receiveShadow = true; scene.add(rim);
     const plaza = cyl(9, 9, 0.1, artKit.plazaMat = new THREE.MeshStandardMaterial({ color:'#f5cf98', roughness:.85 }), 0, 0.06, 0, scene, 40); plaza.castShadow = false;
+    // The plaza floor is a signpost (Andrew: "maybe the middle circle can be changed too", 2026-12-05;
+    // "idk about the circle", 2026-12-25): a compass star with every building's name painted in the
+    // direction it lies, so where you start tells you where to go. One canvas on one disc.
+    const S = 1536, k = S/18.4;   // px per metre: the disc below is 9.2 m in radius
+    const floor = canvasTex(S, S, g => {
+      g.translate(S/2, S/2); g.scale(k, k);
+      // Canvas x is world x and canvas y is world z, so an angle from north (-z), clockwise, is atan2(x, -z).
+      const stops = zones.map(z => ({ z, a:Math.atan2(z.x, -z.z), at:0 })).sort((p, q) => p.a - q.a);
+      stops.forEach(s => { s.at = s.a; });
+      // Names closer than STEP push each other apart a little; the coloured tick keeps the true direction.
+      const STEP = 0.43, n = stops.length;
+      for(let pass=0; pass<60; pass++) for(let i=0; i<n; i++){
+        const p = stops[i], q = stops[(i + 1) % n]; let d = q.at - p.at; if(i === n - 1) d += Math.PI*2;
+        if(d < STEP){ p.at -= (STEP - d)/2; q.at += (STEP - d)/2; }
+      }
+      g.fillStyle = '#fff4dc'; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
+      g.strokeStyle = '#3b4f9e'; g.lineWidth = 0.12; for(const r of [6.35, 4.05]){ g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+      for(const s of stops){
+        g.save(); g.rotate(s.a); g.fillStyle = s.z.color;
+        g.beginPath(); g.moveTo(0, -7.35); g.lineTo(0.42, -6.62); g.lineTo(-0.42, -6.62); g.closePath(); g.fill(); g.restore();
+        g.save(); g.rotate(s.at); g.fillStyle = s.z.color; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.scale(0.01, 0.01); g.font = '700 50px Fredoka, sans-serif';   // set in cm: browsers will not draw a half-pixel font
+        const words = (SIGN[s.z.id] || s.z.name).split('|');
+        words.forEach((w, i) => g.fillText(w, 0, -520 + (i - (words.length - 1)/2)*58, 215));
+        g.restore();
+      }
+      // eight-point star: short diagonal arms under long cardinal ones, each arm half dark, half light
+      const arm = (a, len, w, c1, c2) => { g.save(); g.rotate(a); for(const [sx, c] of [[-1, c1], [1, c2]]){ g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.lineTo(sx*w, -w); g.lineTo(0, -len); g.closePath(); g.fill(); } g.restore(); };
+      for(let i=0; i<4; i++) arm(Math.PI/4 + i*Math.PI/2, 2.5, 0.62, '#e0a13f', '#ffd166');
+      for(let i=0; i<4; i++) arm(i*Math.PI/2, 3.75, 0.8, '#2c3a8f', '#5b6fd6');
+      g.fillStyle = '#fff4dc'; g.beginPath(); g.arc(0, 0, 0.62, 0, 7); g.fill(); g.fillStyle = '#3b4f9e'; g.beginPath(); g.arc(0, 0, 0.42, 0, 7); g.fill();
+    });
+    floor.tex.anisotropy = 8;   // read at a low angle from the driver's seat, where a floor texture blurs first
+    const sign = new THREE.Mesh(new THREE.CircleGeometry(9.2, 48).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({ map:floor.tex, transparent:true, roughness:.85, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }));
+    sign.position.y = 0.118; sign.receiveShadow = true; sign.name = 'plaza-signpost'; scene.add(sign);
   }
 
   // Wooden bridges wherever a road crosses water: planks with gaps, beams, posts, two rails,
@@ -888,7 +926,7 @@ export async function init(ctx){
     doorOf(id){ const z = zoneOf(id); if(!z) return null; const f = frameOf(z); const [lx, lz] = DOORS[id] || [0, 10]; const [x, zz] = f.w(lx, lz); return { x, z:zz, heading:f.ang }; },
   });
 
-  // Critic hooks: a high overview of the whole island (O toggles it), and named spots to jump to.
+  // Critic hooks: a high overview of the whole island, and named spots to jump to.
   let overview = null; const saved = {};
   function setOverview(on = true, height = 430){
     if(on && !overview){ saved.far = ctx.camera.far; saved.fog = scene.fog ? [scene.fog.near, scene.fog.far] : null; saved.shadow = ctx.sun.castShadow; ctx.sun.castShadow = false; }
@@ -900,7 +938,6 @@ export async function init(ctx){
     const cam = ctx.camera; cam.far = 3000; cam.position.set(0, overview.h, overview.h*0.36); cam.lookAt(0, 0, 4); cam.updateProjectionMatrix();
     if(scene.fog){ scene.fog.near = 2000; scene.fog.far = 3000; }
   }, 92);
-  ctx.bus.on('key', ({ code, down, repeat }) => { if(code === 'KeyO' && down && !repeat && ctx.state.mode !== 'interior') setOverview(!overview); });
   const along = (road, k) => { const p = Lay.roads[road].pts[k]; return { x:p.x, z:p.z, heading:Math.atan2(p.tx, p.tz) }; };
   const SPOTS = {};
   Lay.bridges.forEach((b, i) => { SPOTS['bridge' + (i + 1)] = along(b.road, Math.max(0, b.a - 14)); });

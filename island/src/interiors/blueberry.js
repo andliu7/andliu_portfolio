@@ -709,7 +709,7 @@ export function makeTour(ctx, kit, spec){
       toastEl = document.createElement('div');
       toastEl.style.cssText = 'position:fixed;left:50%;top:18px;transform:translate(-50%,-8px);background:#fffaf0;color:#1f2a44;padding:10px 20px 12px;border-radius:22px;box-shadow:0 5px 0 #0000001f;font:600 13px/1.35 Fredoka,system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;z-index:30';
       document.body.appendChild(toastEl);
-      const hint = () => ctx.hud?.setHint?.('interior', `<kbd>WASD</kbd> walk · <kbd>F</kbd> use · drag to look · <kbd>1</kbd>-<kbd>${rooms.length}</kbd> rooms · <kbd>Esc</kbd> leave`);
+      const hint = () => ctx.hud?.setHint?.('interior', `<kbd>WASD</kbd> walk · <kbd>F</kbd> use · <kbd>Esc</kbd> leave`);
       hint(); setTimeout(() => { if(ctx.state.interior === room) hint(); }, 0);
       offs.push(ctx.bus.on('action:interact', () => { if(ctx.state.interior === room) useEntry(nearest()); }));
       offs.push(ctx.bus.on('key', ({ code, down, repeat }) => {

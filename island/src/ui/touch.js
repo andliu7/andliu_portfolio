@@ -10,7 +10,7 @@
 //    and 350 ms) acts on what it hits, so camera drags never trigger anything:
 //      driver or own car while driving -> hop out     car on foot -> get in (called over first if far)
 //      islander -> talk within 6 m                     building or door -> enter within 8 m, else a
-//      pickup -> pick up in reach                      "Go there / Cancel" card
+//      pickup -> "walk into it"                         "Go there / Cancel" card
 //  - Phones: a round action icon floats over the player whenever F would do something (car, door,
 //    talk, hop out, leave a room); tapping it fires the same F resolver as the key.
 // Owned by the touch builder. Everything else is read through ctx with ?. so a missing module never throws.
@@ -71,8 +71,8 @@ export function nearestTarget(cands){
   return best;
 }
 
-// What a tap on a target does. s = { mode, carDist, dist (player to the target), reach (pickup in reach) }.
-// Returns { act, ... }: exitCar | enterCar | callCar | talk | enter | card | pickup | bubble | none.
+// What a tap on a target does. s = { mode, carDist, dist (player to the target) }.
+// Returns { act, ... }: exitCar | enterCar | callCar | talk | enter | card | bubble | none.
 export function decide(target, s){
   if(!target || s.mode === 'interior') return { act:'none' };
   const drive = s.mode === 'drive';
@@ -84,22 +84,17 @@ export function decide(target, s){
       return s.dist <= TALK_R ? { act:'talk' } : { act:'bubble', text:'Walk over to talk' };
     case 'building': return s.dist <= DOOR_R ? { act:'enter', id:target.id } : { act:'card', id:target.id };
     case 'pickup':
-      if(drive) return { act:'bubble', text:'Hop out to pick it up' };
-      return s.reach ? { act:'pickup' } : { act:'bubble', text:'Walk over to pick it up' };
+      return { act:'bubble', text: drive ? 'Drive into it to pick it up' : 'Walk into it to pick it up' };
   }
   return { act:'none' };
 }
 
-// Which action icon floats over the player. Mirrors character.js interact() order: pickup (it has its
-// own tappable prompt, so no icon), talk, then door against car by whichever is closer.
+// Which action icon floats over the player: what character.js fTarget() says F would do. Pets, the drone
+// box and the garage bays have their own tappable prompts, so no icon for those.
 export function iconFor(s){
   if(s.mode === 'drive') return 'out';
   if(s.mode === 'interior') return s.nearExit ? 'door' : null;
-  if(s.mode !== 'walk' || s.pickup) return null;
-  if(s.talk) return 'talk';
-  const door = s.doorDist <= 3.2, car = s.carDist <= CAR_R;
-  if(door && (!car || s.doorDist < s.carDist)) return 'door';
-  return car ? 'car' : null;
+  return s.mode === 'walk' && ['talk', 'door', 'car'].includes(s.f) ? s.f : null;
 }
 
 /* ---------- the module ---------- */
@@ -420,8 +415,7 @@ export function init(ctx){
     const dist = tg?.kind === 'building' ? doorDist(tg.id)
       : tg?.kind === 'npc' ? Math.hypot(tg.char.x - P.x, tg.char.z - P.z)
       : tg?.kind === 'pickup' ? Math.hypot(tg.x - P.x, tg.z - P.z) : 0;
-    const inv = ctx.modules.inventory?.nearest?.();
-    const out = decide(tg, { mode:state.mode, carDist:carDist(), dist, reach:!!inv && (inv.id === tg?.id || dist <= PICK_R) });
+    const out = decide(tg, { mode:state.mode, carDist:carDist(), dist });
     ripple(x, y, out.act !== 'none');
     const ch = ctx.modules.character;
     switch(out.act){
@@ -447,7 +441,6 @@ export function init(ctx){
         else ctx.modes.enterInterior(out.id);
         break;
       case 'card': showCard(x, y, out.id); break;
-      case 'pickup': if(!ctx.modules.inventory?.pickupNearest?.()) out.act = 'none'; break;
       case 'bubble': bubble(x, y, out.text); break;
     }
     return { ...out, target:tg ? { kind:tg.kind, id:tg.id ?? null } : null };
@@ -497,9 +490,7 @@ export function init(ctx){
       const room = state.interior, P = room?.player;
       return { mode:m, nearExit:!!(room?.exit && P && Math.hypot(P.x - room.exit.x, P.z - room.exit.z) < (room.exit.r || 1.5) + 1.4) };
     }
-    let dd = Infinity; const P = state.player;
-    for(const d of doorList()){ const q = Math.hypot(P.x - d.x, P.z - d.z); if(q < dd) dd = q; }
-    return { mode:m, pickup:!!ctx.modules.inventory?.nearest?.(), talk:!!ctx.modules.voices?.nearest?.(), doorDist:dd, carDist:carDist() };
+    return { mode:m, f:ctx.modules.character?.fTarget?.() };
   }
 
   // Order 98: after the camera (90) moved, so the icon sits on this frame's picture.

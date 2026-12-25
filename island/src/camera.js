@@ -4,7 +4,7 @@
 // ctx.camera and write the look-at point into ctx.state.focus (the sun's shadow box follows it).
 //
 // What it does:
-//  - Three presets, cycled with P (H on foot whistles the vehicle over, V is first person): follow (high chase behind
+//  - Three presets, cycled from code only since P went (H on foot whistles the vehicle over, V is first person): follow (high chase behind
 //    the player), overview (high, fixed 3/4 view of the island), cinematic (low, off the shoulder).
 //    A fourth, god (high, looking down at a fixed slight tilt), is only set by setMode('god'); the
 //    drone (src/player/drone.js) uses it with setTarget(drone) and snap(0.45), which starts the view
@@ -501,12 +501,11 @@ export function init(ctx){
     setPreset(ORDER[(ORDER.indexOf(preset) + 1) % ORDER.length]);
     return preset;
   }
-  // P cycles presets, V toggles first person (never while typing or while a dialog box is open).
+  // V toggles first person (never while typing or while a dialog box is open).
   const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   bus.on('key', ({ code, down, repeat }) => {
     if(!down || repeat) return;
-    if(code === 'KeyP' && !ctx.modules.games?.active?.()) cycle();
-    else if(code === 'KeyV' && state.mode !== 'interior' && !target && !typing() && !ctx.modules.dialog?.busy?.()) setFirstPerson(!fp.on);
+    if(code === 'KeyV' && state.mode !== 'interior' && !target && !typing() && !ctx.modules.dialog?.busy?.()) setFirstPerson(!fp.on);
   });
   bus.on('teleport', () => { snap = true; shot = null; user.yaw = user.pitch = 0; user.hold = false; held = false; fp.yaw = state.player.heading || 0; fp.pitch = 0; fp.snap = true; });
   // Stepping out of a room: the composed exit shot. If no candidate passes, fall back to facing

@@ -218,6 +218,7 @@ async function render() {
     page.on('pageerror', e => console.warn('[page]', e.message));
     await page.setViewport({ width: W, height: H, deviceScaleFactor: SS });
     await page.evaluateOnNewDocument(CLOCK);
+    await page.evaluateOnNewDocument(() => localStorage.setItem('island.tutorial', 'done')); // or its marker stands in the shots
     await page.goto(url, { waitUntil: 'load', timeout: 120000 });
     await page.waitForFunction(() => window.__island?.ready, { timeout: 180000, polling: 500 });
     const gpu = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); const x = g?.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
